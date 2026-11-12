@@ -121,7 +121,8 @@ describe("PowEngine — 51% double-spend attack", () => {
           { id: 1, hashrate: 1, address: "miner-1" },
           { id: 2, hashrate: 12, address: "miner-2" }, // dominant attacker
         ],
-        genesisBalances: { alice: 100, bob: 100 },
+        // The attacker needs funds before prepareDoubleSpend can arm.
+        genesisBalances: { alice: 100, bob: 100, "miner-2": 1000 },
         releaseThreshold: 2,
       }),
     );
@@ -150,6 +151,7 @@ describe("PowEngine — 51% double-spend attack", () => {
           { id: 1, hashrate: 1, address: "miner-1" },
           { id: 2, hashrate: 6, address: "miner-2" },
         ],
+        genesisBalances: { alice: 100, bob: 100, "miner-2": 1000 },
         releaseThreshold: 2,
       }),
     );
@@ -176,6 +178,7 @@ describe("PowEngine — 51% double-spend attack", () => {
           { id: 1, hashrate: 8, address: "miner-1" },
           { id: 2, hashrate: 1, address: "miner-2" }, // weak attacker
         ],
+        genesisBalances: { alice: 100, bob: 100, "miner-2": 1000 },
         releaseThreshold: 2,
       }),
     );

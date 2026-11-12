@@ -220,6 +220,17 @@ export class PowEngine {
   prepareDoubleSpend(attackerId: number, to: string, amount: number): Tx | null {
     const miner = this.miners.get(attackerId);
     if (!miner) return null;
+    // The attacker must actually own the coins on its current chain.
+    const state = this.accountStateAt(this.views.get(attackerId)?.head ?? this.genesisId);
+    const balance = state.balances.get(miner.address) ?? 0;
+    if (balance < amount) {
+      this.log.event("scenario.insufficient-funds", {
+        attacker: attackerId,
+        balance,
+        amount,
+      });
+      return null;
+    }
     const from = miner.address;
     const nonce = this.nextNonce.get(from) ?? 0;
     this.nextNonce.set(from, nonce + 1);
@@ -482,6 +493,15 @@ export class PowEngine {
     return false;
   }
 
+  /** Whether any block in the branch ending at `head` contains `txId`. */
+  private branchHasTx(branch: string[], txId: string): boolean {
+    for (const id of branch) {
+      const node = this.tree.get(id);
+      if (node && node.block.txs.some((t) => t.id === txId)) return true;
+    }
+    return false;
+  }
+
   /** Longest chain head among honest (non-attacker) nodes. */
   private longestPublicHead(attackerId: number): string {
     let best = this.genesisId;
@@ -663,18 +683,23 @@ export class PowEngine {
         for (const tx of this.tree.get(id)?.block.txs ?? []) {
           if (tx.from === COINBASE || kept.has(tx.id)) continue;
           if (!this.mempool.some((m) => m.id === tx.id)) this.mempool.push(tx);
-          // Credit the double-spend exactly once, whichever node drops it first.
-          if (this.doubleSpend && tx.id === this.doubleSpend.publicTx.id) {
-            this.metrics.inc("pow.double-spend.success");
-            this.log.event("pow.double-spend", {
-              victimTx: tx.id,
-              winnerTx: this.doubleSpend.secretTx.id,
-              reversed: true,
-            });
-            this.doubleSpend = null;
-          }
         }
       }
+    }
+
+    // The double-spend succeeds only when the WINNING branch contains the
+    // attacker's secret tx (the actual attack chain). An unrelated natural
+    // reorg that happens to orphan the payment block must NOT count —
+    // otherwise the pending attack is cleared prematurely and the
+    // attacker's secret fork degenerates into harmless re-releases.
+    if (this.doubleSpend && this.branchHasTx(newBranch, this.doubleSpend.secretTx.id)) {
+      this.metrics.inc("pow.double-spend.success");
+      this.log.event("pow.double-spend", {
+        victimTx: this.doubleSpend.publicTx.id,
+        winnerTx: this.doubleSpend.secretTx.id,
+        reversed: true,
+      });
+      this.doubleSpend = null;
     }
 
     view.head = block.id;

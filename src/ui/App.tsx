@@ -18,7 +18,7 @@ const BASE_CONFIG = {
   txLambda: 2,
   blockReward: 50,
   maxBlockTx: 5,
-  genesisBalances: { alice: 100, bob: 100, carol: 100 },
+  genesisBalances: { alice: 100, bob: 100, carol: 100, "miner-3": 1000 },
   latencyMs: 30,
   jitterMs: 10,
   dropRate: 0,
@@ -61,10 +61,22 @@ export default function App() {
     setReleaseMsg("");
   };
 
-  const startDoubleSpend = () => {
+  const sendPayment = () => {
+    const tx = engine.prepareDoubleSpend(3, "bob", 100);
+    setReleaseMsg(
+      tx
+        ? "Stage 1/3: payment of 100 broadcast (miner-3 → bob). Run time until bob's balance rises by 100, then begin the attack."
+        : "Attacker has no funds yet — run more time so miner-3 earns block rewards, then retry.",
+    );
+    refresh();
+  };
+
+  const beginAttack = () => {
     engine.setStrategy(3, "withhold");
-    engine.prepareDoubleSpend(3, "bob", 100);
-    setReleaseMsg("Attack armed: miner-3 is withholding. Run time until its chain is ahead.");
+    setReleaseMsg(
+      "Stage 2/3: miner-3 is secretly mining on a fork BEHIND the payment block. " +
+        "Keep running — it auto-releases once 2 blocks ahead (or press Release).",
+    );
     refresh();
   };
 
@@ -72,7 +84,7 @@ export default function App() {
     const status = engine.releasePrivateChain(3);
     setReleaseMsg(
       status === "released"
-        ? "Secret chain released — the payment to bob will be reversed!"
+        ? "Stage 3/3: secret chain released — the payment to bob is reversed!"
         : "Secret chain not ahead yet — keep running time (it auto-releases at +2 blocks).",
     );
     run(5000);
@@ -90,8 +102,9 @@ export default function App() {
         <button onClick={() => step(100)}>Step ×100</button>
         <button onClick={() => run(10000)}>Run +10s</button>
         <button onClick={() => run(60000)}>Run +60s</button>
-        <button onClick={startDoubleSpend}>Arm 51% double-spend (miner-3)</button>
-        <button onClick={release}>Release private chain</button>
+        <button onClick={sendPayment}>1️⃣ Send payment to bob (100)</button>
+        <button onClick={beginAttack}>2️⃣ Begin 51% attack</button>
+        <button onClick={release}>3️⃣ Release private chain</button>
         <button onClick={reset}>Reset</button>
       </div>
       {releaseMsg && (
