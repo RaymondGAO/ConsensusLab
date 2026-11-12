@@ -429,6 +429,10 @@ export class PowEngine {
 
   /** Publish the attacker's private branch, causing honest nodes to reorg. */
   private publishBranch(attackerId: number, tipId: string): void {
+    // Capture before the adopt loop: adopt() clears the pending double-spend
+    // when the victim's payment is dropped.
+    const completingDoubleSpend =
+      this.doubleSpend !== null && this.doubleSpend.attacker === attackerId;
     const publicHead = this.longestPublicHead(attackerId);
     const branch: Block[] = [];
     let cur = this.tree.get(tipId);
@@ -445,7 +449,7 @@ export class PowEngine {
     }
     // A published double-spend fork completes the attack: stop withholding
     // (otherwise the attacker would re-release normal blocks endlessly).
-    if (this.doubleSpend && this.doubleSpend.attacker === attackerId) {
+    if (completingDoubleSpend) {
       this.network.setStrategy(attackerId, "honest");
       this.log.event("scenario.strategy", { node: attackerId, strategy: "honest" });
     }
