@@ -1,3 +1,5 @@
+allowBuilds:
+  esbuild: set this to true or false
 # pnpm settings.
 # esbuild's postinstall is only a sanity check (the platform binary ships
 # in @esbuild/<platform>), so missing it is harmless — but pnpm treats

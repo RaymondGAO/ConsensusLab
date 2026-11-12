@@ -141,6 +141,32 @@ describe("PowEngine — 51% double-spend attack", () => {
     assert.equal(new Set([0, 1, 2].map((id) => engine.headOf(id)?.id)).size, 1);
   });
 
+  it("an early manual release does not destroy the attack", () => {
+    const engine = new PowEngine(
+      config({
+        txLambda: 0,
+        miners: [
+          { id: 0, hashrate: 1, address: "miner-0" },
+          { id: 1, hashrate: 1, address: "miner-1" },
+          { id: 2, hashrate: 6, address: "miner-2" },
+        ],
+        releaseThreshold: 2,
+      }),
+    );
+    engine.prepareDoubleSpend(2, "bob", 100);
+    engine.run(engine.clock.time + 2000); // payment lands
+    engine.setStrategy(2, "withhold");
+
+    // Release far too early: the secret fork is still behind.
+    engine.run(engine.clock.time + 50);
+    assert.equal(engine.releasePrivateChain(2), "not-ahead");
+
+    // The attacker keeps withholding and overtakes the public chain.
+    engine.run(engine.clock.time + 10000);
+    assert.equal(engine.metrics.get("pow.double-spend.success"), 1);
+    assert.equal(engine.balancesAt(0).get("bob"), 100); // payment reversed
+  });
+
   it("a weak attacker cannot double-spend", () => {
     const engine = new PowEngine(
       config({

@@ -239,10 +239,27 @@ export class PowEngine {
     return publicTx;
   }
 
-  /** Force the withholding attacker to release its private chain now. */
-  releasePrivateChain(attackerId: number): void {
+  /**
+   * Force the withholding attacker to release its private chain — but only
+   * if it is actually longer than the public chain. Releasing early must
+   * NOT abandon the attack: the attacker keeps withholding until its
+   * branch overtakes the public one (or auto-release fires at +2).
+   */
+  releasePrivateChain(attackerId: number): "released" | "not-ahead" {
     const tip = this.attackerPrivateTip.get(attackerId);
-    if (tip) this.publishBranch(attackerId, tip);
+    const pubHead = this.longestPublicHead(attackerId);
+    const privH = tip ? (this.tree.get(tip)?.block.height ?? 0) : 0;
+    const pubH = this.tree.get(pubHead)?.block.height ?? 0;
+    if (!tip || privH <= pubH) {
+      this.log.event("pow.release-skipped", {
+        miner: attackerId,
+        privateHeight: privH,
+        publicHeight: pubH,
+      });
+      return "not-ahead";
+    }
+    this.publishBranch(attackerId, tip);
+    return "released";
   }
 
   /**

@@ -33,6 +33,8 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<Record<string, number>>({});
   const [events, setEvents] = useState<string[]>([]);
 
+  const [releaseMsg, setReleaseMsg] = useState("");
+
   const refresh = () => {
     setSnapshot(engine.metrics.snapshot());
     setEvents(
@@ -56,16 +58,23 @@ export default function App() {
     setEngine(makeEngine());
     setSnapshot({});
     setEvents([]);
+    setReleaseMsg("");
   };
 
   const startDoubleSpend = () => {
     engine.setStrategy(3, "withhold");
     engine.prepareDoubleSpend(3, "bob", 100);
+    setReleaseMsg("Attack armed: miner-3 is withholding. Run time until its chain is ahead.");
     refresh();
   };
 
   const release = () => {
-    engine.releasePrivateChain(3);
+    const status = engine.releasePrivateChain(3);
+    setReleaseMsg(
+      status === "released"
+        ? "Secret chain released — the payment to bob will be reversed!"
+        : "Secret chain not ahead yet — keep running time (it auto-releases at +2 blocks).",
+    );
     run(5000);
   };
 
@@ -85,6 +94,9 @@ export default function App() {
         <button onClick={release}>Release private chain</button>
         <button onClick={reset}>Reset</button>
       </div>
+      {releaseMsg && (
+        <p style={{ background: "#eef4ff", padding: "6px 10px", borderRadius: 4 }}>{releaseMsg}</p>
+      )}
       <div style={{ display: "flex", gap: 24 }}>
         <div style={{ minWidth: 320 }}>
           <h3>Metrics</h3>
