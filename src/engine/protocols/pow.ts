@@ -103,7 +103,8 @@ export class PowEngine {
   private difficultyBits: number;
   private readonly blockReward: number;
   private readonly maxBlockTx: number;
-  private readonly txLambda: number;
+  private txLambda: number;
+  private txArmed = false;
   private readonly releaseThreshold: number;
   private readonly maxMineAttempts: number;
 
@@ -350,11 +351,26 @@ export class PowEngine {
     if (kind === "pow.block") this.receiveBlock(from, payload as Block);
   }
 
+  /**
+   * Adjust the background transaction arrival rate (0 = quiet chain).
+   * Quiet mode makes the double-spend the ONLY money movement, so the
+   * victim's balance changes by exactly the attack amount.
+   */
+  setTxLambda(lambda: number): void {
+    this.txLambda = Math.max(0, lambda);
+    this.log.event("scenario.tx-lambda", { lambda: this.txLambda });
+    if (this.txLambda > 0 && !this.txArmed) this.scheduleNextTx();
+  }
+
   private scheduleNextTx(): void {
-    if (this.txLambda <= 0) return;
+    if (this.txArmed || this.txLambda <= 0) return;
     // Poisson arrivals: schedule the next arrival, then the one after.
+    this.txArmed = true;
     const delay = (-Math.log(1 - this.rng.next()) / this.txLambda) * 1000;
     this.clock.schedule(delay, () => {
+      this.txArmed = false;
+      // The toggle may have flipped while this arrival was in flight.
+      if (this.txLambda <= 0) return;
       this.emitTx();
       this.scheduleNextTx();
     });

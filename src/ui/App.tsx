@@ -34,6 +34,18 @@ export default function App() {
   const [events, setEvents] = useState<string[]>([]);
 
   const [releaseMsg, setReleaseMsg] = useState("");
+  const [txOn, setTxOn] = useState(true);
+
+  const toggleTx = () => {
+    const next = !txOn;
+    setTxOn(next);
+    engine.setTxLambda(next ? 2 : 0);
+    setReleaseMsg(
+      next
+        ? "Background transactions ON — user balances drift from normal trading."
+        : "Background transactions OFF — only the attack moves money now.",
+    );
+  };
 
   const refresh = () => {
     setSnapshot(engine.metrics.snapshot());
@@ -59,6 +71,7 @@ export default function App() {
     setSnapshot({});
     setEvents([]);
     setReleaseMsg("");
+    setTxOn(true);
   };
 
   const sendPayment = () => {
@@ -106,6 +119,7 @@ export default function App() {
         <button onClick={sendPayment}>1️⃣ Send payment to bob (100)</button>
         <button onClick={beginAttack}>2️⃣ Begin 51% attack</button>
         <button onClick={release}>3️⃣ Release private chain</button>
+        <button onClick={toggleTx}>{txOn ? "🔇 Turn off transactions" : "🔊 Turn on transactions"}</button>
         <button onClick={reset}>Reset</button>
       </div>
       {releaseMsg && (
