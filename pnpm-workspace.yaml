@@ -1,2 +1,10 @@
+# pnpm settings.
+# esbuild's postinstall is only a sanity check (the platform binary ships
+# in @esbuild/<platform>), so missing it is harmless — but pnpm treats
+# "ignored build scripts" as a fatal error on fresh installs (exit 1),
+# which breaks CI. strictDepBuilds downgrades that to a warning, and
+# onlyBuiltDependencies lets pnpm versions that DO support the approval
+# run the script properly.
 onlyBuiltDependencies:
   - esbuild
+strictDepBuilds: false
