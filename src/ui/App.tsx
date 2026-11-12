@@ -100,6 +100,7 @@ export default function App() {
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <button onClick={() => step(100)}>Step ×100</button>
+        <button onClick={() => run(1000)}>Run +1s</button>
         <button onClick={() => run(10000)}>Run +10s</button>
         <button onClick={() => run(60000)}>Run +60s</button>
         <button onClick={sendPayment}>1️⃣ Send payment to bob (100)</button>
