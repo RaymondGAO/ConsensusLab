@@ -13,11 +13,14 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          # Must match the pnpm major that generated pnpm-lock.yaml: the
+          # pnpm-workspace.yaml settings file (onlyBuiltDependencies for
+          # esbuild) is only understood by pnpm >= 10.
+          version: 11
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
