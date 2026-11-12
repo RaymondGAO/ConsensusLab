@@ -12,7 +12,7 @@ ConsensusLab is an interactive simulator that compares Proof-of-Work, Proof-of-S
 
 **Type:** Programming Project (development-coding stream).
 
-**Workflow:** (1) build a pure-TypeScript simulation kernel — event clock, seeded RNG for reproducible runs, and a P2P network model with latency and partitions; (2) implement the three consensus engines on that kernel: PoW with a real hash puzzle, fork handling, and a 51% double-spend attack *(completed)*, Casper-lite PoS with checkpoint finality and slashing *(in progress)*, and PBFT with 2f+1 quorums and view changes; (3) add a React canvas UI for animation and the attack playground; (4) run headless multi-seed benchmarks to produce the cross-protocol comparison (throughput, finality, fault tolerance) analyzed in the report.
+**Workflow:** (1) build a pure-TypeScript simulation kernel — event clock, seeded RNG for reproducible runs, and a P2P network model with latency and partitions; (2) implement the three consensus engines on that kernel: PoW with a real hash puzzle, fork handling, and a 51% double-spend attack, Casper-lite PoS with checkpoint finality and slashing, and PBFT with 2f+1 quorums and view changes; (3) add a React canvas UI for animation and the attack playground; (4) run headless multi-seed benchmarks to produce the cross-protocol comparison (throughput, finality, fault tolerance) analyzed in the report.
 
 ## d) Project Grouping
 
