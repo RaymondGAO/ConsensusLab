@@ -1,0 +1,121 @@
+/**
+ * Minimal developer harness for the PoW engine.
+ * The polished UI (canvas animation, tabs, attack playground) comes in
+ * milestone M3 — this page exists to exercise the backend end-to-end.
+ */
+import { useState } from "react";
+import { PowEngine } from "../engine/protocols/pow";
+
+const BASE_CONFIG = {
+  seed: 42,
+  miners: [
+    { id: 0, hashrate: 1, address: "miner-0" },
+    { id: 1, hashrate: 1, address: "miner-1" },
+    { id: 2, hashrate: 1, address: "miner-2" },
+    { id: 3, hashrate: 6, address: "miner-3" }, // attacker
+  ],
+  difficultyBits: 8,
+  txLambda: 2,
+  blockReward: 50,
+  maxBlockTx: 5,
+  genesisBalances: { alice: 100, bob: 100, carol: 100 },
+  latencyMs: 30,
+  jitterMs: 10,
+  dropRate: 0,
+};
+
+function makeEngine() {
+  return new PowEngine(BASE_CONFIG);
+}
+
+export default function App() {
+  const [engine, setEngine] = useState<PowEngine>(makeEngine);
+  const [snapshot, setSnapshot] = useState<Record<string, number>>({});
+  const [events, setEvents] = useState<string[]>([]);
+
+  const refresh = () => {
+    setSnapshot(engine.metrics.snapshot());
+    setEvents(
+      engine.log.events
+        .slice(-40)
+        .map((e) => `${e.t}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`),
+    );
+  };
+
+  const run = (ms: number) => {
+    engine.run(engine.clock.time + ms);
+    refresh();
+  };
+
+  const step = (n: number) => {
+    for (let i = 0; i < n; i++) engine.step();
+    refresh();
+  };
+
+  const reset = () => {
+    setEngine(makeEngine());
+    setSnapshot({});
+    setEvents([]);
+  };
+
+  const startDoubleSpend = () => {
+    engine.setStrategy(3, "withhold");
+    engine.prepareDoubleSpend(3, "bob", 100);
+    refresh();
+  };
+
+  const release = () => {
+    engine.releasePrivateChain(3);
+    run(5000);
+  };
+
+  const chainHeight = engine.headOf(0)?.height ?? 0;
+
+  return (
+    <div style={{ fontFamily: "monospace", padding: 16, maxWidth: 1000, margin: "0 auto" }}>
+      <h1>ConsensusLab — engine harness (M1)</h1>
+      <p>
+        Backend-first milestone: this page drives the pure-TS PoW engine. UI polish comes in M3.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        <button onClick={() => step(100)}>Step ×100</button>
+        <button onClick={() => run(10000)}>Run +10s</button>
+        <button onClick={() => run(60000)}>Run +60s</button>
+        <button onClick={startDoubleSpend}>Arm 51% double-spend (miner-3)</button>
+        <button onClick={release}>Release private chain</button>
+        <button onClick={reset}>Reset</button>
+      </div>
+      <div style={{ display: "flex", gap: 24 }}>
+        <div style={{ minWidth: 320 }}>
+          <h3>Metrics</h3>
+          <table>
+            <tbody>
+              <tr>
+                <td>chain height (node 0)</td>
+                <td>{chainHeight}</td>
+              </tr>
+              {Object.entries(snapshot).map(([k, v]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3>Finality stats (node 0)</h3>
+          <pre>{JSON.stringify(engine.metrics.statsOf("pow.finality-ms"), null, 2)}</pre>
+          <h3>Balances (node 0 view)</h3>
+          <pre>
+            {JSON.stringify(Object.fromEntries(engine.balancesAt(0).entries()), null, 2)}
+          </pre>
+        </div>
+        <div style={{ flex: 1 }}>
+          <h3>Event log (last 40)</h3>
+          <pre style={{ height: 480, overflow: "auto", background: "#f5f5f5", padding: 8 }}>
+            {events.join("\n")}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}

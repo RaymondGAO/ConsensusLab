@@ -1,0 +1,677 @@
+/**
+ * Proof-of-Work (Nakamoto) engine.
+ *
+ * Model (aligned with Lec04/05):
+ * - Each miner node has a hash rate; block discovery is an exponential
+ *   (Poisson) process whose mean is 2^difficultyBits / hashRate, i.e.
+ *   the time to try ~2^bits nonces.
+ * - Mining performs a REAL hash puzzle: the engine iterates nonces and
+ *   checks sha256(prevHash | merkleRoot | nonce | time | height | bits)
+ *   against target 2^(256-bits).
+ * - The chain is stored as a tree; each node follows the longest valid
+ *   chain (Nakamoto consensus) and reorganizes when a longer branch wins.
+ * - Transactions use an account model with per-sender nonces, so a
+ *   51% double-spend visibly reverses a real payment.
+ */
+import { Clock } from "../kernel/clock";
+import { hashMeetsTarget, merkleRoot, sha256Hex } from "../kernel/hash";
+import { SimLog } from "../kernel/log";
+import { Metrics } from "../kernel/metrics";
+import { Network } from "../kernel/network";
+import { Rng } from "../kernel/rng";
+import type { Block, ByzantineStrategy, Tx } from "../kernel/types";
+
+export interface PoWMiner {
+  id: number;
+  hashrate: number;
+  /** Address that receives block rewards. */
+  address: string;
+}
+
+export interface PoWConfig {
+  seed: number;
+  miners: PoWMiner[];
+  /** Number of leading zero bits required (target = 2^(256-bits)). */
+  difficultyBits: number;
+  /** Mean transactions arriving per second of virtual time. */
+  txLambda: number;
+  blockReward: number;
+  maxBlockTx: number;
+  /** Initial balances of user accounts. */
+  genesisBalances: Record<string, number>;
+  /** Network: latency, jitter, drop rate. */
+  latencyMs: number;
+  jitterMs: number;
+  dropRate: number;
+  /** Attacker releases its private chain when it is this many blocks ahead. */
+  releaseThreshold?: number;
+  /** Safety cap on nonce attempts per mining event (avoids pathological stalls). */
+  maxMineAttempts?: number;
+  /** When true, record per-message network events in the log. */
+  verbose?: boolean;
+}
+
+interface ChainNode {
+  block: Block;
+  children: string[];
+}
+
+interface NodeView {
+  /** Id of the block at the tip of this node's current best chain. */
+  head: string;
+}
+
+interface AccountState {
+  balances: Map<string, number>;
+  /** Next expected nonce per sender on this chain (0 = no tx sent yet). */
+  nextNonces: Map<string, number>;
+}
+
+const COINBASE = "COINBASE";
+const FINALITY_DEPTH = 6;
+
+export class PowEngine {
+  readonly clock: Clock;
+  readonly log: SimLog;
+  readonly metrics: Metrics;
+  readonly network: Network;
+  readonly rng: Rng;
+
+  /** Block tree: id -> { block, children }. */
+  readonly tree = new Map<string, ChainNode>();
+  readonly genesisId: string;
+
+  /** Shared transaction pool (documented simplification: global mempool). */
+  readonly mempool: Tx[] = [];
+
+  private readonly miners = new Map<number, PoWMiner>();
+  private readonly views = new Map<number, NodeView>();
+  private readonly finalMarked = new Set<string>();
+
+  private readonly genesisBalances = new Map<string, number>();
+  private readonly userAccounts: string[] = [];
+  /** Next nonce to hand out per sender (mempool-level). */
+  private nextNonce = new Map<string, number>();
+
+  /** Selfish-mining attacker bookkeeping (strategy = "withhold"). */
+  private attackerPrivateTip = new Map<number, string>();
+  /** Txs an attacker keeps out of the mempool to double-spend with. */
+  private attackerStash = new Map<number, Tx[]>();
+  /** Pending double-spend pair: public tx -> conflicting tx (same nonce). */
+  private doubleSpend: { publicTx: Tx; secretTx: Tx; attacker: number } | null = null;
+
+  private difficultyBits: number;
+  private readonly blockReward: number;
+  private readonly maxBlockTx: number;
+  private readonly txLambda: number;
+  private readonly releaseThreshold: number;
+  private readonly maxMineAttempts: number;
+
+  constructor(cfg: PoWConfig) {
+    this.clock = new Clock();
+    this.log = new SimLog(this.clock, cfg.verbose ?? false);
+    this.metrics = new Metrics();
+    this.rng = new Rng(cfg.seed);
+    this.difficultyBits = cfg.difficultyBits;
+    this.blockReward = cfg.blockReward;
+    this.maxBlockTx = cfg.maxBlockTx;
+    this.txLambda = cfg.txLambda;
+    this.releaseThreshold = cfg.releaseThreshold ?? 2;
+    this.maxMineAttempts = cfg.maxMineAttempts ?? Math.pow(2, cfg.difficultyBits) * 32;
+
+    for (const [addr, bal] of Object.entries(cfg.genesisBalances)) {
+      this.genesisBalances.set(addr, bal);
+      this.userAccounts.push(addr);
+      this.nextNonce.set(addr, 0);
+    }
+    for (const m of cfg.miners) {
+      this.miners.set(m.id, m);
+      if (!this.nextNonce.has(m.address)) this.nextNonce.set(m.address, 0);
+    }
+
+    this.network = new Network(this.clock, this.log, this.rng.derive(1), {
+      nodes: cfg.miners.map((m) => ({
+        id: m.id,
+        name: `miner-${m.id}`,
+        strategy: "honest",
+        online: true,
+      })),
+      latencyMs: cfg.latencyMs,
+      jitterMs: cfg.jitterMs,
+      dropRate: cfg.dropRate,
+    });
+    this.network.setMessageHandler((from, _to, kind, payload) =>
+      this.handleMessage(from, kind, payload),
+    );
+
+    const genesis: Block = {
+      id: sha256Hex("consensuslab-pow-genesis", cfg.seed),
+      height: 0,
+      parent: null,
+      creator: "genesis",
+      txs: [],
+      time: 0,
+      extra: { difficultyBits: this.difficultyBits },
+    };
+    this.tree.set(genesis.id, { block: genesis, children: [] });
+    this.genesisId = genesis.id;
+    for (const m of cfg.miners) {
+      this.views.set(m.id, { head: genesis.id });
+      this.attackerPrivateTip.set(m.id, genesis.id);
+    }
+
+    this.log.event("pow.init", {
+      seed: cfg.seed,
+      miners: cfg.miners.length,
+      difficultyBits: cfg.difficultyBits,
+    });
+    this.scheduleNextTx();
+    for (const m of cfg.miners) this.scheduleMine(m.id);
+  }
+
+  // ------------------------------------------------------------- control
+
+  /** Advance the simulation by one event. */
+  step(): boolean {
+    return this.clock.step();
+  }
+
+  /** Run until virtual time reaches `untilMs`. */
+  run(untilMs: number): void {
+    this.clock.runUntil(untilMs);
+  }
+
+  // ----------------------------------------------------------- scenarios
+
+  /** Inject a Byzantine strategy for a miner node (attack playground). */
+  setStrategy(id: number, strategy: ByzantineStrategy): void {
+    this.network.setStrategy(id, strategy);
+    this.log.event("scenario.strategy", { node: id, strategy });
+    if (strategy === "withhold") {
+      let tip = this.views.get(id)?.head ?? this.genesisId;
+      // If a double-spend is pending, fork from BEFORE the block that
+      // included the public payment (wherever it is in the tree), so the
+      // secret tx conflicts with the public branch.
+      if (this.doubleSpend && this.doubleSpend.attacker === id) {
+        tip = this.forkPointBefore(this.doubleSpend.publicTx.id, tip);
+      }
+      this.attackerPrivateTip.set(id, tip);
+    }
+  }
+
+  /**
+   * Parent of the block containing `txId`, searched across the whole
+   * tree; falls back to `head` if the tx has not been mined yet.
+   */
+  private forkPointBefore(txId: string, head: string): string {
+    for (const node of this.tree.values()) {
+      if (node.block.txs.some((t) => t.id === txId)) {
+        return node.block.parent ?? this.genesisId;
+      }
+    }
+    return head;
+  }
+
+  /**
+   * Classic double-spend setup: a public tx paying `to` is broadcast,
+   * while a conflicting tx (same nonce, same coins) is kept in the
+   * attacker's stash and only mined on the attacker's private chain.
+   */
+  prepareDoubleSpend(attackerId: number, to: string, amount: number): Tx | null {
+    const miner = this.miners.get(attackerId);
+    if (!miner) return null;
+    const from = miner.address;
+    const nonce = this.nextNonce.get(from) ?? 0;
+    this.nextNonce.set(from, nonce + 1);
+    const publicTx = this.makeTx(from, to, amount, nonce);
+    const secretTx = this.makeTx(from, from, amount, nonce);
+    this.mempool.push(publicTx);
+    const stash = this.attackerStash.get(attackerId) ?? [];
+    stash.push(secretTx);
+    this.attackerStash.set(attackerId, stash);
+    this.doubleSpend = { publicTx, secretTx, attacker: attackerId };
+    this.log.event("scenario.double-spend", {
+      attacker: attackerId,
+      publicTx: publicTx.id,
+      secretTx: secretTx.id,
+      amount,
+    });
+    return publicTx;
+  }
+
+  /** Force the withholding attacker to release its private chain now. */
+  releasePrivateChain(attackerId: number): void {
+    const tip = this.attackerPrivateTip.get(attackerId);
+    if (tip) this.publishBranch(attackerId, tip);
+  }
+
+  /**
+   * Tamper demo: return a modified copy of a block (without recomputing
+   * its hash) and the verification error, proving hash-based integrity.
+   */
+  tamper(blockId: string, mutator: (txs: Tx[]) => void): { error: string; valid: boolean } {
+    const node = this.tree.get(blockId);
+    if (!node) return { error: "block not found", valid: false };
+    const copy: Block = {
+      ...node.block,
+      txs: node.block.txs.map((t) => ({ ...t })),
+      extra: { ...node.block.extra },
+    };
+    mutator(copy.txs);
+    return this.verifyBlock(copy);
+  }
+
+  /** Full validation of a candidate block against target and hash. */
+  verifyBlock(block: Block): { error: string; valid: boolean } {
+    // Transaction ids are content hashes: any modified field is detected.
+    for (const tx of block.txs) {
+      const expected = sha256Hex(tx.from, tx.to, tx.amount, tx.nonce);
+      if (expected !== tx.id) {
+        return { error: "transaction content modified", valid: false };
+      }
+    }
+    const bits = (block.extra.difficultyBits as number) ?? this.difficultyBits;
+    const recomputed = this.computeBlockHash(
+      block.parent ?? "",
+      block.txs,
+      block.extra.nonce as number,
+      block.time,
+      block.height,
+      bits,
+    );
+    if (recomputed !== block.id) {
+      return { error: "hash mismatch: content was modified after mining", valid: false };
+    }
+    if (!hashMeetsTarget(block.id, bits)) {
+      return { error: "hash does not meet difficulty target", valid: false };
+    }
+    return { error: "", valid: true };
+  }
+
+  /** Blocks on the chain a node currently follows (genesis -> head). */
+  chainOf(nodeId: number): Block[] {
+    const head = this.views.get(nodeId)?.head ?? this.genesisId;
+    const out: Block[] = [];
+    let cur = this.tree.get(head);
+    while (cur) {
+      out.push(cur.block);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    return out.reverse();
+  }
+
+  /** The block at a node's chain tip. */
+  headOf(nodeId: number): Block | undefined {
+    const head = this.views.get(nodeId)?.head;
+    return head ? this.tree.get(head)?.block : undefined;
+  }
+
+  /** Balances of every account under a given node's current chain. */
+  balancesAt(nodeId: number): Map<string, number> {
+    return this.accountStateAt(this.views.get(nodeId)?.head ?? this.genesisId).balances;
+  }
+
+  /** All blocks in the tree, in height order (for fork visualization). */
+  allBlocks(): Block[] {
+    return [...this.tree.values()].map((n) => n.block).sort((a, b) => a.height - b.height);
+  }
+
+  // ------------------------------------------------------------ internals
+
+  private handleMessage(from: number, kind: string, payload: unknown): void {
+    if (kind === "pow.block") this.receiveBlock(from, payload as Block);
+  }
+
+  private scheduleNextTx(): void {
+    if (this.txLambda <= 0) return;
+    // Poisson arrivals: schedule the next arrival, then the one after.
+    const delay = (-Math.log(1 - this.rng.next()) / this.txLambda) * 1000;
+    this.clock.schedule(delay, () => {
+      this.emitTx();
+      this.scheduleNextTx();
+    });
+  }
+
+  private emitTx(): void {
+    if (this.userAccounts.length < 2) return;
+    const from = this.rng.pick(this.userAccounts)!;
+    let to = this.rng.pick(this.userAccounts)!;
+    if (to === from) {
+      to = this.userAccounts[(this.userAccounts.indexOf(from) + 1) % this.userAccounts.length];
+    }
+    const amount = 1 + this.rng.int(9);
+    const nonce = this.nextNonce.get(from) ?? 0;
+    this.nextNonce.set(from, nonce + 1);
+    const tx = this.makeTx(from, to, amount, nonce);
+    this.mempool.push(tx);
+    this.log.event("pow.tx", { id: tx.id, from, to, amount });
+  }
+
+  private makeTx(from: string, to: string, amount: number, nonce: number): Tx {
+    return { id: sha256Hex(from, to, amount, nonce), from, to, amount, nonce };
+  }
+
+  private scheduleMine(minerId: number): void {
+    const miner = this.miners.get(minerId);
+    if (!miner) return;
+    const strategy = this.network.strategyOf(minerId);
+    if (strategy === "crash" || strategy === "silent") return; // never mines again
+    // Mean time to find a block: 2^bits nonce tries at hashrate tries/ms.
+    const meanMs = Math.pow(2, this.difficultyBits) / Math.max(miner.hashrate, 0.001);
+    const delay = -Math.log(1 - this.rng.next()) * meanMs;
+    this.clock.schedule(delay, () => this.mine(minerId));
+  }
+
+  private mine(minerId: number): void {
+    const miner = this.miners.get(minerId);
+    if (!miner) return;
+    const strategy = this.network.strategyOf(minerId);
+
+    // Selfish miner builds on its private tip; honest miners on their view.
+    const tip =
+      strategy === "withhold"
+        ? (this.attackerPrivateTip.get(minerId) ?? this.genesisId)
+        : (this.views.get(minerId)?.head ?? this.genesisId);
+
+    const txs = this.selectTxs(minerId, tip);
+    const parent = this.tree.get(tip)?.block;
+    const height = (parent?.height ?? -1) + 1;
+    const time = this.clock.time;
+    const root = merkleRoot(txs.map((t) => t.id));
+
+    // Real hash puzzle: find a nonce so sha256(...) < target.
+    let nonce = this.rng.int(0x7fffffff);
+    let attempts = 0;
+    let hash = "";
+    do {
+      nonce = (nonce + 1) >>> 0;
+      hash = this.computeBlockHash(tip, txs, nonce, time, height, this.difficultyBits);
+      attempts++;
+    } while (!hashMeetsTarget(hash, this.difficultyBits) && attempts < this.maxMineAttempts);
+    this.metrics.inc("pow.hashes", attempts);
+
+    if (!hashMeetsTarget(hash, this.difficultyBits)) {
+      // Extremely unlucky: give up this attempt and try again later.
+      this.scheduleMine(minerId);
+      return;
+    }
+
+    const block: Block = {
+      id: hash,
+      height,
+      parent: tip,
+      creator: miner.address,
+      txs,
+      time,
+      extra: { nonce, difficultyBits: this.difficultyBits, merkleRoot: root },
+    };
+    this.tree.set(block.id, { block, children: [] });
+    this.tree.get(tip)?.children.push(block.id);
+
+    if (strategy === "withhold") {
+      this.attackerPrivateTip.set(minerId, block.id);
+      this.metrics.inc("pow.attacker.withheld");
+      this.log.event("pow.selfish-block", { miner: minerId, height, id: block.id });
+      const publicHead = this.longestPublicHead(minerId);
+      const publicHeight = this.tree.get(publicHead)?.block.height ?? 0;
+      if (height - publicHeight >= this.releaseThreshold) {
+        this.publishBranch(minerId, block.id);
+      }
+    } else {
+      this.metrics.inc("pow.blocks");
+      this.log.event("pow.block-mined", { miner: minerId, height, id: block.id });
+      this.adopt(minerId, block);
+      this.network.broadcast(minerId, "pow.block", block);
+    }
+
+    this.scheduleMine(minerId);
+  }
+
+  /** Publish the attacker's private branch, causing honest nodes to reorg. */
+  private publishBranch(attackerId: number, tipId: string): void {
+    const publicHead = this.longestPublicHead(attackerId);
+    const branch: Block[] = [];
+    let cur = this.tree.get(tipId);
+    while (cur && !this.onChain(cur.block.id, publicHead)) {
+      branch.push(cur.block);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    branch.reverse();
+    this.attackerPrivateTip.set(attackerId, publicHead);
+    this.log.event("pow.attack-released", { miner: attackerId, blocks: branch.length });
+    for (const b of branch) {
+      this.adopt(attackerId, b);
+      this.network.broadcast(attackerId, "pow.block", b);
+    }
+    // A published double-spend fork completes the attack: stop withholding
+    // (otherwise the attacker would re-release normal blocks endlessly).
+    if (this.doubleSpend && this.doubleSpend.attacker === attackerId) {
+      this.network.setStrategy(attackerId, "honest");
+      this.log.event("scenario.strategy", { node: attackerId, strategy: "honest" });
+    }
+  }
+
+  /** Whether a block id lies on the chain ending at `head`. */
+  private onChain(blockId: string, head: string): boolean {
+    let cur = this.tree.get(head);
+    while (cur) {
+      if (cur.block.id === blockId) return true;
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    return false;
+  }
+
+  /** Longest chain head among honest (non-attacker) nodes. */
+  private longestPublicHead(attackerId: number): string {
+    let best = this.genesisId;
+    let bestH = 0;
+    for (const [id, view] of this.views) {
+      if (id === attackerId) continue;
+      const h = this.tree.get(view.head)?.block.height ?? 0;
+      if (h > bestH) {
+        bestH = h;
+        best = view.head;
+      }
+    }
+    return best;
+  }
+
+  private selectTxs(minerId: number, tipId: string): Tx[] {
+    const account = this.accountStateAt(tipId);
+    const balances = account.balances;
+    const nextNonces = account.nextNonces;
+    const chosen: Tx[] = [];
+
+    // The attacker's secret tx is only mined while it is actually
+    // withholding (building the private chain); otherwise the "secret"
+    // would leak into the public chain and break the double-spend.
+    const strategy = this.network.strategyOf(minerId);
+    const stash = strategy === "withhold" ? (this.attackerStash.get(minerId) ?? []) : [];
+    const candidates = [...stash, ...this.mempool];
+
+    for (const tx of candidates) {
+      if (chosen.length >= this.maxBlockTx) break;
+      if (chosen.some((c) => c.id === tx.id)) continue;
+      if (this.txError(tx, balances, nextNonces)) continue;
+      chosen.push(tx);
+      balances.set(tx.from, (balances.get(tx.from) ?? 0) - tx.amount);
+      nextNonces.set(tx.from, tx.nonce + 1);
+    }
+
+    // Coinbase reward transaction (id is content-derived like every tx).
+    const miner = this.miners.get(minerId)!;
+    const parentHeight = this.tree.get(tipId)?.block.height ?? 0;
+    chosen.push(this.makeTx(COINBASE, miner.address, this.blockReward, parentHeight + 1));
+    return chosen;
+  }
+
+  /**
+   * Validate a tx against the chain state: strict nonce ordering
+   * (nonce === next expected nonce) and sufficient balance.
+   */
+  private txError(
+    tx: Tx,
+    balances: Map<string, number>,
+    nextNonces: Map<string, number>,
+  ): string | null {
+    if (tx.from === COINBASE) return null;
+    const next = nextNonces.get(tx.from) ?? 0;
+    if (tx.nonce !== next) return "nonce mismatch (double-spend or out of order)";
+    if ((balances.get(tx.from) ?? 0) < tx.amount) return "insufficient balance";
+    return null;
+  }
+
+  /** Balances and next-expected nonces after replaying the branch at `tipId`. */
+  private accountStateAt(tipId: string): AccountState {
+    const balances = new Map(this.genesisBalances);
+    const nextNonces = new Map<string, number>();
+    const branch: Block[] = [];
+    let cur = this.tree.get(tipId);
+    while (cur) {
+      branch.push(cur.block);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    branch.reverse();
+    for (const b of branch) {
+      for (const tx of b.txs) {
+        balances.set(tx.to, (balances.get(tx.to) ?? 0) + tx.amount);
+        if (tx.from !== COINBASE) {
+          balances.set(tx.from, (balances.get(tx.from) ?? 0) - tx.amount);
+          nextNonces.set(tx.from, tx.nonce + 1);
+        }
+      }
+    }
+    return { balances, nextNonces };
+  }
+
+  private computeBlockHash(
+    parentId: string,
+    txs: Tx[],
+    nonce: number,
+    time: number,
+    height: number,
+    bits: number,
+  ): string {
+    const root = merkleRoot(txs.map((t) => t.id));
+    return sha256Hex(parentId, root, nonce, time, height, bits);
+  }
+
+  /** Handle a block arriving over the network. */
+  private receiveBlock(from: number, block: Block): void {
+    if (!this.tree.has(block.id)) {
+      this.metrics.inc("pow.orphans");
+      this.log.event("pow.orphan", { from, id: block.id, height: block.height });
+      return;
+    }
+    const { valid, error } = this.verifyBlock(block);
+    if (!valid) {
+      this.metrics.inc("pow.rejected");
+      this.log.event("pow.block-rejected", { from, id: block.id, reason: error });
+      return;
+    }
+    this.log.event("pow.block-received", { from, id: block.id, height: block.height });
+
+    for (const [id, view] of this.views) {
+      const head = this.tree.get(view.head)?.block;
+      if (!head) continue;
+      if (block.height > head.height) {
+        this.adopt(id, block);
+      } else if (block.height === head.height && block.id !== head.id) {
+        this.metrics.inc("pow.forks");
+        this.log.event("pow.fork-observed", {
+          node: id,
+          height: block.height,
+          a: head.id,
+          b: block.id,
+        });
+      }
+    }
+
+    // Selfish miner re-syncs its private tip if the public chain catches
+    // up — UNLESS it is executing a double-spend, where the whole point
+    // is to stay committed to the secret fork behind the payment block.
+    for (const [aid, tip] of this.attackerPrivateTip) {
+      if (this.network.strategyOf(aid) !== "withhold") continue;
+      if (this.doubleSpend && this.doubleSpend.attacker === aid) continue;
+      const pubHead = this.longestPublicHead(aid);
+      const pubH = this.tree.get(pubHead)?.block.height ?? 0;
+      const privH = this.tree.get(tip)?.block.height ?? 0;
+      if (pubH >= privH) this.attackerPrivateTip.set(aid, pubHead);
+    }
+  }
+
+  /** Switch a node to `block` if it is strictly taller (longest-chain rule). */
+  private adopt(nodeId: number, block: Block): void {
+    const view = this.views.get(nodeId);
+    if (!view) return;
+    const oldHeadId = view.head;
+    if (block.id === oldHeadId) return;
+    const oldHeight = this.tree.get(oldHeadId)?.block.height ?? 0;
+    // Nakamoto rule: only a strictly longer chain wins. Ties keep the current head.
+    if (block.height <= oldHeight) return;
+
+    // Find the fork point between the old and new branches.
+    const oldBranch: string[] = [];
+    let cur = this.tree.get(oldHeadId);
+    while (cur) {
+      oldBranch.push(cur.block.id);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    const newBranch: string[] = [];
+    cur = this.tree.get(block.id);
+    while (cur) {
+      newBranch.push(cur.block.id);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    const newSet = new Set(newBranch);
+    const forkPoint = oldBranch.find((id) => newSet.has(id)) ?? this.genesisId;
+
+    const forkIdx = oldBranch.indexOf(forkPoint);
+    const dropped = forkIdx > 0 ? oldBranch.slice(0, forkIdx) : [];
+    if (dropped.length > 0) {
+      this.metrics.inc("pow.reorgs");
+      this.log.event("pow.reorg", {
+        node: nodeId,
+        depth: dropped.length,
+        dropped,
+        newHead: block.id,
+        newHeight: block.height,
+      });
+      const kept = new Set(newBranch);
+      for (const id of dropped) {
+        for (const tx of this.tree.get(id)?.block.txs ?? []) {
+          if (tx.from === COINBASE || kept.has(tx.id)) continue;
+          if (!this.mempool.some((m) => m.id === tx.id)) this.mempool.push(tx);
+          // Credit the double-spend exactly once, whichever node drops it first.
+          if (this.doubleSpend && tx.id === this.doubleSpend.publicTx.id) {
+            this.metrics.inc("pow.double-spend.success");
+            this.log.event("pow.double-spend", {
+              victimTx: tx.id,
+              winnerTx: this.doubleSpend.secretTx.id,
+              reversed: true,
+            });
+            this.doubleSpend = null;
+          }
+        }
+      }
+    }
+
+    view.head = block.id;
+
+    // Probabilistic finality: mark blocks that reached depth FINALITY_DEPTH.
+    const chain = this.chainOf(nodeId);
+    const tipHeight = chain[chain.length - 1]?.height ?? 0;
+    for (const b of chain) {
+      if (tipHeight - b.height >= FINALITY_DEPTH && !this.finalMarked.has(b.id)) {
+        this.finalMarked.add(b.id);
+        const t = this.clock.time - b.time;
+        this.metrics.record("pow.finality-ms", t, this.clock.time);
+        this.log.event("pow.finalized", {
+          id: b.id,
+          height: b.height,
+          afterMs: Math.round(t),
+        });
+      }
+    }
+  }
+}
