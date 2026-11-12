@@ -13,15 +13,15 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          # Must match the pnpm major that generated pnpm-lock.yaml: the
-          # pnpm-workspace.yaml settings file (onlyBuiltDependencies for
-          # esbuild) is only understood by pnpm >= 10.
-          version: 11
+          # Pin the exact pnpm version that generated pnpm-lock.yaml so CI
+          # behaves identically to the development machine.
+          version: 11.28.5
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+          # No pnpm cache: an old store from a different pnpm major
+          # corrupts installs (known failure mode when bumping majors).
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
