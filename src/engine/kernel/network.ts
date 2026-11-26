@@ -8,6 +8,7 @@
  */
 import type { Clock } from "./clock";
 import type { SimLog } from "./log";
+import type { Metrics } from "./metrics";
 import type { Rng } from "./rng";
 import type { ByzantineStrategy, NodeSpec } from "./types";
 
@@ -19,10 +20,15 @@ export interface NetworkOpts {
   jitterMs: number;
   /** Probability a message is silently dropped (0..1). */
   dropRate: number;
+  /** Optional metrics collector for shared message-count tracking. */
+  metrics?: Metrics;
 }
 
 export class Network {
   readonly nodes: NodeSpec[];
+  /** Total messages sent (scheduled) and delivered across this network. */
+  messagesSent = 0;
+  messagesDelivered = 0;
   /** Nodes currently in each partition group. Default: everyone in one group. */
   private groups: number[][];
   /** Explicitly cut links, keyed "min-max". */
@@ -40,6 +46,11 @@ export class Network {
   ) {
     this.nodes = opts.nodes.map((n) => ({ ...n }));
     this.groups = [this.nodes.map((n) => n.id)];
+  }
+
+  /** Current partition groups (read-only copy for UI/tests). */
+  get partitions(): number[][] {
+    return this.groups.map((g) => [...g]);
   }
 
   setMessageHandler(
@@ -102,7 +113,16 @@ export class Network {
     this.log.event("net.heal", {});
   }
 
-  /** Send `payload` of `kind` from `from` to every node (optionally excluding the sender). */
+  /** Whether two nodes can currently communicate (same partition, both online, link intact). */
+  canReach(a: number, b: number): boolean {
+    if (a === b) return this.isOnline(a);
+    if (!this.isOnline(a) || !this.isOnline(b)) return false;
+    if (this.groupOf(a) !== this.groupOf(b)) return false;
+    const [x, y] = a < b ? [a, b] : [b, a];
+    return !this.cutLinks.has(`${x}-${y}`);
+  }
+
+  /** Send `payload` of `kind` from `from` to every node (excluding the sender). */
   broadcast(from: number, kind: string, payload: unknown): void {
     for (const n of this.nodes) {
       if (n.id === from) continue;
@@ -112,16 +132,19 @@ export class Network {
 
   send(from: number, to: number, kind: string, payload: unknown): void {
     if (!this.canDeliver(from, to)) return;
-    const delay = this.linkDelay();
+    const delay = this.linkDelay(from);
+    this.messagesSent++;
+    this.opts.metrics?.inc("net.messages");
     if (this.log.verbose) {
       this.log.event("net.send", { from, to, kind, delay: Math.round(delay) });
     }
     this.clock.schedule(delay, () => this.deliver(from, to, kind, payload));
   }
 
-  /** Mean one-way latency between two nodes (same for all links in this model). */
-  private linkDelay(): number {
-    return this.opts.latencyMs + this.rng.next() * this.opts.jitterMs;
+  /** Mean one-way latency between two nodes (extra delay if sender uses "delay" strategy). */
+  private linkDelay(from: number): number {
+    const extra = this.strategyOf(from) === "delay" ? Math.max(this.opts.latencyMs * 3, 150) : 0;
+    return this.opts.latencyMs + extra + this.rng.next() * this.opts.jitterMs;
   }
 
   private canDeliver(from: number, to: number): boolean {
@@ -146,6 +169,8 @@ export class Network {
   private deliver(from: number, to: number, kind: string, payload: unknown): void {
     // The node could have crashed between scheduling and delivery.
     if (!this.isOnline(to)) return;
+    this.messagesDelivered++;
+    this.opts.metrics?.inc("net.delivered");
     this.onDeliver?.(from, to, kind, payload);
   }
 

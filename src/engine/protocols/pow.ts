@@ -140,6 +140,7 @@ export class PowEngine {
       latencyMs: cfg.latencyMs,
       jitterMs: cfg.jitterMs,
       dropRate: cfg.dropRate,
+      metrics: this.metrics,
     });
     this.network.setMessageHandler((from, _to, kind, payload) =>
       this.handleMessage(from, kind, payload),
