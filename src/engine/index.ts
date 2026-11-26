@@ -10,3 +10,18 @@ export { Metrics } from "./kernel/metrics";
 export { Network, type NetworkOpts } from "./kernel/network";
 export { hashMeetsTarget, merkleRoot, sha256Hex } from "./kernel/hash";
 export { PowEngine, type PoWConfig, type PoWMiner } from "./protocols/pow";
+export {
+  PosEngine,
+  type PosAttestation,
+  type PosCheckpoint,
+  type PosConfig,
+  type PosValidator,
+  type PosValidatorState,
+} from "./protocols/pos";
+export {
+  PbftEngine,
+  type PbftConfig,
+  type PbftPhase,
+  type PbftReplica,
+  type PbftReplicaSnapshot,
+} from "./protocols/pbft";
