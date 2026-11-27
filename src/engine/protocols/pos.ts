@@ -704,8 +704,10 @@ export class PosEngine {
       tips.push(blockId);
       if (node.block.height > maxHeight) maxHeight = node.block.height;
     }
-    // Return tips within 2 blocks of maxHeight so competing forks both receive votes.
-    return tips.filter((id) => (this.tree.get(id)?.block.height ?? 0) >= Math.max(1, maxHeight - 2));
+    // Return tips within one epoch of maxHeight so competing forks both receive votes.
+    return tips.filter(
+      (id) => (this.tree.get(id)?.block.height ?? 0) >= Math.max(1, maxHeight - this.epochSlots),
+    );
   }
 
   private handleMessage(from: number, to: number, kind: string, payload: unknown): void {

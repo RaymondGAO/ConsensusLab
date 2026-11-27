@@ -25,3 +25,13 @@ export {
   type PbftReplica,
   type PbftReplicaSnapshot,
 } from "./protocols/pbft";
+export {
+  runCrossProtocolComparison,
+  runPbftBenchmarks,
+  runPosBenchmarks,
+  runPowBenchmarks,
+  type CompareSummaryRow,
+  type PbftBenchRow,
+  type PosBenchRow,
+  type PowBenchRow,
+} from "./benchmarks";

@@ -1,156 +1,151 @@
 /**
- * Headless benchmark runner (report material).
+ * Headless multi-seed benchmark runner (report & comparison material).
  *
- * Usage: pnpm bench            → runs all benchmarks, writes out/*.csv
- *        pnpm bench -- --seeds 20 --json
- *
- * M1 covers PoW; PoS and PBFT benchmarks slot in at M2.
- * All output is deterministic per seed, so results are reproducible.
+ * Usage:
+ *   pnpm bench                              -> all protocols (20 seeds) -> out/*.csv
+ *   pnpm bench -- --seeds 3                 -> fast smoke run (used by CI)
+ *   pnpm bench -- --protocol pbft --seeds 5 -> single protocol
+ *   pnpm bench -- --json                    -> also print raw JSON
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PowEngine, type PoWConfig } from "../src/engine/protocols/pow";
+import {
+  runCrossProtocolComparison,
+  runPbftBenchmarks,
+  runPosBenchmarks,
+  runPowBenchmarks,
+  type CompareSummaryRow,
+  type PbftBenchRow,
+  type PosBenchRow,
+  type PowBenchRow,
+} from "../src/engine/benchmarks";
 
-interface BenchRow {
-  scenario: string;
-  seed: number;
-  difficultyBits: number;
-  blocks: number;
-  forks: number;
-  reorgs: number;
-  orphanRate: number;
-  avgFinalityMs: number;
-  hashes: number;
-  doubleSpendSuccess: number;
-  attackerSharePct: number;
-}
-
-const HONEST = 8_000; // virtual ms per run
-const ATTACK = 15_000;
-
-function powConfig(seed: number, bits: number, attackerShare: number): PoWConfig {
-  const honestRate = 1;
-  const attackerRate =
-    attackerShare > 0 ? Math.ceil((attackerShare / (1 - attackerShare)) * 3 * honestRate) : 0;
-  const miners = [
-    { id: 0, hashrate: honestRate, address: "miner-0" },
-    { id: 1, hashrate: honestRate, address: "miner-1" },
-    { id: 2, hashrate: honestRate, address: "miner-2" },
-  ];
-  if (attackerShare > 0) miners.push({ id: 3, hashrate: attackerRate, address: "miner-3" });
-  return {
-    seed,
-    miners,
-    difficultyBits: bits,
-    txLambda: 20,
-    blockReward: 50,
-    maxBlockTx: 50,
-    genesisBalances: { alice: 1000, bob: 1000, carol: 1000 },
-    latencyMs: 10, // must stay well below mean block time (2^bits / hashrate ms)
-    jitterMs: 5,
-    dropRate: 0,
-    releaseThreshold: 2,
-    maxMineAttempts: Math.pow(2, bits) * 64,
-  };
-}
-
-function runHonest(seed: number, bits: number): BenchRow {
-  const engine = new PowEngine(powConfig(seed, bits, 0));
-  engine.run(HONEST);
-  return row(engine, `honest-${bits}bits`, seed, bits, 0);
-}
-
-function runAttack(seed: number, bits: number, share: number): BenchRow {
-  const engine = new PowEngine(powConfig(seed, bits, share));
-  engine.prepareDoubleSpend(3, "bob", 1000);
-  engine.run(engine.clock.time + 3000); // payment lands
-  engine.setStrategy(3, "withhold");
-  engine.run(engine.clock.time + ATTACK);
-  return row(engine, `attack-${bits}bits-${Math.round(share * 100)}pct`, seed, bits, share);
-}
-
-function row(
-  engine: PowEngine,
-  scenario: string,
-  seed: number,
-  bits: number,
-  attackerShare: number,
-): BenchRow {
-  const m = engine.metrics;
-  const finals = m.statsOf("pow.finality-ms");
-  const orphanRate = (m.get("pow.orphans") / Math.max(1, m.get("pow.blocks"))) * 100;
-  return {
-    scenario,
-    seed,
-    difficultyBits: bits,
-    blocks: m.get("pow.blocks"),
-    forks: m.get("pow.forks"),
-    reorgs: m.get("pow.reorgs"),
-    orphanRate: Number(orphanRate.toFixed(1)),
-    avgFinalityMs: finals ? Math.round(finals.avg) : 0,
-    hashes: m.get("pow.hashes"),
-    doubleSpendSuccess: m.get("pow.double-spend.success"),
-    attackerSharePct: Math.round(attackerShare * 100),
-  };
-}
-
-function toCsv(rows: BenchRow[]): string {
-  const header = Object.keys(rows[0] ?? {});
+function toCsv<T extends object>(rows: readonly T[]): string {
+  if (rows.length === 0) return "";
+  const header = Object.keys(rows[0]);
   const lines = rows.map((r) =>
-    header.map((h) => String((r as unknown as Record<string, unknown>)[h])).join(","),
+    header.map((h) => String((r as Record<string, unknown>)[h])).join(","),
   );
-  return [header.join(","), ...lines].join("\n");
+  return [header.join(","), ...lines].join("\n") + "\n";
 }
 
-function toTable(rows: BenchRow[]): string {
-  const grouped = new Map<string, BenchRow[]>();
+function groupBy<T extends { scenario: string }>(rows: readonly T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
   for (const r of rows) {
-    const key = r.scenario.replace(/-\d+$/, "");
-    grouped.set(key, [...(grouped.get(key) ?? []), r]);
+    const list = map.get(r.scenario) ?? [];
+    list.push(r);
+    map.set(r.scenario, list);
   }
-  let out = "";
-  for (const [name, group] of grouped) {
-    const avg = (f: (r: BenchRow) => number) =>
-      group.reduce((a, r) => a + f(r), 0) / Math.max(1, group.length);
-    out += `${name}: blocks=${avg((r) => r.blocks).toFixed(0)} `;
-    out += `forks=${avg((r) => r.forks).toFixed(1)} `;
-    out += `reorgs=${avg((r) => r.reorgs).toFixed(1)} `;
-    out += `finality=${avg((r) => r.avgFinalityMs).toFixed(0)}ms `;
-    out += `hashes=${avg((r) => r.hashes).toFixed(0)}`;
-    if (group[0].attackerSharePct > 0) {
-      out += ` | doubleSpendSuccessRate=${(avg((r) => r.doubleSpendSuccess) * 100).toFixed(0)}%`;
-    }
-    out += "\n";
-  }
-  return out;
+  return map;
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const seedsFlag = args.indexOf("--seeds");
-  const nSeeds = seedsFlag >= 0 ? Number(args[seedsFlag + 1] ?? 20) : 20;
-  const json = args.includes("--json");
+function avg<T>(items: readonly T[], fn: (x: T) => number): number {
+  return items.reduce((sum, x) => sum + fn(x), 0) / Math.max(1, items.length);
+}
 
-  const rows: BenchRow[] = [];
-  const scenarios: Array<(seed: number) => BenchRow> = [
-    (s) => runHonest(s, 8),
-    (s) => runHonest(s, 12),
-    (s) => runAttack(s, 8, 0.4),
-    (s) => runAttack(s, 8, 0.51),
-    (s) => runAttack(s, 8, 0.62),
-  ];
-  for (let seed = 0; seed < nSeeds; seed++) {
-    for (const sc of scenarios) rows.push(sc(seed + 1000));
+function printPowTable(rows: PowBenchRow[]): void {
+  console.log("=== PoW Benchmarks ===");
+  for (const [name, g] of groupBy(rows)) {
+    let line =
+      `${name.padEnd(24)} blocks=${avg(g, (r) => r.blocks).toFixed(0).padStart(3)} ` +
+      `forks=${avg(g, (r) => r.forks).toFixed(1).padStart(5)} ` +
+      `reorgs=${avg(g, (r) => r.reorgs).toFixed(1).padStart(4)} ` +
+      `finality=${avg(g, (r) => r.avgFinalityMs).toFixed(0).padStart(4)}ms ` +
+      `msgs=${avg(g, (r) => r.messages).toFixed(0).padStart(4)} ` +
+      `hashes=${avg(g, (r) => r.hashes).toFixed(0).padStart(6)}`;
+    if (g[0].attackerSharePct > 0) {
+      line += ` | doubleSpend=${(avg(g, (r) => r.doubleSpendSuccess) * 100).toFixed(0)}%`;
+    }
+    console.log(line);
   }
+}
+
+function printPosTable(rows: PosBenchRow[]): void {
+  console.log("\n=== PoS (Casper-lite) Benchmarks ===");
+  for (const [name, g] of groupBy(rows)) {
+    console.log(
+      `${name.padEnd(24)} blocks=${avg(g, (r) => r.blocks).toFixed(1).padStart(4)} ` +
+        `finalEp=${avg(g, (r) => r.finalizedEpoch).toFixed(1).padStart(3)} ` +
+        `finality=${avg(g, (r) => r.avgFinalityMs).toFixed(0).padStart(4)}ms ` +
+        `msgs=${avg(g, (r) => r.messages).toFixed(0).padStart(4)} ` +
+        `slash=${avg(g, (r) => r.slashings).toFixed(1)} ` +
+        `nasVotes=${avg(g, (r) => r.nasVotes).toFixed(0)}`,
+    );
+  }
+}
+
+function printPbftTable(rows: PbftBenchRow[]): void {
+  console.log("\n=== PBFT Benchmarks ===");
+  for (const [name, g] of groupBy(rows)) {
+    console.log(
+      `${name.padEnd(30)} N=${String(g[0].nodes).padStart(2)} f=${g[0].maxFaults} ` +
+        `blocks=${avg(g, (r) => r.blocks).toFixed(1).padStart(4)} ` +
+        `finality=${avg(g, (r) => r.avgFinalityMs).toFixed(0).padStart(3)}ms ` +
+        `msgs/blk=${avg(g, (r) => r.msgsPerBlock).toFixed(1).padStart(5)} ` +
+        `vc=${avg(g, (r) => r.viewChanges).toFixed(1)} ` +
+        `safetyErr=${avg(g, (r) => r.safetyViolation).toFixed(0)}`,
+    );
+  }
+}
+
+function printCompareTable(rows: CompareSummaryRow[]): void {
+  console.log("\n=== Cross-Protocol Comparison (Same Network & Workload) ===");
+  for (const r of rows) {
+    console.log(
+      `${r.protocol.padEnd(5)} | ${r.finalityType.padEnd(29)} | ` +
+        `tps=${r.avgTps.toFixed(1).padStart(4)} | ` +
+        `finality=${String(r.avgFinalityMs).padStart(4)}ms | ` +
+        `forks=${r.avgForks.toFixed(1).padStart(4)} | ` +
+        `msgs/blk=${r.avgMsgsPerBlock.toFixed(1).padStart(5)} | ` +
+        `hashes=${String(r.avgHashes).padStart(6)}`,
+    );
+  }
+}
+
+function parseArg(args: string[], flag: string, fallback: string): string {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : fallback;
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const nSeeds = Math.max(1, Number(parseArg(args, "--seeds", "20")));
+  const protocol = parseArg(args, "--protocol", "all").toLowerCase();
+  const json = args.includes("--json");
 
   const outDir = join(process.cwd(), "out");
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "bench-pow.csv"), toCsv(rows));
+  const jsonOut: Record<string, unknown> = {};
 
-  console.log("PoW benchmark (averages over", nSeeds, "seeds):\n");
-  console.log(toTable(rows));
-  if (json) console.log("\n" + JSON.stringify(rows, null, 2));
-  console.log(`\nRaw rows written to ${join(outDir, "bench-pow.csv")}`);
+  console.log(`ConsensusLab benchmarks (${nSeeds} seeds per scenario)\n`);
+
+  if (protocol === "all" || protocol === "pow") {
+    const powRows = runPowBenchmarks(nSeeds);
+    writeFileSync(join(outDir, "bench-pow.csv"), toCsv(powRows));
+    printPowTable(powRows);
+    jsonOut.pow = powRows;
+  }
+  if (protocol === "all" || protocol === "pos") {
+    const posRows = runPosBenchmarks(nSeeds);
+    writeFileSync(join(outDir, "bench-pos.csv"), toCsv(posRows));
+    printPosTable(posRows);
+    jsonOut.pos = posRows;
+  }
+  if (protocol === "all" || protocol === "pbft") {
+    const pbftRows = runPbftBenchmarks(nSeeds);
+    writeFileSync(join(outDir, "bench-pbft.csv"), toCsv(pbftRows));
+    printPbftTable(pbftRows);
+    jsonOut.pbft = pbftRows;
+  }
+  if (protocol === "all" || protocol === "compare") {
+    const compareRows = runCrossProtocolComparison(nSeeds);
+    writeFileSync(join(outDir, "bench-compare.csv"), toCsv(compareRows));
+    printCompareTable(compareRows);
+    jsonOut.compare = compareRows;
+  }
+
+  if (json) console.log("\n" + JSON.stringify(jsonOut, null, 2));
+  console.log(`\nCSVs written to ${outDir}`);
 }
 
 main();
