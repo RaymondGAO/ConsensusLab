@@ -1,0 +1,172 @@
+/**
+ * Drives a PowEngine in real time for the visual page.
+ *
+ * One requestAnimationFrame loop advances virtual time by
+ * `realDt * speed`, then notifies the canvas (every frame) and React
+ * panels (throttled by the hook). Engine log events are turned into
+ * story lines and short-lived visual effects (flashes, network packets).
+ */
+import { PowEngine, type PoWConfig } from "../../engine/protocols/pow";
+import type { LogEvent } from "../../engine/kernel/types";
+import { narrate, type StoryLine } from "../narrate";
+
+export type Fx =
+  | { kind: "found"; miner: number; height: number; blockId: string; secret: boolean; realT: number }
+  | { kind: "packet"; from: number; to: number; t0: number; t1: number; secret: boolean }
+  | { kind: "reorg"; depth: number; realT: number }
+  | { kind: "reversed"; realT: number };
+
+const MAX_STORY = 80;
+
+export class SimController {
+  engine: PowEngine;
+  /** Virtual ms advanced per real ms. */
+  speed = 0.03;
+  running = true;
+  /** Display time (virtual ms); never behind the engine clock. */
+  simNow = 0;
+  story: StoryLine[] = [];
+  fx: Fx[] = [];
+  /** Bumped on reset so components can drop per-engine caches. */
+  generation = 0;
+
+  private unsub: (() => void) | null = null;
+  private raf = 0;
+  private lastReal = 0;
+  private frameSubs = new Set<(c: SimController) => void>();
+  private forkHeights = new Set<number>();
+
+  constructor(
+    public config: PoWConfig,
+    readonly victim: string,
+  ) {
+    this.engine = new PowEngine(config);
+    this.attach();
+  }
+
+  // ------------------------------------------------------------ lifecycle
+
+  start(): void {
+    if (this.raf) return;
+    this.lastReal = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(100, now - this.lastReal);
+      this.lastReal = now;
+      if (this.running) this.advance(dt * this.speed);
+      for (const f of this.frameSubs) f(this);
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  onFrame(f: (c: SimController) => void): () => void {
+    this.frameSubs.add(f);
+    return () => this.frameSubs.delete(f);
+  }
+
+  reset(config: PoWConfig = this.config): void {
+    this.config = config;
+    this.unsub?.();
+    this.engine = new PowEngine(this.config);
+    this.simNow = 0;
+    this.story = [];
+    this.fx = [];
+    this.forkHeights = new Set();
+    this.generation++;
+    this.attach();
+  }
+
+  // ------------------------------------------------------------- controls
+
+  advance(virtualMs: number): void {
+    const target = Math.max(this.simNow, this.engine.clock.time) + virtualMs;
+    this.engine.run(target);
+    this.simNow = target;
+  }
+
+  /** Run until exactly one more block is found (public or secret). */
+  stepBlock(): void {
+    const m = this.engine.metrics;
+    const count = () => m.get("pow.blocks") + m.get("pow.attacker.withheld");
+    const before = count();
+    for (let i = 0; i < 200_000 && count() === before; i++) {
+      if (!this.engine.step()) break;
+    }
+    this.simNow = Math.max(this.simNow, this.engine.clock.time);
+  }
+
+  // -------------------------------------------------------------- events
+
+  private attach(): void {
+    const ctx = { victim: this.victim, viewNode: 0, reward: this.engine.reward };
+    this.unsub = this.engine.log.onEvent((e) => {
+      const line = narrate(e, ctx);
+      // A fork at one height is logged once per delivered copy; say it once.
+      if (e.type === "pow.fork-observed") {
+        const h = Number((e.data as { height?: number })?.height);
+        if (this.forkHeights.has(h)) return;
+        this.forkHeights.add(h);
+      }
+      if (line) {
+        this.story.unshift(line);
+        if (this.story.length > MAX_STORY) this.story.length = MAX_STORY;
+      }
+      this.effectsFor(e);
+    });
+  }
+
+  private effectsFor(e: LogEvent): void {
+    const d = (e.data ?? {}) as Record<string, number | string>;
+    const realT = performance.now();
+    const ids = this.config.miners.map((m) => m.id);
+    const hop = this.config.latencyMs + this.config.jitterMs / 2;
+
+    const broadcast = (from: number, secret: boolean) => {
+      for (const to of ids) {
+        if (to !== from) this.fx.push({ kind: "packet", from, to, t0: e.t, t1: e.t + hop, secret });
+      }
+    };
+
+    switch (e.type) {
+      case "pow.block-mined":
+        this.fx.push({
+          kind: "found",
+          miner: Number(d.miner),
+          height: Number(d.height),
+          blockId: String(d.id),
+          secret: false,
+          realT,
+        });
+        broadcast(Number(d.miner), false);
+        break;
+      case "pow.selfish-block":
+        this.fx.push({
+          kind: "found",
+          miner: Number(d.miner),
+          height: Number(d.height),
+          blockId: String(d.id),
+          secret: true,
+          realT,
+        });
+        break;
+      case "pow.attack-released":
+        broadcast(Number(d.miner), true);
+        break;
+      case "pow.double-spend":
+        this.fx.push({ kind: "reversed", realT });
+        break;
+      case "pow.reorg":
+        if (Number(d.node) === 0) this.fx.push({ kind: "reorg", depth: Number(d.depth), realT });
+        break;
+    }
+    // Drop finished effects.
+    this.fx = this.fx.filter((f) =>
+      f.kind === "packet" ? f.t1 >= this.simNow - 1 : realT - f.realT < 4000,
+    );
+  }
+}

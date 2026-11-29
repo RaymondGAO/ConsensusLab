@@ -67,8 +67,44 @@ interface AccountState {
   nextNonces: Map<string, number>;
 }
 
-const COINBASE = "COINBASE";
-const FINALITY_DEPTH = 6;
+export interface MinerInfo {
+  id: number;
+  address: string;
+  hashrate: number;
+  /** Fraction of total network hashrate (0..1). */
+  share: number;
+  strategy: ByzantineStrategy;
+  /** Block id this miner is extending (its hidden tip when withholding). */
+  buildingOn: string;
+  buildingOnHeight: number;
+  /** Head of the public chain this node follows. */
+  followingHead: string;
+}
+
+interface AttackBase {
+  attacker: number;
+  paymentTxId: string;
+  secretTxId: string;
+  amount: number;
+  victim: string;
+}
+
+export type AttackStatus =
+  | { stage: "idle" }
+  | ({ stage: "payment-pending" } & AttackBase)
+  | ({ stage: "payment-confirmed"; confirmations: number; paymentHeight: number } & AttackBase)
+  | ({
+      stage: "racing";
+      publicHeight: number;
+      privateHeight: number;
+      /** Private height at which the attacker auto-publishes. */
+      releaseAt: number;
+      confirmations: number;
+    } & AttackBase)
+  | ({ stage: "succeeded" } & AttackBase);
+
+export const COINBASE = "COINBASE";
+export const FINALITY_DEPTH = 6;
 
 export class PowEngine {
   readonly clock: Clock;
@@ -99,6 +135,8 @@ export class PowEngine {
   private attackerStash = new Map<number, Tx[]>();
   /** Pending double-spend pair: public tx -> conflicting tx (same nonce). */
   private doubleSpend: { publicTx: Tx; secretTx: Tx; attacker: number } | null = null;
+  /** Most recent double-spend (kept after completion, for the UI only). */
+  private lastDoubleSpend: { publicTx: Tx; secretTx: Tx; attacker: number } | null = null;
 
   private difficultyBits: number;
   private readonly blockReward: number;
@@ -243,6 +281,7 @@ export class PowEngine {
     stash.push(secretTx);
     this.attackerStash.set(attackerId, stash);
     this.doubleSpend = { publicTx, secretTx, attacker: attackerId };
+    this.lastDoubleSpend = this.doubleSpend;
     this.log.event("scenario.double-spend", {
       attacker: attackerId,
       publicTx: publicTx.id,
@@ -344,6 +383,111 @@ export class PowEngine {
   /** All blocks in the tree, in height order (for fork visualization). */
   allBlocks(): Block[] {
     return [...this.tree.values()].map((n) => n.block).sort((a, b) => a.height - b.height);
+  }
+
+  // ------------------------------------------------- read-only UI views
+  // Everything below is side-effect free and never touches the RNG, so
+  // calling it mid-run cannot change a seeded simulation.
+
+  /** Current difficulty (leading zero bits a block hash must have). */
+  get difficulty(): number {
+    return this.difficultyBits;
+  }
+
+  /** Coins paid to the miner of each block. */
+  get reward(): number {
+    return this.blockReward;
+  }
+
+  /** What each miner is doing right now. */
+  minerInfo(): MinerInfo[] {
+    const total = [...this.miners.values()].reduce((s, m) => s + m.hashrate, 0) || 1;
+    return [...this.miners.values()].map((m) => {
+      const strategy = this.network.strategyOf(m.id) ?? "honest";
+      const buildingOn =
+        strategy === "withhold"
+          ? (this.attackerPrivateTip.get(m.id) ?? this.genesisId)
+          : (this.views.get(m.id)?.head ?? this.genesisId);
+      return {
+        id: m.id,
+        address: m.address,
+        hashrate: m.hashrate,
+        share: m.hashrate / total,
+        strategy,
+        buildingOn,
+        buildingOnHeight: this.tree.get(buildingOn)?.block.height ?? 0,
+        followingHead: this.views.get(m.id)?.head ?? this.genesisId,
+      };
+    });
+  }
+
+  /** Transactions the miner would put in its next block (incl. coinbase). */
+  candidateFor(minerId: number): Tx[] {
+    const info = this.minerInfo().find((m) => m.id === minerId);
+    if (!info) return [];
+    return this.selectTxs(minerId, info.buildingOn);
+  }
+
+  /** Whether a block reached probabilistic finality (6 deep on some view). */
+  isFinal(blockId: string): boolean {
+    return this.finalMarked.has(blockId);
+  }
+
+  /** Blocks of the attacker's hidden branch (fork point excluded), oldest first. */
+  privateBranch(attackerId: number): Block[] {
+    if (this.network.strategyOf(attackerId) !== "withhold") return [];
+    const tip = this.attackerPrivateTip.get(attackerId);
+    if (!tip) return [];
+    const publicHead = this.longestPublicHead(attackerId);
+    const out: Block[] = [];
+    let cur = this.tree.get(tip);
+    while (cur && !this.onChain(cur.block.id, publicHead)) {
+      out.push(cur.block);
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    return out.reverse();
+  }
+
+  /** Stage of the 51% double-spend scenario, for the guided UI. */
+  attackStatus(): AttackStatus {
+    const ds = this.doubleSpend ?? this.lastDoubleSpend;
+    if (!ds) return { stage: "idle" };
+    const base = {
+      attacker: ds.attacker,
+      paymentTxId: ds.publicTx.id,
+      secretTxId: ds.secretTx.id,
+      amount: ds.publicTx.amount,
+      victim: ds.publicTx.to,
+    };
+    if (!this.doubleSpend) return { stage: "succeeded", ...base };
+
+    const publicHead = this.longestPublicHead(ds.attacker);
+    const publicH = this.tree.get(publicHead)?.block.height ?? 0;
+    let paymentHeight = -1;
+    let cur = this.tree.get(publicHead);
+    while (cur) {
+      if (cur.block.txs.some((t) => t.id === ds.publicTx.id)) {
+        paymentHeight = cur.block.height;
+        break;
+      }
+      cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
+    }
+    const confirmations = paymentHeight >= 0 ? publicH - paymentHeight + 1 : 0;
+
+    if (this.network.strategyOf(ds.attacker) === "withhold") {
+      const tip = this.attackerPrivateTip.get(ds.attacker);
+      const privateH = tip ? (this.tree.get(tip)?.block.height ?? 0) : 0;
+      return {
+        stage: "racing",
+        ...base,
+        publicHeight: publicH,
+        privateHeight: privateH,
+        releaseAt: publicH + this.releaseThreshold,
+        confirmations,
+      };
+    }
+    if (paymentHeight < 0) return { stage: "payment-pending", ...base };
+    return { stage: "payment-confirmed", ...base, confirmations, paymentHeight };
   }
 
   // ------------------------------------------------------------ internals
@@ -545,7 +689,16 @@ export class PowEngine {
     // would leak into the public chain and break the double-spend.
     const strategy = this.network.strategyOf(minerId);
     const stash = strategy === "withhold" ? (this.attackerStash.get(minerId) ?? []) : [];
-    const candidates = [...stash, ...this.mempool];
+    // Each secret tx takes the place of the public tx it conflicts with
+    // (same sender + nonce). Keeping the mempool order matters: if the
+    // attacker has earlier pending txs, they must be mined first, and the
+    // public payment must never be picked up in the secret chain instead.
+    const conflictKey = (t: Tx) => `${t.from}#${t.nonce}`;
+    const secretFor = new Map(stash.map((t) => [conflictKey(t), t]));
+    const candidates = [
+      ...stash,
+      ...this.mempool.map((t) => secretFor.get(conflictKey(t)) ?? t),
+    ];
 
     for (const tx of candidates) {
       if (chosen.length >= this.maxBlockTx) break;

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { PowEngine, type PoWConfig } from "../src/engine/protocols/pow";
+import type { Tx } from "../src/engine/kernel/types";
 
 /** Fast test configuration: small difficulty, and latency well below block time. */
 function config(overrides: Partial<PoWConfig> = {}): PoWConfig {
@@ -169,6 +170,41 @@ describe("PowEngine — 51% double-spend attack", () => {
     assert.equal(engine.balancesAt(0).get("bob"), 100); // payment reversed
   });
 
+  it("succeeds even when the attacker has earlier txs still pending", () => {
+    // Regression: with background trading on, the attacker's own earlier
+    // trades sit in the mempool with lower nonces. The secret tx used to be
+    // tried only once (out of order) and the PUBLIC payment ended up in
+    // the secret chain, so the attack silently did nothing.
+    const engine = new PowEngine(
+      config({
+        txLambda: 0,
+        miners: [
+          { id: 0, hashrate: 1, address: "miner-0" },
+          { id: 1, hashrate: 1, address: "miner-1" },
+          { id: 2, hashrate: 12, address: "miner-2" },
+        ],
+        genesisBalances: { alice: 100, bob: 100, "miner-2": 1000 },
+        releaseThreshold: 2,
+      }),
+    );
+    // One earlier trade from the attacker is still pending (nonce 0), so
+    // the payment and its secret twin both get nonce 1.
+    const internals = engine as unknown as {
+      makeTx(from: string, to: string, amount: number, nonce: number): Tx;
+      nextNonce: Map<string, number>;
+    };
+    engine.mempool.push(internals.makeTx("miner-2", "alice", 1, 0));
+    internals.nextNonce.set("miner-2", 1);
+
+    engine.prepareDoubleSpend(2, "bob", 100);
+    engine.run(engine.clock.time + 2000);
+    assert.equal(engine.balancesAt(0).get("bob"), 200);
+    engine.setStrategy(2, "withhold");
+    engine.run(engine.clock.time + 6000);
+    assert.equal(engine.metrics.get("pow.double-spend.success"), 1);
+    assert.equal(engine.balancesAt(0).get("bob"), 100);
+  });
+
   it("a weak attacker cannot double-spend", () => {
     const engine = new PowEngine(
       config({
@@ -189,5 +225,76 @@ describe("PowEngine — 51% double-spend attack", () => {
     // The public chain outruns the private one; the payment stands.
     assert.equal(engine.metrics.get("pow.double-spend.success"), 0);
     assert.equal(engine.balancesAt(0).get("bob"), 200);
+  });
+});
+
+describe("PowEngine — read-only UI accessors", () => {
+  const attackConfig = () =>
+    config({
+      txLambda: 0,
+      miners: [
+        { id: 0, hashrate: 1, address: "miner-0" },
+        { id: 1, hashrate: 1, address: "miner-1" },
+        { id: 2, hashrate: 12, address: "miner-2" },
+      ],
+      genesisBalances: { alice: 100, bob: 100, "miner-2": 1000 },
+      releaseThreshold: 2,
+    });
+
+  /** Poke every accessor (what the canvas does each frame). */
+  function readAll(e: PowEngine): void {
+    for (const m of e.minerInfo()) {
+      e.candidateFor(m.id);
+      e.privateBranch(m.id);
+    }
+    e.attackStatus();
+    for (const b of e.allBlocks()) e.isFinal(b.id);
+  }
+
+  it("accessors have no side effects on a seeded run", () => {
+    const a = new PowEngine(attackConfig());
+    const b = new PowEngine(attackConfig());
+    for (const e of [a, b]) e.prepareDoubleSpend(2, "bob", 100);
+    for (let i = 0; i < 40; i++) {
+      a.run(a.clock.time + 100);
+      readAll(a); // only `a` is observed
+      b.run(b.clock.time + 100);
+      if (i === 10) {
+        a.setStrategy(2, "withhold");
+        b.setStrategy(2, "withhold");
+      }
+    }
+    assert.equal(a.log.serialize(), b.log.serialize());
+  });
+
+  it("attackStatus walks idle → pending → confirmed → racing → succeeded", () => {
+    const e = new PowEngine(attackConfig());
+    assert.equal(e.attackStatus().stage, "idle");
+    e.prepareDoubleSpend(2, "bob", 100);
+    assert.equal(e.attackStatus().stage, "payment-pending");
+    e.run(e.clock.time + 2000);
+    const confirmed = e.attackStatus();
+    assert.equal(confirmed.stage, "payment-confirmed");
+    if (confirmed.stage === "payment-confirmed") assert.ok(confirmed.confirmations >= 1);
+
+    e.setStrategy(2, "withhold");
+    const racing = e.attackStatus();
+    assert.equal(racing.stage, "racing");
+    // The miner info reports the attacker building on its hidden tip.
+    const atk = e.minerInfo().find((m) => m.id === 2)!;
+    assert.equal(atk.strategy, "withhold");
+    assert.ok(atk.share > 0.8);
+
+    e.run(e.clock.time + 6000);
+    assert.equal(e.attackStatus().stage, "succeeded");
+    assert.equal(e.privateBranch(2).length, 0); // nothing hidden any more
+  });
+
+  it("candidateFor includes the coinbase reward and only valid txs", () => {
+    const e = new PowEngine(config({ txLambda: 20 }));
+    e.run(e.clock.time + 300);
+    const txs = e.candidateFor(0);
+    assert.equal(txs[txs.length - 1].from, "COINBASE");
+    assert.equal(txs[txs.length - 1].amount, e.reward);
   });
 });
