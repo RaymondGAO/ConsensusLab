@@ -1,9 +1,14 @@
 /**
- * Mempool ("waiting room"), wallets, story feed and the developer drawer.
+ * Wallets (ledger), waiting room (mempool), terminal log, developer drawer.
  */
 import { useRef } from "react";
-import { accountColor } from "../colors";
+import { minerIdOf, minerMark } from "../colors";
+import { SectionHead } from "../components/Term";
 import type { SimController } from "../sim/controller";
+
+// Fixed counts instead of scroll areas: the newest items fit, the rest is "+N MORE".
+const SHOWN_TX = 10;
+const SHOWN_LOG = 12;
 
 // ------------------------------------------------------------- mempool
 
@@ -16,41 +21,39 @@ export function Mempool({ sim }: { sim: SimController }) {
   const showSecret = st.stage === "payment-pending" || st.stage === "payment-confirmed" || st.stage === "racing";
 
   return (
-    <section className="panel" aria-labelledby="mempool-title">
-      <h2 id="mempool-title">
-        Waiting room <span className="count">{pending.length}</span>
-      </h2>
-      <p className="muted small">
-        Transactions not in a block yet (the "mempool"). Each block takes up to 5.
-      </p>
-      <div className="chips">
+    <section className="panel mempool" aria-labelledby="mempool-title">
+      <SectionHead n="05" title="WAITING ROOM" id="mempool-title" filled={false} meta={`${pending.length} PENDING`} />
+      <ul className="txlist mono">
         {showSecret && (
-          <div className="tx-chip secret" title="Signed but kept out of the waiting room">
-            🔒 miner-{st.attacker} → miner-{st.attacker} <strong>{st.amount}</strong>
-            <span className="small">attacker's secret copy, same coins as the payment</span>
-          </div>
+          <li className="tx secret" title="Signed but kept out of the waiting room">
+            <span>
+              ◆ M{st.attacker} → M{st.attacker}
+            </span>
+            <strong>{st.amount}</strong>
+            <span className="tx-note">Attacker's secret copy. Same coins as the payment.</span>
+          </li>
         )}
-        {pending.slice(0, 24).map((t) =>
+        {pending.slice(0, SHOWN_TX).map((t) =>
           st.stage === "succeeded" && t.id === st.paymentTxId ? (
-            <div key={t.id} className="tx-chip secret dead" title="Its coins were already spent">
-              ✖ {t.from} → {t.to} <strong>{t.amount}</strong>
-              <span className="small">
-                the reversed payment. It can never be mined again: the secret transaction already
-                spent those coins.
+            <li key={t.id} className="tx dead" title="Its coins were already spent">
+              <span>
+                ✕ {t.from.toUpperCase()} → {t.to.toUpperCase()}
               </span>
-            </div>
+              <strong>{t.amount}</strong>
+              <span className="tx-note">The reversed payment. It can never be mined: the secret tx already spent those coins.</span>
+            </li>
           ) : (
-            <div
-              key={t.id}
-              className={`tx-chip ${st.stage !== "idle" && t.id === st.paymentTxId ? "payment" : ""}`}
-            >
-              {t.from} → {t.to} <strong>{t.amount}</strong>
-            </div>
+            <li key={t.id} className={`tx ${st.stage !== "idle" && t.id === st.paymentTxId ? "payment" : ""}`}>
+              <span>
+                {t.from.toUpperCase()} → {t.to.toUpperCase()}
+              </span>
+              <strong>{t.amount}</strong>
+            </li>
           ),
         )}
-        {pending.length > 24 && <span className="muted small">+{pending.length - 24} more</span>}
-        {pending.length === 0 && !showSecret && <span className="muted small">empty</span>}
-      </div>
+        {pending.length > SHOWN_TX && <li className="tx more">+{pending.length - SHOWN_TX} MORE</li>}
+        {pending.length === 0 && !showSecret && <li className="tx more">EMPTY</li>}
+      </ul>
     </section>
   );
 }
@@ -73,12 +76,8 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
   for (const m of sim.engine.minerInfo()) if (!balances.has(m.address)) order.push(m.address);
 
   return (
-    <section className="panel" aria-labelledby="wallets-title">
-      <h2 id="wallets-title">Wallets</h2>
-      <p className="muted small">
-        Balances in simulated coins, as the public chain records them. Miners earn {sim.engine.reward} new
-        coins per block on the winning chain.
-      </p>
+    <section className="panel wallets-panel" aria-labelledby="wallets-title">
+      <SectionHead n="04" title="WALLETS" id="wallets-title" meta={`COINS · +${sim.engine.reward}/BLOCK`} />
       <ul className="wallets">
         {order.map((addr) => {
           const value = balances.get(addr) ?? 0;
@@ -91,16 +90,17 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
           }
           prev.current.set(addr, { value, delta, at });
           const recent = now - at < 1800 && delta !== 0;
-          const color = accountColor(addr);
+          const mid = minerIdOf(addr);
           return (
-            <li key={addr} className={addr === victim ? "victim" : ""}>
-              <span className="who">
-                {color && <i className="dot" style={{ background: color }} />}
-                {addr}
-                {addr === victim && <em className="tag">victim</em>}
-                {addr === attacker && <em className="tag bad">attacker</em>}
+            <li key={addr} className={`${addr === victim ? "victim" : ""} ${addr === attacker ? "attacker" : ""}`}>
+              <span className="who mono">
+                {mid !== null && <span className={`mk m${mid}`}>{minerMark(mid)}</span>}
+                {addr.toUpperCase()}
               </span>
-              <span className="amount mono">
+              <em className={`tag ${addr === attacker ? "red" : ""}`}>
+                {addr === victim ? "VICTIM" : addr === attacker ? "ATTACKER" : " "}
+              </em>
+              <span className="amount">
                 {recent && (
                   <span className={`delta ${delta > 0 ? "up" : "down"}`}>
                     {delta > 0 ? "+" : ""}
@@ -117,24 +117,27 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
   );
 }
 
-// ---------------------------------------------------------- story feed
+// ---------------------------------------------------------------- log
 
 export function StoryFeed({ sim }: { sim: SimController }) {
   return (
-    <section className="panel story" aria-labelledby="story-title">
-      <h2 id="story-title">What just happened</h2>
-      <ul>
-        {sim.story.length === 0 && <li className="muted">Press play to start mining.</li>}
-        {sim.story.slice(0, 30).map((l, i) => (
+    <section className="panel term" aria-labelledby="story-title">
+      <SectionHead n="06" title="LOG" id="story-title" meta="WHAT JUST HAPPENED" />
+      <ol className="termlog mono" aria-live="polite">
+        <li className="cursor-line">
+          <span className="prompt">&gt;</span>{" "}
+          <span className="cursor" aria-hidden>
+            ▌
+          </span>
+        </li>
+        {sim.story.length === 0 && <li className="dim">Press PLAY to start mining.</li>}
+        {sim.story.slice(0, SHOWN_LOG).map((l, i) => (
           <li key={`${l.t}-${i}-${sim.story.length}`} className={`tone-${l.tone}`}>
-            <span className="icon" aria-hidden>
-              {l.icon}
-            </span>
+            <span className="t">{(l.t / 1000).toFixed(2)}s</span>
             <span className="text">{l.text}</span>
-            <span className="t mono">{(l.t / 1000).toFixed(2)}s</span>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
@@ -150,11 +153,11 @@ export function DevDrawer({ sim }: { sim: SimController }) {
     .map((e) => `${e.t.toFixed(1)}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`);
   return (
     <details className="panel dev">
-      <summary>Developer view: raw metrics and event log</summary>
+      <summary className="mono">&gt; DEVELOPER_VIEW — RAW METRICS AND EVENT LOG</summary>
       <div className="dev-grid">
         <div>
-          <h3>Metrics</h3>
-          <table>
+          <h3>METRICS</h3>
+          <table className="mono">
             <tbody>
               <tr>
                 <td>chain height (node 0)</td>
@@ -168,11 +171,11 @@ export function DevDrawer({ sim }: { sim: SimController }) {
               ))}
             </tbody>
           </table>
-          <h3>Finality (node 0)</h3>
+          <h3>FINALITY (NODE 0)</h3>
           <pre>{JSON.stringify(finality, null, 2)}</pre>
         </div>
         <div>
-          <h3>Event log (last 40)</h3>
+          <h3>EVENT LOG (LAST 40)</h3>
           <pre className="log">{events.join("\n")}</pre>
         </div>
       </div>

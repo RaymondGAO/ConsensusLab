@@ -5,9 +5,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "../../engine/kernel/types";
-import { minerColor, minerIdOf, readTheme, shortHash, type Theme } from "../colors";
+import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
 import type { SimController } from "../sim/controller";
-import { drawChain, newViewState, type ViewState } from "./drawChain";
+import { ChainScene } from "../three/ChainScene";
+import { MONO, drawChain, newViewState, type Layers, type ViewState } from "./drawChain";
 import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
 import { buildFrame, type Frame } from "./frame";
 import type { BlockKind } from "./layout";
@@ -22,7 +23,9 @@ interface Pick {
 
 export function ChainCanvas({ sim }: { sim: SimController }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null); // top: text + pointer events
+  const bgRef = useRef<HTMLCanvasElement>(null); // bottom: rulers, lanes, links
+  const glHostRef = useRef<HTMLDivElement>(null); // middle: three.js bodies and cubes
   const [hover, setHover] = useState<Pick | null>(null);
   const [pinned, setPinned] = useState<Pick | null>(null);
   const pinnedRef = useRef<string | null>(null);
@@ -33,8 +36,22 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
   useEffect(() => {
     const canvas = canvasRef.current!;
+    const bgCanvas = bgRef.current!;
+    // A new canvas each mount: a canvas whose context was released can't be reused.
+    const glCanvas = document.createElement("canvas");
+    glCanvas.className = "layer";
+    glCanvas.setAttribute("aria-hidden", "true");
+    glHostRef.current!.appendChild(glCanvas);
     const wrap = wrapRef.current!;
     const ctx = canvas.getContext("2d")!;
+    const bgCtx = bgCanvas.getContext("2d")!;
+    let gl: ChainScene | null = null;
+    try {
+      gl = new ChainScene(glCanvas);
+    } catch {
+      gl = null; // no WebGL: the 2D painters draw the bodies instead
+      glCanvas.style.display = "none";
+    }
     let theme: Theme = readTheme(wrap);
     let frameNo = 0;
     let generation = sim.generation;
@@ -50,10 +67,16 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;
-      canvas.style.width = `${cssW}px`;
-      canvas.style.height = `${cssH}px`;
-      canvas.width = Math.round(cssW * dpr);
-      canvas.height = Math.round(cssH * dpr);
+      for (const c of [canvas, bgCanvas]) {
+        c.style.width = `${cssW}px`;
+        c.style.height = `${cssH}px`;
+        c.width = Math.round(cssW * dpr);
+        c.height = Math.round(cssH * dpr);
+      }
+      glCanvas.style.width = `${cssW}px`;
+      glCanvas.style.height = `${cssH}px`;
+      wrap.style.height = `${cssH}px`;
+      gl?.resize(cssW, cssH, dpr, cssW / s, DESIGN_H);
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -88,19 +111,25 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const s = scaleRef.current;
       const dpr = window.devicePixelRatio || 1;
       const W = cssW / s;
-      ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
-      ctx.fillStyle = theme.bg;
-      ctx.fillRect(0, 0, W, DESIGN_H);
+      for (const c of [ctx, bgCtx]) c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+      bgCtx.fillStyle = theme.paper;
+      bgCtx.fillRect(0, 0, W, DESIGN_H);
+      ctx.clearRect(0, 0, W, DESIGN_H);
 
-      drawChain(ctx, f, viewRef.current, theme, W, realNow, dt, pinnedRef.current);
-      drawMiners(ctx, f, viewRef.current, anim, theme, W, DESIGN_H, sim.simNow, realNow, sim.fx, candidates);
+      const layers: Layers = { bg: bgCtx, fg: ctx, gl: !!gl };
+      const view = viewRef.current;
+      drawChain(layers, f, view, theme, W, realNow, dt, pinnedRef.current);
+      drawMiners(layers, f, view, anim, theme, W, DESIGN_H, sim.simNow, realNow, sim.fx, candidates);
       drawBanners(ctx, sim, theme, W, realNow);
       if (!sim.running) drawPaused(ctx, theme, W);
+      gl?.render(theme, view.blocks, [...new Set(view.ghosts.values())], anim.cubes, anim.packets, realNow);
     };
     const off = sim.onFrame(draw);
     return () => {
       off();
       ro.disconnect();
+      gl?.dispose();
+      glCanvas.remove();
     };
   }, [sim]);
 
@@ -119,8 +148,11 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
   return (
     <div className="canvas-wrap" ref={wrapRef}>
+      <canvas ref={bgRef} className="layer" aria-hidden />
+      <div ref={glHostRef} className="layer gl-host" aria-hidden />
       <canvas
         ref={canvasRef}
+        className="layer top"
         role="img"
         aria-label="Live view of the blockchain: blocks, forks, the attacker's secret chain and the miners"
         onMouseMove={(e) => {
@@ -148,40 +180,44 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 }
 
 function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: Theme, W: number, realNow: number) {
-  let y = 34; // below the secret-lane label
+  let y = 40; // under the ruler
   for (const e of sim.fx) {
     if (e.kind !== "reorg" && e.kind !== "reversed") continue;
     const age = realNow - e.realT;
     const life = e.kind === "reversed" ? 4000 : 2200;
     if (age > life) continue;
     if (e.kind === "reorg" && e.depth < 2) continue; // 1-block reorgs are routine
-    const alpha = age < 200 ? age / 200 : age > life - 500 ? (life - age) / 500 : 1;
+    const alpha = age < 120 ? age / 120 : age > life - 400 ? (life - age) / 400 : 1;
     const text =
       e.kind === "reversed"
-        ? "💥 PAYMENT REVERSED — the attacker's longer chain replaced history"
-        : `🔀 CHAIN SWITCHED — ${e.depth} blocks thrown away`;
-    ctx.font = "700 14px system-ui, sans-serif";
-    const w = ctx.measureText(text).width + 28;
+        ? "■ PAYMENT REVERSED — THE ATTACKER'S LONGER CHAIN REPLACED HISTORY"
+        : `□ CHAIN SWITCHED — ${e.depth} BLOCKS THROWN AWAY`;
+    ctx.font = `700 12px ${MONO}`;
+    const w = ctx.measureText(text).width + 32;
+    const x = W / 2 - w / 2;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = e.kind === "reversed" ? theme.bad : theme.gold;
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - w / 2, y, w, 30, 15);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = theme.ink;
+    ctx.fillRect(x + 5, y + 5, w, 30);
+    ctx.fillStyle = e.kind === "reversed" ? theme.red : theme.paper;
+    ctx.fillRect(x, y, w, 30);
+    ctx.strokeStyle = theme.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, 28);
+    ctx.fillStyle = e.kind === "reversed" ? "#ffffff" : theme.ink;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, W / 2, y + 15);
     ctx.textBaseline = "alphabetic";
     ctx.globalAlpha = 1;
-    y += 36;
+    y += 40;
   }
 }
 
 function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
-  ctx.font = "700 12px system-ui, sans-serif";
+  ctx.font = `700 11px ${MONO}`;
   ctx.textAlign = "right";
-  ctx.fillStyle = theme.muted;
-  ctx.fillText("⏸ PAUSED", W - 14, 22);
+  ctx.fillStyle = theme.ink;
+  ctx.fillText("‖ PAUSED", W - 14, 48);
 }
 
 const KIND_TEXT: Record<BlockKind, string> = {
@@ -219,10 +255,10 @@ function BlockCard(props: {
       style={{ left, width: cardW, top: Math.max(8, props.y - 40) }}
     >
       <div className="block-card-head">
-        <strong>{b.parent === null ? "Genesis block" : `Block #${b.height}`}</strong>
+        <strong>{b.parent === null ? "GENESIS" : `BLOCK #${String(b.height).padStart(3, "0")}`}</strong>
         {creatorId !== null && (
-          <span className="chip" style={{ background: minerColor(creatorId) }}>
-            {b.creator}
+          <span className={`chip m${creatorId}`}>
+            {minerMark(creatorId)} {b.creator.toUpperCase()}
           </span>
         )}
         {props.pinned && (
@@ -264,7 +300,7 @@ function BlockCard(props: {
           <div key={t.id} className="tx-row">
             {t.from === "COINBASE" ? (
               <>
-                <span>🪙 new coins</span>
+                <span>NEW COINS</span>
                 <span>→ {t.to}</span>
                 <strong>+{t.amount}</strong>
               </>

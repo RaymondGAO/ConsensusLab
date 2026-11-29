@@ -52,9 +52,15 @@ export class SimController {
     const loop = (now: number) => {
       const dt = Math.min(100, now - this.lastReal);
       this.lastReal = now;
+      this.raf = requestAnimationFrame(loop); // schedule first: an error below can't stop the loop
       if (this.running) this.advance(dt * this.speed);
-      for (const f of this.frameSubs) f(this);
-      this.raf = requestAnimationFrame(loop);
+      for (const f of this.frameSubs) {
+        try {
+          f(this);
+        } catch (err) {
+          console.error(err);
+        }
+      }
     };
     this.raf = requestAnimationFrame(loop);
   }

@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import type { AttackStatus } from "../../engine/protocols/pow";
+import { TermButton } from "../components/Term";
 import type { SimController } from "../sim/controller";
 
 interface Props {
@@ -37,27 +38,22 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
     setNote(
       r === "released"
         ? ""
-        : "The secret chain isn't longer yet. Revealing now would change nothing, so the attacker keeps hiding. It reveals automatically when it's 2 blocks ahead.",
+        : "The secret chain isn't longer yet. Revealing now would change nothing, so the attacker keeps hiding. It reveals by itself 2 blocks ahead.",
     );
     refresh();
   };
 
   return (
-    <section className="panel guide" aria-labelledby="guide-title">
-      <div className="guide-head">
-        <h2 id="guide-title">51% double-spend attack</h2>
-        <p className="muted">
-          {attacker} pays {victim}, then secretly builds a longer chain where that payment never
-          happened.
-        </p>
-      </div>
+    <div className="panel guide">
+      <p className="lede">
+        {attacker} pays {victim}, then secretly builds a longer chain where that payment never happened.
+      </p>
 
       {txOn && st.stage === "idle" && (
         <p className="hint">
-          Tip: turn background trading off first, so {victim}'s balance only moves because of the
-          attack.{" "}
+          Tip: turn trading off so only the attack moves {victim}'s balance.{" "}
           <button className="link" onClick={onTurnOffTx}>
-            Turn it off
+            Turn off
           </button>
         </p>
       )}
@@ -66,47 +62,45 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         <Step
           n={1}
           current={stepNo}
-          title={`Pay ${victim} ${amount} coins`}
+          title={`PAY ${victim.toUpperCase()} ${amount}`}
           action={
-            <button className="btn primary" onClick={pay} disabled={st.stage !== "idle"}>
-              Send payment
-            </button>
+            <TermButton variant="primary" onClick={pay} disabled={st.stage !== "idle"}>
+              SEND
+            </TermButton>
           }
         >
           {st.stage === "payment-pending" ? (
-            <>⏳ Payment is in the waiting room. Watch for a block with a gold 💸 label…</>
+            <>In the waiting room. Watch for a block in corner brackets.</>
           ) : st.stage === "payment-confirmed" ? (
             <>
-              ✅ Mined in block #{st.paymentHeight} with {st.confirmations} confirmation
-              {st.confirmations === 1 ? "" : "s"}. {victim} now has {amount} more coins and thinks
-              they've been paid.
+              In #{String(st.paymentHeight).padStart(3, "0")}, {st.confirmations} confirmation
+              {st.confirmations === 1 ? "" : "s"}. {victim} thinks they've been paid.
             </>
           ) : (
-            <>A normal payment. It goes into a block on the public chain, and {victim}'s balance goes up.</>
+            <>A normal payment onto the public chain. {victim}'s balance goes up.</>
           )}
         </Step>
 
         <Step
           n={2}
           current={stepNo}
-          title="Mine in secret"
+          title="MINE IN SECRET"
           action={
-            <button
-              className="btn danger"
+            <TermButton
+              variant="danger"
               onClick={attack}
               disabled={st.stage !== "payment-confirmed"}
               title={st.stage === "payment-pending" ? "Wait until the payment is in a block" : undefined}
             >
-              Start secret mining
-            </button>
+              START
+            </TermButton>
           }
         >
           {st.stage === "racing" ? (
             <RaceMeter st={st} attacker={attacker} />
           ) : (
             <>
-              {attacker} goes back to the block <em>before</em> the payment and starts a hidden chain.
-              On that chain, the same coins go back to itself. Watch the red lane.
+              Fork from <em>before</em> the payment; the same coins go back to {attacker}. Watch the red lane.
             </>
           )}
         </Step>
@@ -114,28 +108,24 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         <Step
           n={3}
           current={stepNo}
-          title="Reveal the longer chain"
+          title="REVEAL LONGER CHAIN"
           action={
-            <button className="btn" onClick={reveal} disabled={st.stage !== "racing"}>
-              Reveal now
-            </button>
+            <TermButton onClick={reveal} disabled={st.stage !== "racing"}>
+              REVEAL
+            </TermButton>
           }
         >
           {st.stage === "succeeded" ? (
-            <span className="bad-text">
-              💥 Done. Every node switched to the longer secret chain. {victim}'s payment is gone and
-              the attacker kept the coins.
-            </span>
+            <span className="red-text">Done. Every node took the longer secret chain. {victim}'s payment is gone.</span>
           ) : (
             <>
-              Honest nodes always switch to the <strong>longest</strong> chain. They can't tell it was
-              hidden. It reveals automatically 2 blocks ahead.
+              Nodes follow the <strong>longest</strong> chain, hidden or not. Auto-reveals 2 blocks ahead.
             </>
           )}
         </Step>
       </ol>
       {note && <p className="hint warn">{note}</p>}
-    </section>
+    </div>
   );
 }
 
@@ -153,18 +143,13 @@ function stepOf(st: AttackStatus): number {
   }
 }
 
-function Step(props: {
-  n: number;
-  current: number;
-  title: string;
-  action: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function Step(props: { n: number; current: number; title: string; action: React.ReactNode; children: React.ReactNode }) {
   const state = props.current > props.n ? "done" : props.current === props.n ? "active" : "todo";
   return (
     <li className={`step ${state}`}>
       <div className="step-num" aria-hidden>
-        {state === "done" ? "✓" : props.n}
+        <span className="step-mark">{state === "done" ? "■" : state === "active" ? "▌" : "□"}</span>
+        {String(props.n).padStart(2, "0")}
       </div>
       <div className="step-body">
         <div className="step-title">
@@ -177,34 +162,33 @@ function Step(props: {
   );
 }
 
+function cells(n: number, total: number) {
+  const on = Math.max(0, Math.min(total, n));
+  return "▮".repeat(on) + "▯".repeat(total - on);
+}
+
 function RaceMeter({ st, attacker }: { st: Extract<AttackStatus, { stage: "racing" }>; attacker: string }) {
   const base = Math.min(st.publicHeight, st.privateHeight) - 2;
-  const span = Math.max(4, st.releaseAt - base + 1);
-  const pct = (h: number) => `${Math.max(4, Math.min(100, ((h - base) / span) * 100))}%`;
+  const span = Math.max(6, st.releaseAt - base + 1);
   const gap = st.privateHeight - st.publicHeight;
   return (
-    <div className="race">
+    <div className="race mono">
       <div className="race-row">
-        <span>Public chain</span>
-        <div className="bar">
-          <div className="fill public" style={{ width: pct(st.publicHeight) }} />
-        </div>
-        <span className="mono">#{st.publicHeight}</span>
+        <span>PUBLIC</span>
+        <span className="race-cells">{cells(st.publicHeight - base, span)}</span>
+        <span>#{String(st.publicHeight).padStart(3, "0")}</span>
       </div>
-      <div className="race-row">
-        <span>Secret chain</span>
-        <div className="bar">
-          <div className="fill secret" style={{ width: pct(st.privateHeight) }} />
-          <div className="goal" style={{ left: pct(st.releaseAt) }} title="auto-reveal" />
-        </div>
-        <span className="mono">#{st.privateHeight}</span>
+      <div className="race-row secret">
+        <span>SECRET</span>
+        <span className="race-cells">{cells(st.privateHeight - base, span)}</span>
+        <span>#{String(st.privateHeight).padStart(3, "0")}</span>
       </div>
-      <p className="small">
+      <p className="race-note">
         {gap < 0
-          ? `${attacker} is ${-gap} block${gap === -1 ? "" : "s"} behind. It mines faster, so it should catch up.`
+          ? `${attacker} is ${-gap} behind. It mines faster, so it should catch up.`
           : gap === 0
-            ? "Tied. A tie isn't enough: the secret chain must be strictly longer."
-            : `${attacker} is ${gap} ahead. It reveals at #${st.releaseAt}.`}
+            ? "Tied. Not enough: the secret chain must be strictly longer."
+            : `${attacker} is ${gap} ahead. Reveals at #${String(st.releaseAt).padStart(3, "0")}.`}
       </p>
     </div>
   );

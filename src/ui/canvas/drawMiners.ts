@@ -1,20 +1,42 @@
 /**
- * Draws the miner strip at the bottom of the canvas: one card per miner
- * (hashpower, what it is building on, a live "hash guess"), a pointer to
- * the block it is mining, and packets flying between miners when a block
- * is broadcast.
+ * Miner strip at the bottom of the canvas: one card per miner (mark,
+ * hashpower cells, what it is building on, a live hash guess), a pointer
+ * to the block it is mining, and packets flying between miners when a
+ * block is broadcast. Cubes and packets go to WebGL when it is available.
  */
-import { minerColor, type Theme } from "../colors";
+import { drawMark, themeMiner, type Theme } from "../colors";
 import type { Fx } from "../sim/controller";
-import { MINER_STRIP_H, type ViewState } from "./drawChain";
+import { MINER_STRIP_H, MONO, DISPLAY, type Layers, type ViewState } from "./drawChain";
 import type { Frame } from "./frame";
+
+export interface MinerCube {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  /** Spin speed factor (share of hashpower). */
+  share: number;
+  secret: boolean;
+  offline: boolean;
+  /** 0..1 flash after finding a block. */
+  flash: number;
+}
+
+export interface Packet {
+  x: number;
+  y: number;
+  secret: boolean;
+  from: number;
+}
 
 export interface MinerAnim {
   hash: Map<number, { text: string; nextAt: number }>;
+  cubes: MinerCube[];
+  packets: Packet[];
 }
 
 export function newMinerAnim(): MinerAnim {
-  return { hash: new Map() };
+  return { hash: new Map(), cubes: [], packets: [] };
 }
 
 const HEX = "0123456789abcdef";
@@ -25,27 +47,17 @@ function randomGuess(len: number): string {
   return s;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
 export function minerCardRects(n: number, W: number, H: number) {
-  const top = H - MINER_STRIP_H + 30;
-  const gap = 12;
-  const w = Math.min(240, (W - 24 - gap * (n - 1)) / n);
+  const top = H - MINER_STRIP_H + 34;
+  const gap = 14;
+  const w = Math.min(244, (W - 28 - gap * (n - 1)) / n);
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 150 }));
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 142 }));
 }
 
 export function drawMiners(
-  ctx: CanvasRenderingContext2D,
+  L: Layers,
   f: Frame,
   view: ViewState,
   anim: MinerAnim,
@@ -57,121 +69,146 @@ export function drawMiners(
   fx: Fx[],
   candidates: Map<number, number>,
 ): void {
+  const { bg, fg } = L;
   const stripTop = H - MINER_STRIP_H;
-  ctx.fillStyle = theme.surface2;
-  ctx.globalAlpha = 0.35;
-  ctx.fillRect(0, stripTop, W, MINER_STRIP_H);
-  ctx.globalAlpha = 1;
-  ctx.font = "600 11px system-ui, sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillStyle = theme.muted;
-  ctx.fillText(
-    W > 760
-      ? "⛏ MINERS — each one keeps guessing nonces until its block's hash starts with enough zeros"
-      : "⛏ MINERS — guessing hashes",
+  bg.strokeStyle = theme.ink;
+  bg.lineWidth = 2;
+  bg.beginPath();
+  bg.moveTo(0, stripTop + 1);
+  bg.lineTo(W, stripTop + 1);
+  bg.stroke();
+  fg.font = `600 10px ${MONO}`;
+  fg.textAlign = "left";
+  fg.fillStyle = theme.ink;
+  fg.fillText(
+    W > 760 ? "■ MINERS — EACH ONE GUESSES NONCES UNTIL ITS BLOCK HASH STARTS WITH ENOUGH ZEROS" : "■ MINERS — GUESSING HASHES",
     12,
-    stripTop + 18,
+    stripTop + 20,
   );
 
   const rects = minerCardRects(f.miners.length, W, H);
   const rectOf = new Map(f.miners.map((m, i) => [m.id, rects[i]]));
   const zeros = "0".repeat(Math.max(1, Math.floor(f.difficultyBits / 4)));
 
-  // ---- pointers: miner → the block it is mining
+  // ---- pointers: miner → the block it is mining (orthogonal, dashed)
   for (const m of f.miners) {
     const r = rectOf.get(m.id)!;
     const g = view.ghosts.get(m.id);
     if (!g) continue;
     const gx = Math.max(10, Math.min(W - 10, g.x));
     const gy = g.y + g.h / 2;
-    ctx.strokeStyle = minerColor(m.id);
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = m.strategy === "withhold" ? 2.5 : 1.5;
-    ctx.setLineDash([4, 5]);
-    ctx.lineDashOffset = realNow / 50;
-    ctx.beginPath();
     const sx = r.x + r.w / 2;
-    ctx.moveTo(sx, r.y);
-    ctx.bezierCurveTo(sx, r.y - 60, gx, gy + 60, gx, gy + 2);
-    ctx.stroke();
+    const midY = stripTop - 14 - (m.id % 4) * 6;
+    bg.strokeStyle = m.strategy === "withhold" ? theme.red : theme.ink;
+    bg.globalAlpha = m.strategy === "withhold" ? 0.9 : 0.35;
+    bg.lineWidth = 1;
+    bg.setLineDash([2, 4]);
+    bg.lineDashOffset = realNow / 50;
+    bg.beginPath();
+    bg.moveTo(sx, r.y);
+    bg.lineTo(sx, midY);
+    bg.lineTo(gx, midY);
+    bg.lineTo(gx, gy + 2);
+    bg.stroke();
   }
-  ctx.setLineDash([]);
-  ctx.lineDashOffset = 0;
-  ctx.globalAlpha = 1;
+  bg.setLineDash([]);
+  bg.lineDashOffset = 0;
+  bg.globalAlpha = 1;
 
   // ---- cards
+  anim.cubes = [];
   for (const m of f.miners) {
     const r = rectOf.get(m.id)!;
-    const color = minerColor(m.id);
     const secret = m.strategy === "withhold";
+    const offline = m.strategy === "crash" || m.strategy === "silent";
     const found = fx.find(
-      (e): e is Extract<Fx, { kind: "found" }> =>
-        e.kind === "found" && e.miner === m.id && realNow - e.realT < 1400,
+      (e): e is Extract<Fx, { kind: "found" }> => e.kind === "found" && e.miner === m.id && realNow - e.realT < 1400,
     );
+    const flash = found ? 1 - (realNow - found.realT) / 1400 : 0;
+    const wide = r.w >= 190;
 
-    ctx.fillStyle = theme.surface;
-    roundRect(ctx, r.x, r.y, r.w, r.h, 12);
-    ctx.fill();
-    ctx.lineWidth = secret ? 2.5 : 1.2;
-    ctx.strokeStyle = secret ? theme.secret : theme.border;
-    ctx.stroke();
+    // body: paper card, hard shadow, red border while hiding blocks
+    bg.fillStyle = theme.ink;
+    bg.fillRect(r.x + 5, r.y + 5, r.w, r.h);
+    bg.fillStyle = found && !found.secret ? theme.ink : theme.paper;
+    bg.fillRect(r.x, r.y, r.w, r.h);
+    bg.strokeStyle = secret ? theme.red : theme.ink;
+    bg.lineWidth = 2;
+    bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    const ink = found && !found.secret ? theme.paper : theme.ink;
+    const sub = found && !found.secret ? theme.paper : theme.ink2;
 
-    if (found) {
-      const k = 1 - (realNow - found.realT) / 1400;
-      ctx.globalAlpha = k;
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = found.secret ? theme.secret : theme.good;
-      roundRect(ctx, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 14);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    const L = r.x + 12;
+    const Lx = r.x + 12;
     const R = r.x + r.w - 12;
     // header
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(L + 8, r.y + 20, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = theme.text;
-    ctx.font = "700 13px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(m.address, L + 22, r.y + 25);
-    ctx.font = "700 10px system-ui, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillStyle = secret ? theme.secret : m.share > 0.5 ? theme.gold : theme.muted;
-    const wide = r.w >= 190;
-    ctx.fillText(
-      secret ? (wide ? "😈 HIDING BLOCKS" : "😈") : m.share > 0.5 ? (wide ? "⚠ MAJORITY" : "⚠") : wide ? "honest" : "",
-      R,
-      r.y + 25,
-    );
+    if (found && !found.secret) {
+      fg.fillStyle = theme.paper;
+      fg.fillRect(Lx, r.y + 14, 10, 10);
+    } else {
+      drawMark(fg, m.id, Lx + 5, r.y + 19, 10, theme);
+    }
+    fg.fillStyle = ink;
+    fg.font = `800 13px ${DISPLAY}`;
+    fg.textAlign = "left";
+    fg.fillText(m.address.toUpperCase(), Lx + 18, r.y + 24);
 
-    // hashpower bar
-    ctx.textAlign = "left";
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.fillStyle = theme.muted;
-    ctx.fillText(`${Math.round(m.share * 100)}% of ${wide ? "all " : ""}hashpower`, L, r.y + 46);
-    ctx.fillStyle = theme.surface2;
-    roundRect(ctx, L, r.y + 52, R - L, 7, 4);
-    ctx.fill();
-    ctx.fillStyle = color;
-    roundRect(ctx, L, r.y + 52, Math.max(4, (R - L) * m.share), 7, 4);
-    ctx.fill();
+    const cubeSize = 20;
+    anim.cubes.push({
+      id: m.id,
+      x: R - cubeSize / 2,
+      y: r.y + 19,
+      size: cubeSize,
+      share: m.share,
+      secret,
+      offline,
+      flash,
+    });
+    if (!L.gl) {
+      bg.save();
+      bg.translate(R - cubeSize / 2, r.y + 19);
+      bg.rotate(offline ? 0 : (realNow / 1000) * (0.6 + m.share * 6));
+      bg.strokeStyle = secret ? theme.red : ink;
+      bg.lineWidth = 1.5;
+      bg.strokeRect(-7, -7, 14, 14);
+      bg.restore();
+    }
 
-    // what it is building on
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.fillStyle = secret ? theme.secret : theme.text;
-    ctx.fillText(`Mining #${m.buildingOnHeight + 1}${secret ? " (secret)" : ""}`, L, r.y + 80);
-    ctx.fillStyle = theme.muted;
-    ctx.font = "11px system-ui, sans-serif";
+    // role line
+    fg.font = `600 9px ${MONO}`;
+    fg.fillStyle = secret ? theme.red : ink;
+    const role = secret ? "◆ HIDING BLOCKS" : m.share > 0.5 ? "▲ MAJORITY" : "HONEST";
+    fg.fillText(wide ? role : role.split(" ")[0], Lx, r.y + 42);
+
+    // hashpower as cells (20 cells = 100%)
+    const cells = 20;
+    const filled = Math.max(1, Math.round(m.share * cells));
+    const cw = (R - Lx - (cells - 1) * 2) / cells;
+    for (let i = 0; i < cells; i++) {
+      const cx = Lx + i * (cw + 2);
+      if (i < filled) {
+        fg.fillStyle = secret ? theme.red : themeMiner(theme, m.id) === theme.ink ? ink : themeMiner(theme, m.id);
+        if (found && !found.secret) fg.fillStyle = theme.paper;
+        fg.fillRect(cx, r.y + 50, cw, 8);
+      } else {
+        fg.strokeStyle = sub;
+        fg.lineWidth = 1;
+        fg.strokeRect(cx + 0.5, r.y + 50.5, cw - 1, 7);
+      }
+    }
+    fg.font = `10px ${MONO}`;
+    fg.fillStyle = sub;
+    fg.textAlign = "right";
+    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 42);
+    fg.textAlign = "left";
+
+    // building on
+    fg.font = `600 11px ${MONO}`;
+    fg.fillStyle = secret ? theme.red : ink;
+    fg.fillText(`MINING #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " ◆ SECRET" : ""}`, Lx, r.y + 78);
+    fg.font = `10px ${MONO}`;
+    fg.fillStyle = sub;
     const nTx = candidates.get(m.id) ?? 0;
-    const compact = r.w < 190;
-    ctx.fillText(
-      compact ? `${nTx} tx + ${f.reward}` : `on top of #${m.buildingOnHeight} · ${nTx} tx + ${f.reward} reward`,
-      L,
-      r.y + 97,
-    );
+    fg.fillText(wide ? `ON #${m.buildingOnHeight} · ${nTx} TX + ${f.reward} REWARD` : `${nTx} TX + ${f.reward}`, Lx, r.y + 94);
 
     // live hash guess
     let h = anim.hash.get(m.id);
@@ -179,31 +216,28 @@ export function drawMiners(
       h = { text: randomGuess(6), nextAt: realNow + 22 / Math.max(0.03, m.share) };
       anim.hash.set(m.id, h);
     }
-    ctx.font = "12px ui-monospace, Consolas, monospace";
+    fg.font = `600 11px ${MONO}`;
     if (found) {
-      ctx.fillStyle = found.secret ? theme.secret : theme.good;
-      ctx.fillText(`FOUND ${found.blockId.slice(0, 6)}… ✓`, L, r.y + 120);
-    } else if (m.strategy === "crash" || m.strategy === "silent") {
-      ctx.fillStyle = theme.muted;
-      ctx.fillText("offline", L, r.y + 120);
+      fg.fillStyle = found.secret ? theme.red : theme.paper;
+      fg.fillText(`> FOUND ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 116);
+    } else if (offline) {
+      fg.fillStyle = sub;
+      fg.fillText("> OFFLINE", Lx, r.y + 116);
     } else {
-      ctx.fillStyle = theme.muted;
-      ctx.fillText(`hash ${h.text}… ✗`, L, r.y + 120);
+      fg.fillStyle = ink;
+      fg.fillText(`> ${h.text}… ✕`, Lx, r.y + 116);
     }
-    ctx.font = "10px system-ui, sans-serif";
-    ctx.fillStyle = theme.muted;
-    ctx.fillText(
-      found
-        ? found.secret
-          ? "kept secret"
-          : "broadcasting…"
-        : `needs ${zeros} at the start`,
-      L,
-      r.y + 138,
+    fg.font = `9px ${MONO}`;
+    fg.fillStyle = sub;
+    fg.fillText(
+      found ? (found.secret ? "KEPT SECRET" : "BROADCASTING…") : `NEEDS ${zeros}… AT THE START`,
+      Lx,
+      r.y + 132,
     );
   }
 
   // ---- packets in flight (block broadcasts)
+  anim.packets = [];
   for (const e of fx) {
     if (e.kind !== "packet") continue;
     const p = (simNow - e.t0) / Math.max(0.001, e.t1 - e.t0);
@@ -215,16 +249,14 @@ export function drawMiners(
     const x2 = b.x + b.w / 2;
     const y = a.y;
     const cx = (x1 + x2) / 2;
-    const cy = y - 34 - Math.abs(x2 - x1) * 0.08;
+    const cy = y - 30 - Math.abs(x2 - x1) * 0.08;
     const t = p;
     const px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2;
     const py = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * y;
-    ctx.fillStyle = e.secret ? theme.secret : minerColor(e.from);
-    ctx.shadowColor = ctx.fillStyle;
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.arc(px, py, e.secret ? 6 : 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    anim.packets.push({ x: px, y: py, secret: e.secret, from: e.from });
+    if (!L.gl) {
+      fg.fillStyle = e.secret ? theme.red : theme.ink;
+      fg.fillRect(px - 4, py - 4, 8, 8);
+    }
   }
 }

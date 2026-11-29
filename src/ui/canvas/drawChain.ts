@@ -1,21 +1,27 @@
 /**
- * Draws the block tree: lane bands, parent→child links, "being mined"
- * ghost blocks, and block cards. All sizes are in logical (design) px.
+ * Chain painter, split into layers:
+ *   bg  (2D)  rulers, lane rules, parent→child links
+ *   gl  (three.js, optional) block bodies, mining cubes — see three/ChainScene.ts
+ *   fg  (2D)  all text: heights, hashes, badges, labels
+ * Without WebGL the bodies are painted on bg instead (same look, flat).
+ * All sizes are logical (design) px; the three.js camera uses the same space.
  */
-import { minerColor, minerIdOf, type Theme } from "../colors";
+import { drawMark, minerIdOf, type Theme } from "../colors";
 import type { Frame } from "./frame";
-import type { PlacedBlock } from "./layout";
+import type { BlockKind, PlacedBlock } from "./layout";
 
 export const COL_W = 150;
 export const BIG = { w: 124, h: 96 };
 export const SMALL = { w: 108, h: 64 };
 export const MINER_STRIP_H = 190;
 export const MAX_SIDE_LANES = 2;
+export const MONO = "'IBM Plex Mono', ui-monospace, Consolas, monospace";
+export const DISPLAY = "'Archivo', 'IBM Plex Mono', system-ui, sans-serif";
 
 export function laneY(lane: number): number {
-  if (lane < 0) return 78;
-  if (lane === 0) return 206;
-  return 316 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 70;
+  if (lane < 0) return 86;
+  if (lane === 0) return 214;
+  return 322 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 70;
 }
 
 export function cardSize(lane: number) {
@@ -41,6 +47,22 @@ export interface Ghost {
   miners: number[];
 }
 
+/** What the WebGL layer draws for one block (centre x/y, logical px). */
+export interface SceneBlock {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: BlockKind;
+  final: boolean;
+  payment: boolean;
+  secretTx: boolean;
+  selected: boolean;
+  /** ms since the block first appeared on screen. */
+  age: number;
+}
+
 /** Per-canvas animation memory that survives between frames. */
 export interface ViewState {
   camX: number;
@@ -48,24 +70,22 @@ export interface ViewState {
   bornAt: Map<string, number>;
   hits: Hit[];
   ghosts: Map<number, Ghost>;
+  blocks: SceneBlock[];
 }
 
 export function newViewState(): ViewState {
-  return { camX: -40, yById: new Map(), bornAt: new Map(), hits: [], ghosts: new Map() };
+  return { camX: -40, yById: new Map(), bornAt: new Map(), hits: [], ghosts: new Map(), blocks: [] };
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+export interface Layers {
+  bg: CanvasRenderingContext2D;
+  fg: CanvasRenderingContext2D;
+  /** true when three.js draws the bodies. */
+  gl: boolean;
 }
 
 export function drawChain(
-  ctx: CanvasRenderingContext2D,
+  L: Layers,
   f: Frame,
   view: ViewState,
   theme: Theme,
@@ -74,64 +94,59 @@ export function drawChain(
   dt: number,
   selectedId: string | null,
 ): void {
+  const { bg, fg } = L;
   // ---- camera: keep the newest block (and the block being mined) in view
   const targetCam = Math.max(-40, (f.focusCol + 1) * COL_W - (W - BIG.w - 40));
   view.camX += (targetCam - view.camX) * Math.min(1, dt * 0.004);
   const sx = (col: number) => col * COL_W - view.camX + 30;
 
-  drawLaneBands(ctx, f, theme, W);
-
   const minCol = Math.floor((view.camX - 200) / COL_W);
   const maxCol = Math.ceil((view.camX + W + 200) / COL_W);
-  const visible = f.placed.filter(
-    (p) => p.col >= minCol && p.col <= maxCol && p.lane <= MAX_SIDE_LANES,
-  );
+
+  drawRuler(bg, fg, theme, W, minCol, maxCol, sx, f.mainHeadHeight);
+  drawLanes(bg, fg, f, theme, W);
+
+  const visible = f.placed.filter((p) => p.col >= minCol && p.col <= maxCol && p.lane <= MAX_SIDE_LANES);
 
   // ---- animated y (blocks slide between lanes on a reorg)
-  const posOf = (p: PlacedBlock) => {
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const p of visible) {
     const target = laneY(p.lane);
     const prev = view.yById.get(p.block.id);
     const y = prev === undefined ? target : prev + (target - prev) * Math.min(1, dt * 0.006);
     view.yById.set(p.block.id, y);
     if (!view.bornAt.has(p.block.id)) view.bornAt.set(p.block.id, realNow);
-    return { x: sx(p.col), y };
-  };
-  const pos = new Map<string, { x: number; y: number }>();
-  for (const p of visible) pos.set(p.block.id, posOf(p));
+    pos.set(p.block.id, { x: sx(p.col), y });
+  }
 
-  // ---- links parent → child
-  ctx.lineWidth = 2;
+  // ---- links parent → child (square elbows, terminal-diagram style)
   for (const p of visible) {
     if (!p.block.parent) continue;
     const parent = f.byId.get(p.block.parent);
-    const a = pos.get(p.block.parent) ?? (parent ? { x: sx(parent.col), y: laneY(parent.lane) } : null);
+    if (!parent) continue;
+    const a = pos.get(p.block.parent) ?? { x: sx(parent.col), y: laneY(parent.lane) };
     const b = pos.get(p.block.id)!;
-    if (!a || !parent) continue;
-    const ca = cardSize(parent.lane);
-    const cb = cardSize(p.lane);
-    const x1 = a.x + ca.w / 2;
-    const x2 = b.x - cb.w / 2;
-    ctx.strokeStyle =
-      p.kind === "private" ? theme.secret : p.kind === "orphan" ? theme.border : theme.muted;
-    ctx.globalAlpha = p.kind === "orphan" ? 0.5 : 0.9;
-    ctx.setLineDash(p.kind === "private" ? [6, 5] : []);
-    ctx.beginPath();
-    ctx.moveTo(x1, a.y);
-    const mid = (x1 + x2) / 2;
-    ctx.bezierCurveTo(mid, a.y, mid, b.y, x2, b.y);
-    ctx.stroke();
-    // arrow head
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(x2, b.y);
-    ctx.lineTo(x2 - 7, b.y - 4);
-    ctx.lineTo(x2 - 7, b.y + 4);
-    ctx.closePath();
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.fill();
+    const x1 = a.x + cardSize(parent.lane).w / 2;
+    const x2 = b.x - cardSize(p.lane).w / 2;
+    bg.strokeStyle = p.kind === "private" ? theme.red : p.kind === "orphan" ? theme.ink3 : theme.ink;
+    bg.lineWidth = p.kind === "main" || p.kind === "genesis" ? 2 : 1.5;
+    bg.setLineDash(p.kind === "private" || p.kind === "orphan" ? [5, 4] : []);
+    bg.beginPath();
+    bg.moveTo(x1, a.y);
+    if (Math.abs(a.y - b.y) < 1) {
+      bg.lineTo(x2, b.y);
+    } else {
+      const mx = x1 + 12;
+      bg.lineTo(mx, a.y);
+      bg.lineTo(mx, b.y);
+      bg.lineTo(x2, b.y);
+    }
+    bg.stroke();
+    bg.setLineDash([]);
+    // square arrow head
+    bg.fillStyle = bg.strokeStyle as string;
+    bg.fillRect(x2 - 5, b.y - 2.5, 5, 5);
   }
-  ctx.globalAlpha = 1;
-  ctx.setLineDash([]);
 
   // ---- ghosts: the block each miner is currently trying to mine
   view.ghosts = new Map();
@@ -152,258 +167,354 @@ export function drawChain(
     g.miners.push(m.id);
     view.ghosts.set(m.id, g);
   }
-  for (const g of groups.values()) drawGhost(ctx, g, theme, realNow);
+  for (const g of groups.values()) drawGhost(L, g, theme, realNow);
 
-  // ---- block cards
+  // ---- blocks
   view.hits = [];
+  view.blocks = [];
+  const st = f.status;
   for (const p of visible) {
     const { x, y } = pos.get(p.block.id)!;
-    const born = view.bornAt.get(p.block.id) ?? realNow;
-    const age = realNow - born;
-    const pop = age < 350 ? 0.6 + 0.4 * easeOutBack(age / 350) : 1;
+    const age = realNow - (view.bornAt.get(p.block.id) ?? realNow);
     const size = cardSize(p.lane);
-    const w = size.w * pop;
-    const h = size.h * pop;
-    drawBlock(ctx, p, f, theme, x - w / 2, y - h / 2, w, h, selectedId === p.block.id, age);
+    const sb: SceneBlock = {
+      id: p.block.id,
+      x,
+      y,
+      w: size.w,
+      h: size.h,
+      kind: p.kind,
+      final: p.kind === "main" && f.isFinal(p.block.id),
+      payment: st.stage !== "idle" && p.block.txs.some((t) => t.id === st.paymentTxId),
+      secretTx: st.stage !== "idle" && p.block.txs.some((t) => t.id === st.secretTxId),
+      selected: selectedId === p.block.id,
+      age,
+    };
+    view.blocks.push(sb);
+    if (!L.gl) drawBody2D(bg, sb, theme);
+    drawBlockText(fg, p, sb, f, theme);
     view.hits.push({ id: p.block.id, x: x - size.w / 2, y: y - size.h / 2, w: size.w, h: size.h });
   }
 
   const hiddenLanes = f.placed.some((p) => p.lane > MAX_SIDE_LANES && p.col >= minCol && p.col <= maxCol);
   if (hiddenLanes) {
-    ctx.fillStyle = theme.muted;
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText("+ more forks not shown", W - 12, laneY(MAX_SIDE_LANES) + 40);
+    fg.fillStyle = theme.ink2;
+    fg.font = `10px ${MONO}`;
+    fg.textAlign = "right";
+    fg.fillText("+ MORE FORKS OFF-CANVAS", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
 }
 
-function drawLaneBands(ctx: CanvasRenderingContext2D, f: Frame, theme: Theme, W: number) {
-  const band = (y: number, h: number, fill: string, alpha: number) => {
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fill;
-    ctx.fillRect(0, y, W, h);
-    ctx.globalAlpha = 1;
-  };
-  const label = (text: string, y: number, color: string) => {
-    ctx.font = "600 11px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    const w = ctx.measureText(text).width + 14;
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = theme.bg;
-    roundRect(ctx, 8, y - 10, w, 20, 10);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = color;
-    ctx.fillText(text, 15, y);
-  };
+// ------------------------------------------------------------- frame
 
-  const secretTop = laneY(-1) - BIG.h / 2 - 22;
-  band(secretTop, BIG.h + 34, theme.secret, f.hasSecretLane ? 0.1 : 0.03);
-  band(laneY(0) - BIG.h / 2 - 22, BIG.h + 34, theme.surface2, 0.45);
-
-  label(
-    f.hasSecretLane
-      ? "🤫 SECRET CHAIN — mined privately, the network can't see it"
-      : "SECRET LANE — empty (nobody is hiding blocks)",
-    secretTop + 11,
-    f.hasSecretLane ? theme.secret : theme.muted,
-  );
-  label("⛓ PUBLIC CHAIN — the history every honest node agrees on", laneY(0) - BIG.h / 2 - 11, theme.text);
-  label("🍴 FORKS & ORPHANS — blocks that lost the race", laneY(1) - SMALL.h / 2 - 12, theme.muted);
-  ctx.textBaseline = "alphabetic";
-}
-
-function drawGhost(ctx: CanvasRenderingContext2D, g: Ghost, theme: Theme, realNow: number) {
-  const pulse = 0.55 + 0.25 * Math.sin(realNow / 260);
-  ctx.globalAlpha = pulse;
-  ctx.setLineDash([5, 5]);
-  ctx.lineDashOffset = -realNow / 40;
-  ctx.strokeStyle = g.secret ? theme.secret : theme.muted;
-  ctx.lineWidth = 1.5;
-  roundRect(ctx, g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, 10);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.lineDashOffset = 0;
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = g.secret ? theme.secret : theme.muted;
-  ctx.textAlign = "center";
-  ctx.font = "600 12px system-ui, sans-serif";
-  ctx.fillText(`⛏ mining #${g.height}…`, g.x, g.y - (g.h > 60 ? 8 : 2));
-  // one dot per miner racing for this slot
-  const n = g.miners.length;
-  g.miners.forEach((id, i) => {
-    ctx.fillStyle = minerColor(id);
-    ctx.beginPath();
-    ctx.arc(g.x + (i - (n - 1) / 2) * 14, g.y + (g.h > 60 ? 16 : 14), 5, 0, Math.PI * 2);
-    ctx.fill();
-  });
-}
-
-function drawBlock(
-  ctx: CanvasRenderingContext2D,
-  p: PlacedBlock,
-  f: Frame,
+function drawRuler(
+  bg: CanvasRenderingContext2D,
+  fg: CanvasRenderingContext2D,
   theme: Theme,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  selected: boolean,
-  age: number,
+  W: number,
+  minCol: number,
+  maxCol: number,
+  sx: (c: number) => number,
+  head: number,
 ) {
-  const b = p.block;
-  const minerId = minerIdOf(b.creator);
-  const color = minerId === null ? theme.muted : minerColor(minerId);
-  const st = f.status;
-  const isPayment = st.stage !== "idle" && b.txs.some((t) => t.id === st.paymentTxId);
-  const isSecretTx = st.stage !== "idle" && b.txs.some((t) => t.id === st.secretTxId);
-  const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
-  const small = p.lane > 0;
-
-  ctx.globalAlpha = p.kind === "orphan" ? 0.42 : 1;
-
-  // card body
-  ctx.fillStyle = p.kind === "private" ? mix(theme.surface, theme.secret, 0.12) : theme.surface;
-  roundRect(ctx, x, y, w, h, 10);
-  ctx.fill();
-
-  // border
-  ctx.lineWidth = selected ? 3 : isPayment || isSecretTx ? 2.5 : 1.2;
-  ctx.strokeStyle = selected
-    ? theme.text
-    : isPayment
-      ? theme.gold
-      : isSecretTx
-        ? theme.secret
-        : p.kind === "private"
-          ? theme.secret
-          : p.kind === "competing"
-            ? theme.gold
-            : theme.border;
-  ctx.setLineDash(p.kind === "private" || p.kind === "competing" ? [6, 4] : []);
-  roundRect(ctx, x, y, w, h, 10);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // miner colour strip
-  ctx.save();
-  roundRect(ctx, x, y, w, h, 10);
-  ctx.clip();
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, small ? 5 : 7);
-  ctx.restore();
-
-  // new-block glow
-  if (age < 900 && p.kind !== "orphan") {
-    ctx.globalAlpha = (1 - age / 900) * 0.6;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 6;
-    roundRect(ctx, x - 3, y - 3, w + 6, h + 6, 12);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+  bg.strokeStyle = theme.ink;
+  bg.lineWidth = 1;
+  bg.beginPath();
+  bg.moveTo(0, 22.5);
+  bg.lineTo(W, 22.5);
+  bg.stroke();
+  fg.font = `10px ${MONO}`;
+  fg.textAlign = "center";
+  for (let c = Math.max(0, minCol); c <= maxCol; c++) {
+    const x = Math.round(sx(c)) + 0.5;
+    bg.beginPath();
+    bg.moveTo(x, 22);
+    bg.lineTo(x, c % 5 === 0 ? 30 : 27);
+    bg.stroke();
+    // minor ticks
+    for (let k = 1; k < 5; k++) {
+      const mx = Math.round(x + (k * COL_W) / 5) + 0.5;
+      bg.beginPath();
+      bg.moveTo(mx, 22);
+      bg.lineTo(mx, 25);
+      bg.stroke();
+    }
+    fg.fillStyle = c === head ? theme.ink : theme.ink2;
+    fg.fillText(String(c).padStart(3, "0"), x, 15);
   }
+}
 
-  const left = x + 9;
-  ctx.textAlign = "left";
-  ctx.fillStyle = theme.text;
+function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f: Frame, theme: Theme, W: number) {
+  const secretTop = laneY(-1) - BIG.h / 2 - 16;
+  const secretBot = laneY(-1) + BIG.h / 2 + 12;
+  const pubTop = laneY(0) - BIG.h / 2 - 16;
+  const pubBot = laneY(0) + BIG.h / 2 + 14;
+
+  // secret lane: red diagonal hatch while active
+  if (f.hasSecretLane) {
+    bg.save();
+    bg.beginPath();
+    bg.rect(0, secretTop, W, secretBot - secretTop);
+    bg.clip();
+    bg.strokeStyle = theme.red;
+    bg.globalAlpha = 0.14;
+    bg.lineWidth = 1;
+    for (let x = -200; x < W + 200; x += 12) {
+      bg.beginPath();
+      bg.moveTo(x, secretBot);
+      bg.lineTo(x + (secretBot - secretTop), secretTop);
+      bg.stroke();
+    }
+    bg.restore();
+  }
+  // public lane: one quiet paper-2 band
+  bg.fillStyle = theme.paper2;
+  bg.fillRect(0, pubTop, W, pubBot - pubTop);
+
+  const rule = (y: number, dashed: boolean, color: string) => {
+    bg.strokeStyle = color;
+    bg.lineWidth = 1;
+    bg.setLineDash(dashed ? [2, 4] : []);
+    bg.beginPath();
+    bg.moveTo(0, Math.round(y) + 0.5);
+    bg.lineTo(W, Math.round(y) + 0.5);
+    bg.stroke();
+    bg.setLineDash([]);
+  };
+  rule(pubTop, false, theme.ink);
+  rule(pubBot, false, theme.ink);
+  rule(laneY(1) - SMALL.h / 2 - 14, true, theme.ink3);
+
+  const label = (mark: string, text: string, y: number, color: string) => {
+    fg.font = `600 10px ${MONO}`;
+    fg.textAlign = "left";
+    fg.textBaseline = "middle";
+    const t = `${mark} ${text}`;
+    const w = fg.measureText(t).width + 12;
+    fg.fillStyle = theme.paper;
+    fg.fillRect(8, y - 8, w, 16);
+    fg.fillStyle = color;
+    fg.fillText(t, 14, y);
+    fg.textBaseline = "alphabetic";
+  };
+  label(
+    f.hasSecretLane ? "◆" : "◇",
+    f.hasSecretLane ? "LANE −1 / SECRET CHAIN — INVISIBLE TO THE NETWORK" : "LANE −1 / SECRET — EMPTY",
+    secretTop + 8,
+    f.hasSecretLane ? theme.red : theme.ink2,
+  );
+  label("■", "LANE 00 / PUBLIC CHAIN — AGREED HISTORY", pubTop, theme.ink);
+  label("□", "LANE +1 / FORKS & ORPHANS — LOST THE RACE", laneY(1) - SMALL.h / 2 - 14, theme.ink2);
+}
+
+// ------------------------------------------------------------- ghosts
+
+function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
+  const { bg, fg } = L;
+  const color = g.secret ? theme.red : theme.ink;
+  if (!L.gl) {
+    // flat fallback: a hollow square with a slowly turning inner square
+    bg.save();
+    bg.strokeStyle = color;
+    bg.lineWidth = 1.5;
+    bg.setLineDash([4, 4]);
+    bg.lineDashOffset = -realNow / 60;
+    bg.strokeRect(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h);
+    bg.setLineDash([]);
+    bg.translate(g.x, g.y - 8);
+    bg.rotate(realNow / 900);
+    bg.strokeRect(-12, -12, 24, 24);
+    bg.restore();
+  } else {
+    // the cube itself is WebGL; keep the slot outline here
+    bg.save();
+    bg.strokeStyle = color;
+    bg.globalAlpha = 0.6;
+    bg.lineWidth = 1;
+    bg.setLineDash([3, 5]);
+    bg.lineDashOffset = -realNow / 60;
+    bg.strokeRect(g.x - g.w / 2 + 0.5, g.y - g.h / 2 + 0.5, g.w - 1, g.h - 1);
+    bg.restore();
+  }
+  fg.fillStyle = color;
+  fg.textAlign = "center";
+  fg.font = `600 10px ${MONO}`;
+  fg.fillText(`MINING #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
+  const n = g.miners.length;
+  g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
+}
+
+// -------------------------------------------------------------- blocks
+
+/** Flat 2D body: the same look the WebGL layer gives, used as fallback. */
+export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: Theme) {
+  const x = b.x - b.w / 2;
+  const y = b.y - b.h / 2;
+  const look = blockLook(b, theme);
+  ctx.save();
+  ctx.globalAlpha = look.alpha;
+  if (look.shadow) {
+    ctx.fillStyle = theme.ink;
+    ctx.fillRect(x + 5, y + 5, b.w, b.h);
+  }
+  if (look.fill) {
+    ctx.fillStyle = look.fill;
+    ctx.fillRect(x, y, b.w, b.h);
+  }
+  ctx.strokeStyle = look.stroke;
+  ctx.lineWidth = look.lineWidth;
+  ctx.setLineDash(look.dashed ? [5, 4] : []);
+  ctx.strokeRect(x + look.lineWidth / 2, y + look.lineWidth / 2, b.w - look.lineWidth, b.h - look.lineWidth);
+  ctx.setLineDash([]);
+  if (b.payment || b.secretTx) drawBrackets(ctx, x - 7, y - 7, b.w + 14, b.h + 14, b.secretTx ? theme.red : theme.ink);
+  ctx.restore();
+}
+
+export interface BlockLook {
+  fill: string | null;
+  stroke: string;
+  lineWidth: number;
+  dashed: boolean;
+  shadow: boolean;
+  alpha: number;
+  text: string;
+}
+
+/** Shared style table for 2D and WebGL bodies. */
+export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
+  const lw = b.selected ? 3 : 2;
+  switch (b.kind) {
+    case "genesis":
+      return { fill: theme.ink, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: theme.paper };
+    case "main":
+      return b.final
+        ? { fill: theme.ink, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.paper }
+        : { fill: theme.paper, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+    case "private":
+      return { fill: theme.paper, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
+    case "competing":
+      return { fill: theme.paper, stroke: theme.ink, lineWidth: 1.5, dashed: true, shadow: false, alpha: 1, text: theme.ink };
+    case "orphan":
+      return { fill: null, stroke: theme.ink3, lineWidth: 1, dashed: true, shadow: false, alpha: 1, text: theme.ink3 };
+  }
+}
+
+export function drawBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  const k = 10;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + k);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + k, y);
+  ctx.moveTo(x + w - k, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + k);
+  ctx.moveTo(x + w, y + h - k);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w - k, y + h);
+  ctx.moveTo(x + k, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + h - k);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBlock, f: Frame, theme: Theme) {
+  const b = p.block;
+  const look = blockLook(sb, theme);
+  const x = sb.x - sb.w / 2;
+  const y = sb.y - sb.h / 2;
+  // text appears once the drop-in settles
+  const alpha = Math.min(1, Math.max(0, (sb.age - 180) / 220));
+  if (alpha <= 0) return;
+  fg.save();
+  fg.globalAlpha = alpha;
+  const left = x + 10;
+  const small = p.lane > 0;
+  const minerId = minerIdOf(b.creator);
+  const st = f.status;
 
   if (b.parent === null) {
-    ctx.font = "700 13px system-ui, sans-serif";
-    ctx.fillText("Genesis", left, y + 28);
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.fillStyle = theme.muted;
-    ctx.fillText("block #0", left, y + 46);
-    ctx.fillText("starting balances", left, y + 62);
-    ctx.globalAlpha = 1;
+    fg.fillStyle = look.text;
+    fg.font = `800 14px ${DISPLAY}`;
+    fg.textAlign = "left";
+    fg.fillText("GENESIS", left, y + 30);
+    fg.font = `10px ${MONO}`;
+    fg.fillText("#000 · BALANCES", left, y + 50);
+    fg.fillText("ALICE BOB CAROL", left, y + 66);
+    fg.restore();
     return;
   }
 
-  // title
-  ctx.font = `700 ${small ? 12 : 13}px system-ui, sans-serif`;
-  ctx.fillText(`#${b.height}`, left, y + (small ? 21 : 26));
-
-  // status badge (top-right)
-  const conf = f.mainHeadHeight - b.height + 1;
-  let badge = "";
-  let badgeColor = theme.muted;
-  if (p.kind === "main") {
-    if (f.isFinal(b.id)) {
-      badge = "🔒 final";
-      badgeColor = theme.good;
+  // header: mark + height
+  if (minerId !== null) {
+    if (look.text === theme.paper) {
+      // on an ink body the mark is drawn in paper so it stays visible
+      fg.fillStyle = theme.paper;
+      fg.fillRect(left, y + (small ? 11 : 13), 9, 9);
     } else {
-      badge = `✓${conf}`;
-      badgeColor = conf >= 3 ? theme.good : theme.muted;
+      drawMark(fg, minerId, left + 4.5, y + (small ? 15.5 : 17.5), 9, theme);
     }
-  } else if (p.kind === "private") {
-    badge = "hidden";
-    badgeColor = theme.secret;
-  } else if (p.kind === "orphan") {
-    badge = "✖ orphaned";
-  } else if (p.kind === "competing") {
-    badge = "fork";
-    badgeColor = theme.gold;
   }
-  ctx.font = "600 10px system-ui, sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillStyle = badgeColor;
-  ctx.fillText(badge, x + w - 8, y + (small ? 21 : 26));
-  ctx.textAlign = "left";
+  fg.fillStyle = look.text;
+  fg.textAlign = "left";
+  fg.font = `800 ${small ? 12 : 14}px ${DISPLAY}`;
+  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 15, y + (small ? 20 : 23));
 
-  // hash, with the "proof" zeros highlighted
+  // badge
+  const conf = f.mainHeadHeight - b.height + 1;
+  const badge =
+    p.kind === "main"
+      ? sb.final
+        ? "FINAL"
+        : `✓${conf}`
+      : p.kind === "private"
+        ? "HIDDEN"
+        : p.kind === "orphan"
+          ? "ORPHAN"
+          : p.kind === "competing"
+            ? "FORK"
+            : "";
+  fg.font = `600 9px ${MONO}`;
+  fg.textAlign = "right";
+  fg.fillText(badge, x + sb.w - 9, y + (small ? 20 : 23));
+  fg.textAlign = "left";
+
+  // hash: the proof-of-work zeros in bold
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  ctx.font = `${small ? 10 : 11}px ui-monospace, Consolas, monospace`;
-  ctx.fillStyle = theme.good;
+  fg.font = `700 ${small ? 10 : 11}px ${MONO}`;
   const head = b.id.slice(0, zeros);
-  ctx.fillText(head, left, y + (small ? 38 : 44));
-  const hw = ctx.measureText(head).width;
-  ctx.fillStyle = theme.muted;
-  ctx.fillText(`${b.id.slice(zeros, 7)}…${b.id.slice(-3)}`, left + hw, y + (small ? 38 : 44));
+  fg.fillText(head, left, y + (small ? 38 : 44));
+  const hw = fg.measureText(head).width;
+  fg.font = `${small ? 10 : 11}px ${MONO}`;
+  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.7);
+  fg.fillText(`${b.id.slice(zeros, 7)}…${b.id.slice(-3)}`, left + hw, y + (small ? 38 : 44));
+  fg.globalAlpha = alpha;
 
+  const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
   if (small) {
-    if (isPayment) {
-      ctx.globalAlpha = 1; // keep the victim's lost payment readable
-      ctx.font = "600 10px system-ui, sans-serif";
-      ctx.fillStyle = theme.gold;
-      ctx.fillText(`💸 ${st.victim} +${st.amount}${p.kind === "orphan" ? " ✖" : ""}`, left, y + 54);
+    if (sb.payment && st.stage !== "idle") {
+      fg.font = `700 9px ${MONO}`;
+      fg.fillStyle = theme.ink;
+      fg.fillText(`→ ${st.victim.toUpperCase()} +${st.amount}${p.kind === "orphan" ? " ✕ VOID" : ""}`, left, y + 54);
     }
-    ctx.globalAlpha = 1;
+    fg.restore();
     return;
   }
 
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.fillStyle = theme.muted;
-  ctx.fillText(`${b.creator} · ${userTxs} tx`, left, y + 61);
+  fg.font = `10px ${MONO}`;
+  fg.fillText(`M${minerId ?? "?"} · ${userTxs === 0 ? "EMPTY" : `${userTxs} TX`}`, left, y + 62);
 
-  ctx.font = "600 11px system-ui, sans-serif";
-  if (isPayment) {
-    ctx.fillStyle = theme.gold;
-    ctx.fillText(`💸 ${st.victim} +${st.amount}`, left, y + 80);
-  } else if (isSecretTx) {
-    ctx.fillStyle = theme.secret;
-    ctx.fillText(`↩ ${st.amount} back to attacker`, left, y + 80);
+  fg.font = `700 10px ${MONO}`;
+  if (sb.payment && st.stage !== "idle") {
+    fg.fillText(`→ ${st.victim.toUpperCase()} +${st.amount}`, left, y + 81);
+  } else if (sb.secretTx && st.stage !== "idle") {
+    fg.fillStyle = sb.final ? theme.paper : theme.red;
+    fg.fillText(`↩ ${st.amount} → ATTACKER`, left, y + 81);
   } else {
-    ctx.fillStyle = color;
-    ctx.fillText(`+${f.reward} coins reward`, left, y + 80);
+    fg.fillText(`+${f.reward} REWARD`, left, y + 81);
   }
-  ctx.globalAlpha = 1;
-}
-
-function easeOutBack(t: number): number {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-/** Blend two #rrggbb colours (falls back to `a` for other formats). */
-function mix(a: string, b: string, t: number): string {
-  const pa = /^#([0-9a-f]{6})$/i.exec(a);
-  const pb = /^#([0-9a-f]{6})$/i.exec(b);
-  if (!pa || !pb) return a;
-  const na = parseInt(pa[1], 16);
-  const nb = parseInt(pb[1], 16);
-  const ch = (n: number, s: number) => (n >> s) & 255;
-  const c = (s: number) => Math.round(ch(na, s) * (1 - t) + ch(nb, s) * t);
-  return `rgb(${c(16)}, ${c(8)}, ${c(0)})`;
+  fg.restore();
 }
