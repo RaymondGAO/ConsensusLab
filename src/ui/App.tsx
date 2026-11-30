@@ -76,7 +76,7 @@ function initialTheme(): ThemeName {
 
 function needsIntroSplash(): boolean {
   try {
-    return localStorage.getItem("cl-intro-v2") !== "1";
+    return localStorage.getItem("cl-intro-v3") !== "1";
   } catch {
     return true;
   }
@@ -149,7 +149,7 @@ export default function App() {
     setIntroOpen(false);
     setIntroStage("done");
     try {
-      localStorage.setItem("cl-intro-v2", "1");
+      localStorage.setItem("cl-intro-v3", "1");
     } catch {
       /* ignore */
     }
