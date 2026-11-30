@@ -126,16 +126,17 @@ export function drawMiners(
     );
     const flash = found ? 1 - (realNow - found.realT) / 1400 : 0;
 
-    // body: paper card, hard shadow, red border while hiding blocks
-    bg.fillStyle = theme.ink;
-    bg.fillRect(r.x + 5, r.y + 5, r.w, r.h);
-    bg.fillStyle = found && !found.secret ? theme.ink : theme.paper;
+    // body: elevated macOS card with soft shadow, green accent on block found, red while hiding
+    bg.fillStyle = theme.shadow;
+    bg.fillRect(r.x + 4, r.y + 4, r.w, r.h);
+    const foundPublic = Boolean(found && !found.secret);
+    bg.fillStyle = foundPublic ? theme.cardFinal : theme.card;
     bg.fillRect(r.x, r.y, r.w, r.h);
-    bg.strokeStyle = secret ? theme.red : theme.ink;
-    bg.lineWidth = 2;
+    bg.strokeStyle = secret ? theme.red : foundPublic ? theme.green : theme.dark ? theme.ink3 : theme.ink;
+    bg.lineWidth = foundPublic || secret ? 2 : 1.5;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-    const ink = found && !found.secret ? theme.paper : theme.ink;
-    const sub = found && !found.secret ? theme.paper : theme.ink2;
+    const ink = foundPublic && !theme.dark ? theme.paper : theme.ink;
+    const sub = foundPublic && !theme.dark ? theme.paper : theme.ink2;
 
     const Lx = r.x + 12;
     const R = r.x + r.w - 12;

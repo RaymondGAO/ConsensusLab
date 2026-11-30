@@ -354,8 +354,8 @@ export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: 
   ctx.save();
   ctx.globalAlpha = look.alpha;
   if (look.shadow) {
-    ctx.fillStyle = theme.ink;
-    ctx.fillRect(x + 5, y + 5, b.w, b.h);
+    ctx.fillStyle = theme.shadow;
+    ctx.fillRect(x + 4, y + 4, b.w, b.h);
   }
   if (look.fill) {
     ctx.fillStyle = look.fill;
@@ -380,20 +380,21 @@ export interface BlockLook {
   text: string;
 }
 
-/** Shared style table for 2D and WebGL bodies. */
+/** Shared style table for 2D and WebGL bodies (macOS Graphite light & dark). */
 export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
-  const lw = b.selected ? 3 : 2;
+  const lw = b.selected ? 2.5 : 1.5;
+  const finalText = theme.dark ? theme.ink : theme.paper;
   switch (b.kind) {
     case "genesis":
-      return { fill: theme.ink, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: theme.paper };
+      return { fill: theme.cardFinal, stroke: theme.dark ? theme.ink3 : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
     case "main":
       return b.final
-        ? { fill: theme.ink, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.paper }
-        : { fill: theme.paper, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
+        : { fill: theme.card, stroke: theme.dark ? theme.ink3 : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
     case "private":
-      return { fill: theme.paper, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
+      return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
     case "competing":
-      return { fill: theme.paper, stroke: theme.ink, lineWidth: 1.5, dashed: true, shadow: false, alpha: 1, text: theme.ink };
+      return { fill: theme.card, stroke: theme.ink2, lineWidth: 1.5, dashed: true, shadow: false, alpha: 1, text: theme.ink };
     case "orphan":
       return { fill: null, stroke: theme.ink3, lineWidth: 1, dashed: true, shadow: false, alpha: 1, text: theme.ink3 };
   }
@@ -478,7 +479,9 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
             : "";
   fg.font = `600 12px ${MONO}`;
   fg.textAlign = "right";
+  if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
   fg.fillText(badge, x + sb.w - 10, y + (small ? 23 : 27));
+  fg.fillStyle = look.text;
   fg.textAlign = "left";
 
   // hash: bold leading PoW zeros (minimum 12px)

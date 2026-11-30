@@ -31,9 +31,13 @@ export function shortHash(h: string, head = 6, tail = 4): string {
 export interface Theme {
   paper: string;
   paper2: string;
+  card: string;
+  cardFinal: string;
+  shadow: string;
   ink: string;
   ink2: string;
   ink3: string;
+  green: string;
   red: string;
   miners: string[];
   dark: boolean;
@@ -42,16 +46,21 @@ export interface Theme {
 export function readTheme(el: Element): Theme {
   const s = getComputedStyle(el);
   const v = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
-  const paper = v("--paper", "#f3f1ec");
+  const dark = v("--is-dark", "0") === "1";
+  const paper = v("--paper", dark ? "#1c1c1e" : "#f2f2f7");
   return {
     paper,
-    paper2: v("--paper-2", "#e8e5de"),
-    ink: v("--ink", "#0b0b0b"),
-    ink2: v("--ink-2", "#5c5c5c"),
-    ink3: v("--ink-3", "#b5b1a9"),
-    red: v("--red", "#e10600"),
-    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, "#0b0b0b")),
-    dark: v("--is-dark", "0") === "1",
+    paper2: v("--paper-2", dark ? "#242426" : "#e5e5ea"),
+    card: v("--surface-solid", dark ? "#2c2c2e" : "#ffffff"),
+    cardFinal: dark ? "#3a3a3c" : "#1d1d1f",
+    shadow: dark ? "#0c0c0e" : "#d1d1d6",
+    ink: v("--ink", dark ? "#f5f5f7" : "#1d1d1f"),
+    ink2: v("--ink-2", dark ? "#a1a1a6" : "#6e6e73"),
+    ink3: v("--ink-3", dark ? "#636366" : "#aeaeb2"),
+    green: v("--green", dark ? "#30d158" : "#248a3d"),
+    red: v("--red", dark ? "#ff453a" : "#ff3b30"),
+    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, dark ? "#f5f5f7" : "#1d1d1f")),
+    dark,
   };
 }
 

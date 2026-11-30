@@ -492,12 +492,13 @@ export function OnboardingTour({ open, onFinish }: Props) {
           mask={`url(#${maskId})`}
         />
         {placement.leader && ready && (
-          <g className={`tour-leader ${isRed ? "red" : ""}`}>
+          <g key={`leader-${step.id}`} className={`tour-leader ${isRed ? "red" : ""}`}>
             <line
               x1={placement.leader.x1}
               y1={placement.leader.y1}
               x2={placement.leader.x2}
               y2={placement.leader.y2}
+              pathLength={100}
             />
             <rect
               x={placement.leader.x1 - 4}
@@ -514,6 +515,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
 
       {docRect && ready && (
         <div
+          key={`ring-${step.id}`}
           className={`tour-ring ${isRed ? "red" : ""}`}
           style={{
             left: docRect.left,
@@ -527,6 +529,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
 
       {ready && (
         <div
+          key={`card-${step.id}`}
           ref={cardRef}
           className={`tour-card ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
           style={{

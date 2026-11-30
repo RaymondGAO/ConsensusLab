@@ -60,7 +60,7 @@ export class ChainScene {
     packets: Packet[],
     realNow: number,
   ): void {
-    const tk = `${theme.ink}|${theme.paper}|${theme.red}|${theme.ink3}`;
+    const tk = `${theme.ink}|${theme.paper}|${theme.card}|${theme.cardFinal}|${theme.green}|${theme.red}|${theme.shadow}`;
     if (tk !== this.themeKey) {
       this.themeKey = tk;
       this.clearAll();
@@ -170,7 +170,7 @@ export class ChainScene {
     const look = blockLook(b, theme);
     const g = new THREE.Group();
     const lw = look.lineWidth;
-    if (look.shadow) g.add(this.rect(theme.ink, b.w, b.h, 5, -5, 0));
+    if (look.shadow) g.add(this.rect(theme.shadow, b.w, b.h, 4, -4, 0));
     if (look.dashed) {
       if (look.fill) g.add(this.rect(look.fill, b.w, b.h, 0, 0, 2));
       g.add(this.dashedOutline(look.stroke, b.w - 1, b.h - 1));

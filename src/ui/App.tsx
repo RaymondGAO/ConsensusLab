@@ -76,7 +76,7 @@ function initialTheme(): ThemeName {
 
 function needsIntroSplash(): boolean {
   try {
-    return localStorage.getItem("cl-intro-v3") !== "1";
+    return localStorage.getItem("cl-intro-v4") !== "1";
   } catch {
     return true;
   }
@@ -108,6 +108,14 @@ export default function App() {
   const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
   const [speedV, setSpeedV] = useState(() => fromBps(BPS_DEFAULT));
   const bps = toBps(speedV);
+
+  // Always start pinned to the very top of the page on initial load.
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, []);
 
   useEffect(() => {
     sim.speed = speedFor(bps, sim.config);
@@ -149,7 +157,7 @@ export default function App() {
     setIntroOpen(false);
     setIntroStage("done");
     try {
-      localStorage.setItem("cl-intro-v3", "1");
+      localStorage.setItem("cl-intro-v4", "1");
     } catch {
       /* ignore */
     }
@@ -235,7 +243,7 @@ export default function App() {
         <header className="masthead">
           <div className="wordmark">
             <h1 data-intro-target="wordmark">
-              Consensus<span className="wm-sq" aria-hidden />Lab
+              Consensus<span className="wm-dot" aria-hidden />Lab
             </h1>
             <p>
               Proof-of-Work, live. Watch miners race, blocks chain together, and a 51% attack rewrite history.
