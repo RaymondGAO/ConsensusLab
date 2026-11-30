@@ -1,14 +1,13 @@
 /**
- * First-visit interactive onboarding tour.
+ * Interactive onboarding tour with persistent morphing card & spotlight:
  *
- * - Document-space overlay: the full-page mask, spotlight cutout, focus ring,
- *   straight leader line, and floating card share the exact same document
- *   coordinate system as the page elements -> physically 0ms lag when scrolling.
- * - Scroll clamping: keeps the combined [target + card] composition inside
- *   the viewport if the user scrolls during the tour.
- * - Full-page dim shadow covers 100% of the document & viewport on every step.
- * - Word-by-word reveal with instant snap-to-complete on the first click,
- *   then smooth fade-out and advance on the second click.
+ * - The spotlight ring, SVG mask cutout, floating card, and progress dots
+ *   stay mounted across every step so they smoothly glide and morph into
+ *   the next target's position and shape (never abruptly disappearing).
+ * - Document-space positioning guarantees physically 0ms lag when scrolling,
+ *   paired with scroll clamping so neither spotlight nor card leaves the screen.
+ * - First click while words are revealing snaps all words to 100% instantly;
+ *   second click morphs smoothly to the next step.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -128,7 +127,6 @@ interface Props {
 }
 
 const WORD_MS = 60;
-const EXIT_MS = 220;
 const PAD = 10;
 const GAP = 28;
 
@@ -136,8 +134,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
   const maskId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
-  const [exiting, setExiting] = useState(false);
-  const [ready, setReady] = useState(true);
+  const [closing, setClosing] = useState(false);
   const [visibleWords, setVisibleWords] = useState(0);
   const [instantReveal, setInstantReveal] = useState(false);
   const [docRect, setDocRect] = useState<DocRect | null>(null);
@@ -158,16 +155,15 @@ export function OnboardingTour({ open, onFinish }: Props) {
   useEffect(() => {
     if (open) {
       setIdx(0);
-      setExiting(false);
-      setReady(true);
+      setClosing(false);
       setInstantReveal(reduced);
       setVisibleWords(reduced ? TOUR_STEPS[0].body.split(" ").length : 0);
     }
   }, [open, reduced]);
 
-  // Word-by-word reveal timer.
+  // Word-by-word reveal timer for the active step.
   useEffect(() => {
-    if (!open || exiting || !ready) return;
+    if (!open || closing) return;
     if (reduced || instantReveal) {
       setVisibleWords(words.length);
       return;
@@ -180,7 +176,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
       if (current >= words.length) window.clearInterval(timer);
     }, WORD_MS);
     return () => window.clearInterval(timer);
-  }, [open, idx, exiting, ready, words, reduced, instantReveal]);
+  }, [open, idx, closing, words, reduced, instantReveal]);
 
   const measureDoc = useCallback(() => {
     const vw = window.innerWidth;
@@ -211,7 +207,32 @@ export function OnboardingTour({ open, onFinish }: Props) {
     return next;
   }, [step.target]);
 
-  // Compute exact card placement in document coordinates (using real measured card height).
+  // Measure target & smoothly scroll to center the combined [target + card] pair.
+  // Because the card and ring stay mounted in document space, they morph smoothly
+  // to their new coordinates simultaneously with the gentle scroll.
+  useLayoutEffect(() => {
+    if (!open) return;
+    setInstantReveal(reduced);
+    const r = measureDoc();
+    if (!r) return;
+
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+    const fitsSide =
+      r.height > vh * 0.45 && (vw - (r.left + r.width) >= 310 || r.left >= 310);
+    const groupH = fitsSide ? r.height : r.height + GAP + 270;
+    const idealScrollY = Math.max(
+      0,
+      Math.min(maxScroll, r.top - Math.max(20, (vh - groupH) / 2)),
+    );
+
+    if (Math.abs(idealScrollY - window.scrollY) > 12) {
+      window.scrollTo({ top: idealScrollY, behavior: reduced ? "auto" : "smooth" });
+    }
+  }, [open, idx, measureDoc, reduced]);
+
+  // Compute exact card placement in document coordinates.
   const placement = useMemo(() => {
     const estH = cardH;
     if (!docRect) {
@@ -233,8 +254,6 @@ export function OnboardingTour({ open, onFinish }: Props) {
     const cx = docRect.left + docRect.width / 2;
     const cy = docRect.top + docRect.height / 2;
 
-    // For tall elements (like 02 Chain), dock cleanly on the right/left side if >= 310px available
-    // so the card is 100% visible without clipping or covering the canvas.
     if (docRect.height > vp.h * 0.45 && spaceRight >= 310) {
       const cardW = Math.min(460, spaceRight - GAP - 18);
       const cardLeft = docRect.left + docRect.width + GAP;
@@ -298,91 +317,26 @@ export function OnboardingTour({ open, onFinish }: Props) {
     };
   }, [docRect, docSize.h, vp.w, vp.h, vp.scrollY, cardH]);
 
-  // Measure real card height after render so placement & leader line are exact.
   useLayoutEffect(() => {
-    if (!open || !ready || !cardRef.current) return;
+    if (!open || !cardRef.current) return;
     const h = cardRef.current.offsetHeight;
     if (h > 0 && Math.abs(h - cardH) > 2) setCardH(h);
-  }, [open, ready, idx, step.checklist, cardH]);
+  }, [open, idx, step.checklist, cardH]);
 
-  // Single-shot smooth scroll to center the [target + card] pair on step change.
-  useLayoutEffect(() => {
-    if (!open) return;
-    setInstantReveal(reduced);
-    const r = measureDoc();
-    if (!r) {
-      setReady(true);
-      return;
-    }
-
-    const vh = window.innerHeight;
-    const vw = window.innerWidth;
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
-    const fitsSide =
-      r.height > vh * 0.45 && (vw - (r.left + r.width) >= 310 || r.left >= 310);
-    const groupH = fitsSide ? r.height : r.height + GAP + 265;
-    const idealScrollY = Math.max(
-      0,
-      Math.min(maxScroll, r.top - Math.max(20, (vh - groupH) / 2)),
-    );
-
-    const delta = Math.abs(idealScrollY - window.scrollY);
-    if (delta > 14 && !reduced) {
-      setReady(false);
-      window.scrollTo({ top: idealScrollY, behavior: "smooth" });
-      let raf = 0;
-      let lastY = window.scrollY;
-      let stable = 0;
-      const poll = () => {
-        const curY = window.scrollY;
-        if (Math.abs(curY - idealScrollY) < 2 || Math.abs(curY - lastY) < 0.5) stable++;
-        else stable = 0;
-        lastY = curY;
-        if (stable >= 3) {
-          measureDoc();
-          setReady(true);
-        } else {
-          raf = window.requestAnimationFrame(poll);
-        }
-      };
-      const cap = window.setTimeout(() => {
-        window.cancelAnimationFrame(raf);
-        measureDoc();
-        setReady(true);
-      }, 420);
-      raf = window.requestAnimationFrame(poll);
-      return () => {
-        window.cancelAnimationFrame(raf);
-        window.clearTimeout(cap);
-      };
-    } else {
-      if (delta > 2) window.scrollTo({ top: idealScrollY, behavior: "auto" });
-      measureDoc();
-      setReady(true);
-    }
-  }, [open, idx, measureDoc, reduced]);
-
-  // Scroll clamping: allow small adjustments but never let the spotlight or card
-  // scroll outside the visible viewport! Because the overlay is in document
-  // coordinates, tracking itself has literally 0ms lag.
+  // Scroll clamping: keep the combined [target + card] inside the viewport.
   useEffect(() => {
-    if (!open || !ready) return;
+    if (!open || closing) return;
     const margin = 16;
     const clampBounds = () => {
-      if (!docRect) {
-        // Centered modal: keep scroll locked so modal stays centered cleanly.
-        return { minY: vp.scrollY, maxY: vp.scrollY };
-      }
+      if (!docRect) return { minY: vp.scrollY, maxY: vp.scrollY };
       const vh = window.innerHeight;
       const maxDocScroll = Math.max(0, document.documentElement.scrollHeight - vh);
       const groupH = placement.groupBottom - placement.groupTop;
       if (groupH + margin * 2 <= vh) {
-        // Group fits completely: keep BOTH top and bottom inside viewport.
         const minY = Math.max(0, placement.groupBottom + margin - vh);
         const maxY = Math.min(maxDocScroll, Math.max(0, placement.groupTop - margin));
         return { minY: Math.min(minY, maxY), maxY: Math.max(minY, maxY) };
       }
-      // Group taller than viewport: allow panning strictly across its span.
       const minY = Math.max(0, placement.groupTop - margin);
       const maxY = Math.min(maxDocScroll, placement.groupBottom + margin - vh);
       return { minY: Math.min(minY, maxY), maxY: Math.max(minY, maxY) };
@@ -396,52 +350,45 @@ export function OnboardingTour({ open, onFinish }: Props) {
         window.scrollTo({ top: Math.max(minY, Math.min(maxY, next)), behavior: "auto" });
       }
     };
-
-    const onScroll = () => {
-      const { minY, maxY } = clampBounds();
-      if (window.scrollY < minY) window.scrollTo({ top: minY, behavior: "auto" });
-      else if (window.scrollY > maxY) window.scrollTo({ top: maxY, behavior: "auto" });
-    };
-
     const onResize = () => measureDoc();
     window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, [open, ready, docRect, placement.groupTop, placement.groupBottom, vp.scrollY, measureDoc]);
+  }, [open, closing, docRect, placement.groupTop, placement.groupBottom, vp.scrollY, measureDoc]);
+
+  const finishSmoothly = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => {
+      setClosing(false);
+      onFinish();
+    }, reduced ? 0 : 280);
+  }, [closing, onFinish, reduced]);
 
   const advance = useCallback(() => {
-    if (exiting || !ready) return;
-    // First click while words are still revealing: snap ALL words to 100% instantly!
+    if (closing) return;
     if (!isComplete) {
       setInstantReveal(true);
       setVisibleWords(words.length);
       return;
     }
-    // Second click: smoothly fade out and advance.
-    setExiting(true);
-    window.setTimeout(() => {
-      if (idx + 1 >= TOUR_STEPS.length) {
-        setExiting(false);
-        onFinish();
-      } else {
-        setInstantReveal(false);
-        setIdx((i) => i + 1);
-        setExiting(false);
-      }
-    }, reduced ? 0 : EXIT_MS);
-  }, [exiting, ready, isComplete, words.length, idx, onFinish, reduced]);
+    if (idx + 1 >= TOUR_STEPS.length) {
+      finishSmoothly();
+    } else {
+      setInstantReveal(false);
+      setIdx((i) => i + 1);
+    }
+  }, [closing, isComplete, words.length, idx, finishSmoothly]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onFinish();
+        finishSmoothly();
       } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
         advance();
@@ -449,28 +396,26 @@ export function OnboardingTour({ open, onFinish }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, advance, onFinish]);
+  }, [open, advance, finishSmoothly]);
 
   if (!open) return null;
 
   const isRed = step.accent === "red";
-  const hidden = exiting || !ready;
 
   return (
     <div
-      className={`tour-overlay ${hidden ? "exiting" : ""}`}
+      className={`tour-overlay ${closing ? "exiting" : ""}`}
       style={{ width: docSize.w, height: docSize.h }}
       role="dialog"
       aria-modal="true"
       aria-label={step.title}
       onClick={advance}
     >
-      {/* Full-document dim backdrop with zero-lag document-space spotlight cutout */}
       <svg className="tour-svg" width={docSize.w} height={docSize.h} aria-hidden>
         <defs>
           <mask id={maskId}>
             <rect x={0} y={0} width={docSize.w} height={docSize.h} fill="white" />
-            {docRect && ready && (
+            {docRect && (
               <rect
                 x={docRect.left}
                 y={docRect.top}
@@ -491,7 +436,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
           className="tour-backdrop"
           mask={`url(#${maskId})`}
         />
-        {placement.leader && ready && (
+        {placement.leader && (
           <g key={`leader-${step.id}`} className={`tour-leader ${isRed ? "red" : ""}`}>
             <line
               x1={placement.leader.x1}
@@ -513,84 +458,89 @@ export function OnboardingTour({ open, onFinish }: Props) {
         )}
       </svg>
 
-      {docRect && ready && (
-        <div
-          key={`ring-${step.id}`}
-          className={`tour-ring ${isRed ? "red" : ""}`}
-          style={{
-            left: docRect.left,
-            top: docRect.top,
-            width: docRect.width,
-            height: docRect.height,
-          }}
-          aria-hidden
-        />
-      )}
+      {/* Persistent morphing spotlight ring — smoothly glides & resizes across steps */}
+      <div
+        className={`tour-ring ${isRed ? "red" : ""} ${docRect ? "shown" : "hidden"}`}
+        style={
+          docRect
+            ? {
+                left: docRect.left,
+                top: docRect.top,
+                width: docRect.width,
+                height: docRect.height,
+              }
+            : {
+                left: placement.cardLeft,
+                top: placement.cardTop,
+                width: placement.cardW,
+                height: cardH,
+              }
+        }
+        aria-hidden
+      />
 
-      {ready && (
-        <div
-          key={`card-${step.id}`}
-          ref={cardRef}
-          className={`tour-card ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
-          style={{
-            width: placement.cardW,
-            left: placement.cardLeft,
-            top: placement.cardTop,
-          }}
-        >
-          <div className="tour-card-top">
-            <span className="tour-section mono">{step.section}</span>
-            <div className="tour-meta">
-              <span className="tour-step mono">
-                {idx + 1} / {TOUR_STEPS.length}
-              </span>
-              <button
-                className="tour-skip"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onFinish();
-                }}
-              >
-                Skip
-              </button>
-            </div>
-          </div>
-
-          <h3 className="tour-title">{step.title}</h3>
-
-          <p className={`tour-body ${instantReveal ? "instant" : ""}`}>
-            {words.map((word, i) => (
-              <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
-                {word}
-                {i < words.length - 1 ? " " : ""}
-              </span>
-            ))}
-          </p>
-
-          {step.checklist && (
-            <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
-              {step.checklist.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ol>
-          )}
-
-          <div className="tour-footer">
-            <div className="tour-dots" aria-hidden>
-              {TOUR_STEPS.map((s, i) => (
-                <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
-              ))}
-            </div>
-            <span className="tour-hint">
-              {!isComplete
-                ? "Click anywhere to reveal all"
-                : idx + 1 === TOUR_STEPS.length
-                  ? "Click anywhere to finish"
-                  : "Click anywhere to continue"}
+      {/* Persistent morphing explanation card — stays on screen and smoothly glides/resizes */}
+      <div
+        ref={cardRef}
+        className={`tour-card ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
+        style={{
+          width: placement.cardW,
+          left: placement.cardLeft,
+          top: placement.cardTop,
+        }}
+      >
+        <div className="tour-card-top">
+          <span className="tour-section mono">{step.section}</span>
+          <div className="tour-meta">
+            <span className="tour-step mono">
+              {idx + 1} / {TOUR_STEPS.length}
             </span>
+            <button
+              className="tour-skip"
+              onClick={(e) => {
+                e.stopPropagation();
+                finishSmoothly();
+              }}
+            >
+              Skip
+            </button>
           </div>
         </div>
-      )}
+
+        <h3 className="tour-title">{step.title}</h3>
+
+        <p className={`tour-body ${instantReveal ? "instant" : ""}`}>
+          {words.map((word, i) => (
+            <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
+              {word}
+              {i < words.length - 1 ? " " : ""}
+            </span>
+          ))}
+        </p>
+
+        {step.checklist && (
+          <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
+            {step.checklist.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ol>
+        )}
+
+        <div className="tour-footer">
+          <div className="tour-dots" aria-hidden>
+            {TOUR_STEPS.map((s, i) => (
+              <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
+            ))}
+          </div>
+          <span className="tour-hint">
+            {!isComplete
+              ? "Click anywhere to reveal all"
+              : idx + 1 === TOUR_STEPS.length
+                ? "Click anywhere to finish"
+                : "Click anywhere to continue"}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

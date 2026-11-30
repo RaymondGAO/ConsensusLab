@@ -382,15 +382,16 @@ export interface BlockLook {
 
 /** Shared style table for 2D and WebGL bodies (macOS Graphite light & dark). */
 export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
-  const lw = b.selected ? 2.5 : 1.5;
+  const lw = b.selected ? 3 : theme.dark ? 2.5 : 2;
   const finalText = theme.dark ? theme.ink : theme.paper;
+  const darkBorder = "#787882";
   switch (b.kind) {
     case "genesis":
-      return { fill: theme.cardFinal, stroke: theme.dark ? theme.ink3 : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
+      return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
     case "main":
       return b.final
         ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
-        : { fill: theme.card, stroke: theme.dark ? theme.ink3 : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+        : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
     case "private":
       return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
     case "competing":
@@ -439,12 +440,12 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
 
   if (b.parent === null) {
     fg.fillStyle = look.text;
-    fg.font = `700 16px ${DISPLAY}`;
+    fg.font = `700 17px ${DISPLAY}`;
     fg.textAlign = "left";
     fg.fillText("Genesis", left, y + 32);
-    fg.font = `12px ${MONO}`;
-    fg.fillText("#000 · Start", left, y + 56);
-    fg.fillText("Alice · Bob · Carol", left, y + 76);
+    fg.font = `13px ${MONO}`;
+    fg.fillText("#000 · Start", left, y + 58);
+    fg.fillText("Alice · Bob", left, y + 80);
     fg.restore();
     return;
   }
@@ -460,10 +461,10 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   }
   fg.fillStyle = look.text;
   fg.textAlign = "left";
-  fg.font = `700 ${small ? 13 : 16}px ${DISPLAY}`;
-  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 16, y + (small ? 23 : 27));
+  fg.font = `700 ${small ? 14 : 17}px ${DISPLAY}`;
+  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 16, y + (small ? 24 : 28));
 
-  // confirmation / state badge (minimum 12px)
+  // confirmation / state badge
   const conf = f.mainHeadHeight - b.height + 1;
   const badge =
     p.kind === "main"
@@ -477,48 +478,47 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
           : p.kind === "competing"
             ? "Fork"
             : "";
-  fg.font = `600 12px ${MONO}`;
+  fg.font = `700 13px ${MONO}`;
   fg.textAlign = "right";
   if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
-  fg.fillText(badge, x + sb.w - 10, y + (small ? 23 : 27));
+  fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 28));
   fg.fillStyle = look.text;
   fg.textAlign = "left";
 
-  // hash: bold leading PoW zeros (minimum 12px)
+  // hash: bold leading PoW zeros
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  fg.font = `700 ${small ? 12 : 12.5}px ${MONO}`;
+  fg.font = `700 ${small ? 13 : 13.5}px ${MONO}`;
   const head = b.id.slice(0, zeros);
-  fg.fillText(head, left, y + (small ? 44 : 52));
+  fg.fillText(head, left, y + (small ? 46 : 55));
   const hw = fg.measureText(head).width;
-  fg.font = `${small ? 12 : 12.5}px ${MONO}`;
-  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.72);
-  fg.fillText(`${b.id.slice(zeros, 7)}…${b.id.slice(-3)}`, left + hw, y + (small ? 44 : 52));
+  fg.font = `${small ? 13 : 13.5}px ${MONO}`;
+  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.78);
+  fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 46 : 55));
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
   const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
-      fg.font = `700 12px ${MONO}`;
+      fg.font = `700 13px ${MONO}`;
       fg.fillStyle = theme.ink;
-      fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 62);
+      fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 64);
     }
     fg.restore();
     return;
   }
 
-  // Bottom line: highlight attack payment/refund, otherwise concise tx count (no redundant +50 reward).
   if (sb.payment && st.stage !== "idle") {
-    fg.font = `700 12px ${MONO}`;
-    fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 82);
+    fg.font = `700 13px ${MONO}`;
+    fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 84);
   } else if (sb.secretTx && st.stage !== "idle") {
-    fg.font = `700 12px ${MONO}`;
-    fg.fillStyle = sb.final ? theme.paper : theme.red;
-    fg.fillText(`↩ ${st.amount} → M${st.attacker}`, left, y + 82);
+    fg.font = `700 13px ${MONO}`;
+    fg.fillStyle = sb.final ? theme.green : theme.red;
+    fg.fillText(`↩ ${st.amount} → M${st.attacker}`, left, y + 84);
   } else {
-    fg.font = `500 12px ${MONO}`;
-    fg.globalAlpha = alpha * 0.78;
-    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 82);
+    fg.font = `500 13px ${MONO}`;
+    fg.globalAlpha = alpha * 0.82;
+    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 84);
   }
   fg.restore();
 }

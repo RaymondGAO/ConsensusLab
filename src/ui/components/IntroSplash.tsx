@@ -1,13 +1,13 @@
 /**
- * First-visit opening particle splash — single-canvas pipeline (zero shift):
+ * Opening particle splash — single-canvas pipeline (zero shift):
  *   1. Samples actual pixels of "Consensus.Lab" (red dot tucked cleanly at the
  *      bottom-right of "s") so red and ink particles match the exact area ratio
- *      and fly to their corresponding colored glyph pixels (0 -> 1600ms).
+ *      and fly from across the whole viewport to their matching colored pixels.
  *   2. Cross-fades crisp vector text at the exact same canvas origin (0px shift)
- *      and pauses for 550ms center-stage so the wordmark lands with presence.
- *   3. Slowly and smoothly scales down into the exact top-left masthead <h1>
- *      (with page pinned to scrollY = 0) while the main UI fades in underneath.
- *   4. Holds a 350ms beat after landing before handing off to the tour.
+ *      and pauses for 550ms center-stage.
+ *   3. Slowly scales and glides into the exact top-left masthead <h1> bounding
+ *      box (aligned by true ink metrics, 0px jump) while the page fades in.
+ *   4. Holds a calm 350ms beat after landing before handing off to the tour.
  *
  * Click anywhere or press Escape to skip immediately.
  */
@@ -23,7 +23,6 @@ interface Props {
 interface Particle {
   x0: number;
   y0: number;
-  /** Perpendicular swirl offset for a graceful wide-arc trajectory. */
   swirl: number;
   tx: number;
   ty: number;
@@ -36,7 +35,9 @@ interface WordmarkMetrics {
   fontPx: number;
   font: string;
   startX: number;
-  cy: number;
+  baselineY: number;
+  inkCx: number;
+  inkCy: number;
   dotCx: number;
   dotCy: number;
   dotR: number;
@@ -55,21 +56,35 @@ function computeMetrics(ctx: CanvasRenderingContext2D, W: number, H: number): Wo
   const fontPx = Math.round(Math.max(46, Math.min(78, W * 0.064)));
   const font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif`;
   ctx.font = font;
-  ctx.textBaseline = "middle";
+  ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  const wLeft = ctx.measureText("Consensus").width;
-  const wRight = ctx.measureText("Lab").width;
-  const dotR = Math.max(4, Math.round(fontPx * 0.088));
-  const gapBefore = Math.round(fontPx * 0.045);
-  const gapAfter = Math.round(fontPx * 0.055);
+
+  const mLeft = ctx.measureText("Consensus");
+  const mRight = ctx.measureText("Lab");
+  const wLeft = mLeft.width;
+  const wRight = mRight.width;
+
+  // Match CSS .wm-dot dimensions exactly: width 0.18em, margins 0.04em left / 0.055em right.
+  const dotR = fontPx * 0.09;
+  const gapBefore = fontPx * 0.04;
+  const gapAfter = fontPx * 0.055;
   const totalW = wLeft + gapBefore + dotR * 2 + gapAfter + wRight;
   const startX = W / 2 - totalW / 2;
-  const cy = H / 2;
-  // Tucked cleanly at the bottom-right baseline of "s" (no awkward split).
+
+  const ascent = mLeft.actualBoundingBoxAscent || fontPx * 0.72;
+  const descent = mLeft.actualBoundingBoxDescent || fontPx * 0.08;
+  const baselineY = H / 2 + (ascent - descent) / 2;
+
   const dotCx = startX + wLeft + gapBefore + dotR;
-  const dotCy = cy + fontPx * 0.25;
+  // Sit flush on the alphabetic baseline at the bottom-right of "s".
+  const dotCy = baselineY - dotR;
   const rightX = dotCx + dotR + gapAfter;
-  return { fontPx, font, startX, cy, dotCx, dotCy, dotR, rightX, totalW };
+
+  // True visual box center for exact 1:1 landing against DOM <h1>.
+  const inkCx = startX + totalW / 2;
+  const inkCy = baselineY - (ascent - descent) / 2;
+
+  return { fontPx, font, startX, baselineY, inkCx, inkCy, dotCx, dotCy, dotR, rightX, totalW };
 }
 
 function drawWordmark(
@@ -79,16 +94,16 @@ function drawWordmark(
   red: string,
 ): void {
   ctx.font = m.font;
-  ctx.textBaseline = "middle";
+  ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fillStyle = ink;
-  ctx.fillText("Consensus", m.startX, m.cy);
+  ctx.fillText("Consensus", m.startX, m.baselineY);
   ctx.fillStyle = red;
   ctx.beginPath();
   ctx.arc(m.dotCx, m.dotCy, m.dotR, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = ink;
-  ctx.fillText("Lab", m.rightX, m.cy);
+  ctx.fillText("Lab", m.rightX, m.baselineY);
 }
 
 function sampleParticles(W: number, H: number): { particles: Particle[]; metrics: WordmarkMetrics } {
@@ -101,9 +116,9 @@ function sampleParticles(W: number, H: number): { particles: Particle[]; metrics
 
   const pad = 28;
   const xMin = Math.max(0, Math.floor(metrics.startX - pad));
-  const yMin = Math.max(0, Math.floor(metrics.cy - metrics.fontPx));
+  const yMin = Math.max(0, Math.floor(metrics.inkCy - metrics.fontPx));
   const xMax = Math.min(W, Math.ceil(metrics.startX + metrics.totalW + pad));
-  const yMax = Math.min(H, Math.ceil(metrics.cy + metrics.fontPx));
+  const yMax = Math.min(H, Math.ceil(metrics.inkCy + metrics.fontPx));
   const data = octx.getImageData(xMin, yMin, xMax - xMin, yMax - yMin).data;
   const strideW = xMax - xMin;
 
@@ -118,15 +133,14 @@ function sampleParticles(W: number, H: number): { particles: Particle[]; metrics
     for (let x = 0; x < strideW; x += step) {
       const offIdx = (y * strideW + x) * 4;
       if (data[offIdx + 3] < 100) continue;
-      // Red pixels belong exclusively to the red dot -> exact natural area ratio.
       const isRed = data[offIdx] > 180 && data[offIdx + 1] < 80;
       const angle = (idx * 2.399963) % (Math.PI * 2);
-      const frac = 0.48 + ((idx * 67) % 100) / 100 * 0.54;
+      const frac = 0.48 + (((idx * 67) % 100) / 100) * 0.54;
       const radius = maxSpan * frac;
       particles.push({
         x0: cx + Math.cos(angle) * radius,
         y0: cy + Math.sin(angle) * radius * 0.78,
-        swirl: ((idx % 2 === 0 ? 1 : -1) * (18 + (idx % 5) * 14)),
+        swirl: (idx % 2 === 0 ? 1 : -1) * (18 + (idx % 5) * 14),
         tx: xMin + x,
         ty: yMin + y,
         size: step * 0.85,
@@ -145,7 +159,6 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    // Always pin page to the very top so the wordmark lands at scrollY = 0.
     window.scrollTo({ top: 0, behavior: "auto" });
 
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -172,20 +185,21 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
     const red = style.getPropertyValue("--red").trim() || "#ff3b30";
 
     const { particles, metrics } = sampleParticles(W, H);
-    const cx = W / 2;
-    const cy = H / 2;
 
-    let targetCx = cx;
-    let targetCy = cy;
+    // Measure exact destination rect & computed font-size of the real masthead <h1>.
+    let targetCx = metrics.inkCx;
+    let targetCy = metrics.inkCy;
     let targetScale = 0.5;
     const measureTarget = () => {
       window.scrollTo({ top: 0, behavior: "auto" });
       const el = document.querySelector<HTMLElement>('[data-intro-target="wordmark"]');
       if (!el) return;
       const r = el.getBoundingClientRect();
-      targetCx = r.left + r.width / 2;
+      const targetFontPx = parseFloat(getComputedStyle(el).fontSize) || 34;
+      targetScale = targetFontPx / metrics.fontPx;
+      // Align exact left & vertical center of the rendered glyph box.
+      targetCx = r.left + (metrics.totalW * targetScale) / 2;
       targetCy = r.top + r.height / 2;
-      targetScale = r.width / Math.max(1, metrics.totalW);
     };
     measureTarget();
 
@@ -199,7 +213,6 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
-      // Phase 1: wide-span proportional ink + red particles coalesce into exact glyph pixels.
       const particleDissolve =
         elapsed > REVEAL_MS ? Math.max(0, 1 - (elapsed - REVEAL_MS) / 360) : 1;
 
@@ -208,7 +221,6 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
           const local = Math.max(0, elapsed - p.delay);
           const t = Math.min(1, local / (GATHER_MS - 240));
           const ease = 1 - Math.pow(1 - t, 3.6);
-          // Gentle curved arc that straightens smoothly as particles lock in.
           const dx = p.tx - p.x0;
           const dy = p.ty - p.y0;
           const len = Math.hypot(dx, dy) || 1;
@@ -225,12 +237,10 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
         ctx.globalAlpha = 1;
       }
 
-      // Phase 2 & 3: crisp vector wordmark cross-fades in at exact 0px offset,
-      // holds for 550ms, then glides slowly & smoothly to top-left masthead.
       if (elapsed >= REVEAL_MS) {
         const textAlpha = Math.min(1, (elapsed - REVEAL_MS) / 300);
-        let curCx = cx;
-        let curCy = cy;
+        let curCx = metrics.inkCx;
+        let curCy = metrics.inkCy;
         let curScale = 1;
         let outAlpha = textAlpha;
 
@@ -242,10 +252,9 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
             onFlyStart?.();
           }
           const ft = Math.min(1, (elapsed - FLY_AT_MS) / FLY_DURATION_MS);
-          // Silky macOS ease-in-out quintic flight for natural acceleration & landing.
           const fe = ft < 0.5 ? 8 * ft * ft * ft * ft : 1 - Math.pow(-2 * ft + 2, 4) / 2;
-          curCx = cx + (targetCx - cx) * fe;
-          curCy = cy + (targetCy - cy) * fe;
+          curCx = metrics.inkCx + (targetCx - metrics.inkCx) * fe;
+          curCy = metrics.inkCy + (targetCy - metrics.inkCy) * fe;
           curScale = 1 + (targetScale - 1) * fe;
 
           if (ft >= 1 && !landedTriggered) {
@@ -255,7 +264,7 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
           }
           if (landedTriggered) {
             const after = elapsed - (FLY_AT_MS + FLY_DURATION_MS);
-            outAlpha = Math.max(0, 1 - after / 180);
+            outAlpha = Math.max(0, 1 - after / 160);
           }
         }
 
@@ -264,7 +273,7 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
           ctx.globalAlpha = outAlpha;
           ctx.translate(curCx, curCy);
           ctx.scale(curScale, curScale);
-          ctx.translate(-cx, -cy);
+          ctx.translate(-metrics.inkCx, -metrics.inkCy);
           drawWordmark(ctx, metrics, ink, red);
           ctx.restore();
         }

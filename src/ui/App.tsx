@@ -74,32 +74,14 @@ function initialTheme(): ThemeName {
   return "light";
 }
 
-function needsIntroSplash(): boolean {
-  try {
-    return localStorage.getItem("cl-intro-v4") !== "1";
-  } catch {
-    return true;
-  }
-}
-
-function needsOnboardingTour(): boolean {
-  try {
-    return localStorage.getItem("cl-tour-done") !== "1";
-  } catch {
-    return true;
-  }
-}
-
 export default function App() {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
-  // Independent first-visit flag for the pixel-sampled particle intro splash.
-  const [introOpen, setIntroOpen] = useState(needsIntroSplash);
-  const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">(() =>
-    needsIntroSplash() ? "hidden" : "done",
-  );
-  const [tourOpen, setTourOpen] = useState(() => !needsIntroSplash() && needsOnboardingTour());
+  // Play the particle intro splash on every page load/refresh (click anywhere to skip).
+  const [introOpen, setIntroOpen] = useState(true);
+  const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">("hidden");
+  const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
@@ -156,22 +138,13 @@ export default function App() {
   const handleIntroComplete = useCallback(() => {
     setIntroOpen(false);
     setIntroStage("done");
-    try {
-      localStorage.setItem("cl-intro-v4", "1");
-    } catch {
-      /* ignore */
-    }
-    if (needsOnboardingTour()) setTourOpen(true);
+    setTourOpen(true);
   }, []);
 
   const finishTour = useCallback(() => {
     setTourOpen(false);
-    try {
-      localStorage.setItem("cl-tour-done", "1");
-    } catch {
-      /* ignore */
-    }
-    // Keep simulation paused so the user presses Play themselves.
+    // Smoothly scroll back to the very top so 01 Controls & Play are ready.
+    window.scrollTo({ top: 0, behavior: "smooth" });
     refresh();
   }, [refresh]);
 

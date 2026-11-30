@@ -132,8 +132,8 @@ export function drawMiners(
     const foundPublic = Boolean(found && !found.secret);
     bg.fillStyle = foundPublic ? theme.cardFinal : theme.card;
     bg.fillRect(r.x, r.y, r.w, r.h);
-    bg.strokeStyle = secret ? theme.red : foundPublic ? theme.green : theme.dark ? theme.ink3 : theme.ink;
-    bg.lineWidth = foundPublic || secret ? 2 : 1.5;
+    bg.strokeStyle = secret ? theme.red : foundPublic ? theme.green : theme.dark ? "#787882" : theme.ink;
+    bg.lineWidth = foundPublic || secret ? 2.5 : theme.dark ? 2.2 : 1.8;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
     const ink = foundPublic && !theme.dark ? theme.paper : theme.ink;
     const sub = foundPublic && !theme.dark ? theme.paper : theme.ink2;
@@ -148,9 +148,9 @@ export function drawMiners(
       drawMark(fg, m.id, Lx + 5, r.y + 19, 10, theme);
     }
     fg.fillStyle = ink;
-    fg.font = `700 14px ${DISPLAY}`;
+    fg.font = `700 16px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 24);
+    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 25);
 
     const cubeSize = 20;
     anim.cubes.push({
@@ -173,11 +173,11 @@ export function drawMiners(
       bg.restore();
     }
 
-    // role & hashpower percentage (minimum 12px)
-    fg.font = `600 12px ${MONO}`;
+    // role & hashpower percentage (13.5px+)
+    fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
     const role = secret ? "◆ Hiding" : m.share > 0.5 ? "▲ Majority" : "Honest";
-    fg.fillText(role, Lx, r.y + 44);
+    fg.fillText(role, Lx, r.y + 46);
 
     // hashpower bar (20 cells = 100%)
     const cells = 20;
@@ -187,26 +187,26 @@ export function drawMiners(
       const cx = Lx + i * (cw + 2);
       if (i < filled) {
         fg.fillStyle = secret ? theme.red : themeMiner(theme, m.id) === theme.ink ? ink : themeMiner(theme, m.id);
-        if (found && !found.secret) fg.fillStyle = theme.paper;
-        fg.fillRect(cx, r.y + 54, cw, 8);
+        if (foundPublic && !theme.dark) fg.fillStyle = theme.paper;
+        fg.fillRect(cx, r.y + 56, cw, 8);
       } else {
         fg.strokeStyle = sub;
         fg.lineWidth = 1;
-        fg.strokeRect(cx + 0.5, r.y + 54.5, cw - 1, 7);
+        fg.strokeRect(cx + 0.5, r.y + 56.5, cw - 1, 7);
       }
     }
-    fg.font = `12px ${MONO}`;
+    fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = sub;
     fg.textAlign = "right";
-    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 44);
+    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 46);
     fg.textAlign = "left";
 
-    // target block height (redundant 'On #...' line removed for clarity)
+    // target block height
     void candidates;
     void zeros;
-    fg.font = `600 12.5px ${MONO}`;
+    fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 84);
+    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 88);
 
     // live hash guess
     let h = anim.hash.get(m.id);
@@ -214,19 +214,19 @@ export function drawMiners(
       h = { text: randomGuess(6), nextAt: realNow + 22 / Math.max(0.03, m.share) };
       anim.hash.set(m.id, h);
     }
-    fg.font = `600 12.5px ${MONO}`;
+    fg.font = `600 13.5px ${MONO}`;
     if (found) {
-      fg.fillStyle = found.secret ? theme.red : theme.paper;
-      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 108);
-      fg.font = `500 12px ${MONO}`;
+      fg.fillStyle = found.secret ? theme.red : theme.green;
+      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 112);
+      fg.font = `500 13px ${MONO}`;
       fg.fillStyle = sub;
-      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 128);
+      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 132);
     } else if (offline) {
       fg.fillStyle = sub;
-      fg.fillText("Offline", Lx, r.y + 108);
+      fg.fillText("Offline", Lx, r.y + 112);
     } else {
       fg.fillStyle = ink;
-      fg.fillText(`${h.text}… ✕`, Lx, r.y + 108);
+      fg.fillText(`${h.text}… ✕`, Lx, r.y + 112);
     }
   }
 
