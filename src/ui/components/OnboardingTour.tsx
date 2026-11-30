@@ -2,9 +2,11 @@
  * First-visit interactive onboarding tour.
  *
  * - Opens with a concise overview while the simulation stays paused.
- * - Steps sequentially through every major section and sub-control
- *   (highlighting each target with a spotlight cutout, focus ring, and
- *   an orthogonal SVG leader line pointing from the target to the card).
+ * - Steps sequentially through every major section and sub-control:
+ *     • Centers the combined [target + card] composition in the viewport in
+ *       one smooth scroll before revealing the spotlight ring (no double-jump).
+ *     • Draws a clean, minimal straight leader line from the highlighted target
+ *       to the floating card.
  * - Text reveals smoothly word-by-word:
  *     • Clicking anywhere while words are still revealing completes the
  *       current card immediately.
@@ -133,13 +135,15 @@ interface Props {
 }
 
 const WORD_MS = 60;
-const EXIT_MS = 240;
+const EXIT_MS = 220;
 const PAD = 10;
+const GAP = 32;
 
 export function OnboardingTour({ open, onFinish }: Props) {
   const maskId = useId();
   const [idx, setIdx] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const [ready, setReady] = useState(true);
   const [visibleWords, setVisibleWords] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -158,13 +162,14 @@ export function OnboardingTour({ open, onFinish }: Props) {
     if (open) {
       setIdx(0);
       setExiting(false);
+      setReady(true);
       setVisibleWords(reduced ? TOUR_STEPS[0].body.split(" ").length : 0);
     }
   }, [open, reduced]);
 
-  // Word-by-word reveal timer for the active step.
+  // Word-by-word reveal timer starts once the step is positioned and ready.
   useEffect(() => {
-    if (!open || exiting) return;
+    if (!open || exiting || !ready) return;
     if (reduced) {
       setVisibleWords(words.length);
       return;
@@ -177,11 +182,12 @@ export function OnboardingTour({ open, onFinish }: Props) {
       if (current >= words.length) window.clearInterval(timer);
     }, WORD_MS);
     return () => window.clearInterval(timer);
-  }, [open, idx, exiting, words, reduced]);
+  }, [open, idx, exiting, ready, words, reduced]);
 
-  // Measure target element & keep spotlight aligned on resize / scroll.
   const measure = useCallback(() => {
-    setVp({ w: window.innerWidth, h: window.innerHeight });
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    setVp({ w, h });
     if (!step.target) {
       setRect(null);
       return;
@@ -200,39 +206,97 @@ export function OnboardingTour({ open, onFinish }: Props) {
     });
   }, [step.target]);
 
+  // Single-shot positioning: center the combined [target + card] pair in the
+  // viewport BEFORE revealing the spotlight & card so nothing jumps twice.
   useLayoutEffect(() => {
     if (!open) return;
-    if (step.target) {
-      const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
-      if (el) {
-        const r = el.getBoundingClientRect();
-        const inView = r.top >= 40 && r.bottom <= window.innerHeight - 40;
-        if (!inView) {
-          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-        }
-      }
+
+    if (!step.target) {
+      setRect(null);
+      setReady(true);
+      return;
     }
-    measure();
-    const t1 = window.setTimeout(measure, 180);
-    const t2 = window.setTimeout(measure, 420);
+
+    const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+    if (!el) {
+      setRect(null);
+      setReady(true);
+      return;
+    }
+
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const r = el.getBoundingClientRect();
+    const docTop = window.scrollY + r.top;
+    const cardW = Math.min(480, vw - 32);
+    const estCardH = 260;
+
+    // Decide if card will sit side-by-side (left/right) or stacked (below/above)
+    // so we center the combined composition cleanly.
+    const fitsSide =
+      r.height > vh * 0.45 &&
+      (vw - (r.left + r.width) >= cardW + GAP + 24 || r.left >= cardW + GAP + 24);
+    const groupH = fitsSide ? r.height : r.height + GAP + estCardH;
+    const idealScrollY = Math.max(
+      0,
+      Math.min(
+        document.documentElement.scrollHeight - vh,
+        docTop - Math.max(24, (vh - groupH) / 2),
+      ),
+    );
+
+    const delta = Math.abs(idealScrollY - window.scrollY);
+    if (delta > 14 && !reduced) {
+      setReady(false);
+      window.scrollTo({ top: idealScrollY, behavior: "smooth" });
+      let settleTimer = 0;
+      let lastY = window.scrollY;
+      let stableFrames = 0;
+      const poll = () => {
+        const curY = window.scrollY;
+        if (Math.abs(curY - idealScrollY) < 2 || Math.abs(curY - lastY) < 0.5) {
+          stableFrames++;
+        } else {
+          stableFrames = 0;
+        }
+        lastY = curY;
+        if (stableFrames >= 3) {
+          measure();
+          setReady(true);
+        } else {
+          settleTimer = window.requestAnimationFrame(poll);
+        }
+      };
+      const hardCap = window.setTimeout(() => {
+        window.cancelAnimationFrame(settleTimer);
+        measure();
+        setReady(true);
+      }, 420);
+      settleTimer = window.requestAnimationFrame(poll);
+      return () => {
+        window.cancelAnimationFrame(settleTimer);
+        window.clearTimeout(hardCap);
+      };
+    } else {
+      if (delta > 2) window.scrollTo({ top: idealScrollY, behavior: "auto" });
+      measure();
+      setReady(true);
+    }
+  }, [open, idx, step.target, measure, reduced]);
+
+  // Keep aligned if the user resizes the window mid-tour.
+  useEffect(() => {
+    if (!open) return;
     window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [open, step.target, measure, reduced]);
+    return () => window.removeEventListener("resize", measure);
+  }, [open, measure]);
 
   const advance = useCallback(() => {
-    if (exiting) return;
-    // First click while words are still revealing: finish revealing instantly.
+    if (exiting || !ready) return;
     if (!isComplete) {
       setVisibleWords(words.length);
       return;
     }
-    // Second click (or click after reveal finished): smoothly fade out, then move on.
     setExiting(true);
     window.setTimeout(() => {
       if (idx + 1 >= TOUR_STEPS.length) {
@@ -243,9 +307,8 @@ export function OnboardingTour({ open, onFinish }: Props) {
         setExiting(false);
       }
     }, reduced ? 0 : EXIT_MS);
-  }, [exiting, isComplete, words.length, idx, onFinish, reduced]);
+  }, [exiting, ready, isComplete, words.length, idx, onFinish, reduced]);
 
-  // Keyboard support: Space / Enter / ArrowRight advances, Escape skips.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -263,88 +326,82 @@ export function OnboardingTour({ open, onFinish }: Props) {
 
   if (!open) return null;
 
-  // Compute smart floating card position + SVG leader line geometry.
-  const cardW = Math.min(step.target ? 460 : 520, vp.w - 32);
-  const estCardH = step.checklist ? 390 : 255;
+  // Compute card placement & a clean straight leader line (zero unnecessary bends).
+  const cardW = Math.min(step.target ? 480 : 560, vp.w - 32);
+  const estCardH = step.checklist ? 420 : 265;
   let cardLeft = (vp.w - cardW) / 2;
   let cardTop = Math.max(24, (vp.h - estCardH) / 2);
-  let leader: { x1: number; y1: number; mx: number; my: number; x2: number; y2: number } | null = null;
+  let leader: { x1: number; y1: number; x2: number; y2: number } | null = null;
 
-  if (rect) {
-    const gap = 36;
+  if (rect && ready) {
     const spaceBelow = vp.h - (rect.top + rect.height);
     const spaceAbove = rect.top;
     const spaceRight = vp.w - (rect.left + rect.width);
     const spaceLeft = rect.left;
-
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
 
-    if (spaceBelow >= estCardH + gap) {
-      // Place below target
+    if (spaceBelow >= estCardH + GAP) {
+      // Directly below target -> single straight vertical line
       cardLeft = Math.max(16, Math.min(vp.w - cardW - 16, cx - cardW / 2));
-      cardTop = rect.top + rect.height + gap;
-      const x1 = Math.max(rect.left + 14, Math.min(rect.left + rect.width - 14, cx));
-      const y1 = rect.top + rect.height;
-      const x2 = Math.max(cardLeft + 24, Math.min(cardLeft + cardW - 24, x1));
-      const y2 = cardTop;
-      leader = { x1, y1, mx: x1, my: (y1 + y2) / 2, x2, y2 };
-    } else if (spaceAbove >= estCardH + gap) {
-      // Place above target
+      cardTop = rect.top + rect.height + GAP;
+      const lx = Math.max(
+        Math.max(rect.left + 16, cardLeft + 24),
+        Math.min(Math.min(rect.left + rect.width - 16, cardLeft + cardW - 24), cx),
+      );
+      leader = { x1: lx, y1: rect.top + rect.height, x2: lx, y2: cardTop };
+    } else if (spaceAbove >= estCardH + GAP) {
+      // Directly above target -> single straight vertical line
       cardLeft = Math.max(16, Math.min(vp.w - cardW - 16, cx - cardW / 2));
-      cardTop = Math.max(16, rect.top - estCardH - gap);
-      const x1 = Math.max(rect.left + 14, Math.min(rect.left + rect.width - 14, cx));
-      const y1 = rect.top;
-      const x2 = Math.max(cardLeft + 24, Math.min(cardLeft + cardW - 24, x1));
-      const y2 = cardTop + estCardH;
-      leader = { x1, y1, mx: x1, my: (y1 + y2) / 2, x2, y2 };
-    } else if (spaceRight >= cardW + gap) {
-      // Place to the right
-      cardLeft = rect.left + rect.width + gap;
+      cardTop = Math.max(16, rect.top - estCardH - GAP);
+      const lx = Math.max(
+        Math.max(rect.left + 16, cardLeft + 24),
+        Math.min(Math.min(rect.left + rect.width - 16, cardLeft + cardW - 24), cx),
+      );
+      leader = { x1: lx, y1: rect.top, x2: lx, y2: cardTop + estCardH };
+    } else if (spaceRight >= cardW + GAP) {
+      // Directly to the right -> single straight horizontal line
+      cardLeft = rect.left + rect.width + GAP;
       cardTop = Math.max(16, Math.min(vp.h - estCardH - 16, cy - estCardH / 2));
-      const x1 = rect.left + rect.width;
-      const y1 = Math.max(rect.top + 16, Math.min(rect.top + rect.height - 16, cy));
-      const x2 = cardLeft;
-      const y2 = Math.max(cardTop + 24, Math.min(cardTop + estCardH - 24, y1));
-      leader = { x1, y1, mx: (x1 + x2) / 2, my: y1, x2, y2 };
-    } else if (spaceLeft >= cardW + gap) {
-      // Place to the left
-      cardLeft = Math.max(16, rect.left - cardW - gap);
+      const ly = Math.max(
+        Math.max(rect.top + 18, cardTop + 28),
+        Math.min(Math.min(rect.top + rect.height - 18, cardTop + estCardH - 28), cy),
+      );
+      leader = { x1: rect.left + rect.width, y1: ly, x2: cardLeft, y2: ly };
+    } else if (spaceLeft >= cardW + GAP) {
+      // Directly to the left -> single straight horizontal line
+      cardLeft = Math.max(16, rect.left - cardW - GAP);
       cardTop = Math.max(16, Math.min(vp.h - estCardH - 16, cy - estCardH / 2));
-      const x1 = rect.left;
-      const y1 = Math.max(rect.top + 16, Math.min(rect.top + rect.height - 16, cy));
-      const x2 = cardLeft + cardW;
-      const y2 = Math.max(cardTop + 24, Math.min(cardTop + estCardH - 24, y1));
-      leader = { x1, y1, mx: (x1 + x2) / 2, my: y1, x2, y2 };
+      const ly = Math.max(
+        Math.max(rect.top + 18, cardTop + 28),
+        Math.min(Math.min(rect.top + rect.height - 18, cardTop + estCardH - 28), cy),
+      );
+      leader = { x1: rect.left, y1: ly, x2: cardLeft + cardW, y2: ly };
     } else {
-      // Fallback: anchor neatly near bottom-right with leader to target edge
+      // Tight viewport fallback: neatly docked bottom-right, straight short link
       cardLeft = Math.max(16, vp.w - cardW - 24);
       cardTop = Math.max(16, vp.h - estCardH - 24);
-      const x1 = Math.min(rect.left + rect.width, vp.w - 16);
-      const y1 = Math.max(16, Math.min(vp.h - 16, cy));
-      leader = { x1, y1, mx: cardLeft - 14, my: y1, x2: cardLeft, y2: cardTop + 28 };
+      const lx = Math.max(cardLeft + 24, Math.min(cardLeft + cardW - 24, cx));
+      leader = { x1: lx, y1: Math.min(rect.top + rect.height, cardTop - 16), x2: lx, y2: cardTop };
     }
   }
 
   const isRed = step.accent === "red";
-  const linePoints = leader
-    ? `${leader.x1},${leader.y1} ${leader.mx},${leader.my} ${leader.x2},${leader.my} ${leader.x2},${leader.y2}`
-    : "";
+  const hidden = exiting || !ready;
 
   return (
     <div
-      className={`tour-overlay ${exiting ? "exiting" : ""}`}
+      className={`tour-overlay ${hidden ? "exiting" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={step.title}
       onClick={advance}
     >
-      {/* Dim backdrop with crisp spotlight cutout */}
       <svg className="tour-svg" width={vp.w} height={vp.h} aria-hidden>
         <defs>
           <mask id={maskId}>
             <rect x={0} y={0} width={vp.w} height={vp.h} fill="white" />
-            {rect && (
+            {rect && ready && (
               <rect
                 x={rect.left}
                 y={rect.top}
@@ -367,15 +424,14 @@ export function OnboardingTour({ open, onFinish }: Props) {
         />
         {leader && (
           <g className={`tour-leader ${isRed ? "red" : ""}`}>
-            <polyline points={linePoints} />
+            <line x1={leader.x1} y1={leader.y1} x2={leader.x2} y2={leader.y2} />
             <rect x={leader.x1 - 4} y={leader.y1 - 4} width={8} height={8} rx={1.5} className="tour-anchor" />
             <circle cx={leader.x2} cy={leader.y2} r={3.5} className="tour-anchor" />
           </g>
         )}
       </svg>
 
-      {/* Highlight frame around the focused element */}
-      {rect && (
+      {rect && ready && (
         <div
           className={`tour-ring ${isRed ? "red" : ""}`}
           style={{
@@ -388,67 +444,68 @@ export function OnboardingTour({ open, onFinish }: Props) {
         />
       )}
 
-      {/* Floating explanation card */}
-      <div
-        className={`tour-card ${isRed ? "red" : ""} ${!rect ? "centered" : ""}`}
-        style={{
-          width: cardW,
-          left: cardLeft,
-          top: cardTop,
-        }}
-      >
-        <div className="tour-card-top">
-          <span className="tour-section mono">{step.section}</span>
-          <div className="tour-meta">
-            <span className="tour-step mono">
-              {idx + 1} / {TOUR_STEPS.length}
+      {ready && (
+        <div
+          className={`tour-card ${isRed ? "red" : ""} ${!rect ? "centered" : ""}`}
+          style={{
+            width: cardW,
+            left: cardLeft,
+            top: cardTop,
+          }}
+        >
+          <div className="tour-card-top">
+            <span className="tour-section mono">{step.section}</span>
+            <div className="tour-meta">
+              <span className="tour-step mono">
+                {idx + 1} / {TOUR_STEPS.length}
+              </span>
+              <button
+                className="tour-skip"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onFinish();
+                }}
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+
+          <h3 className="tour-title">{step.title}</h3>
+
+          <p className="tour-body">
+            {words.map((word, i) => (
+              <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
+                {word}
+                {i < words.length - 1 ? " " : ""}
+              </span>
+            ))}
+          </p>
+
+          {step.checklist && (
+            <ol className={`tour-checklist ${isComplete ? "shown" : ""}`}>
+              {step.checklist.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ol>
+          )}
+
+          <div className="tour-footer">
+            <div className="tour-dots" aria-hidden>
+              {TOUR_STEPS.map((s, i) => (
+                <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
+              ))}
+            </div>
+            <span className="tour-hint">
+              {!isComplete
+                ? "Click anywhere to reveal all"
+                : idx + 1 === TOUR_STEPS.length
+                  ? "Click anywhere to finish"
+                  : "Click anywhere to continue"}
             </span>
-            <button
-              className="tour-skip"
-              onClick={(e) => {
-                e.stopPropagation();
-                onFinish();
-              }}
-            >
-              Skip
-            </button>
           </div>
         </div>
-
-        <h3 className="tour-title">{step.title}</h3>
-
-        <p className="tour-body">
-          {words.map((word, i) => (
-            <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
-              {word}
-              {i < words.length - 1 ? " " : ""}
-            </span>
-          ))}
-        </p>
-
-        {step.checklist && (
-          <ol className={`tour-checklist ${isComplete ? "shown" : ""}`}>
-            {step.checklist.map((item, i) => (
-              <li key={i}>{item}</li>
-            ))}
-          </ol>
-        )}
-
-        <div className="tour-footer">
-          <div className="tour-dots" aria-hidden>
-            {TOUR_STEPS.map((s, i) => (
-              <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
-            ))}
-          </div>
-          <span className="tour-hint">
-            {!isComplete
-              ? "Click anywhere to reveal all"
-              : idx + 1 === TOUR_STEPS.length
-                ? "Click anywhere to finish"
-                : "Click anywhere to continue"}
-          </span>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

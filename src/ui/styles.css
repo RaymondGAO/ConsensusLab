@@ -5,21 +5,22 @@
 
 :root {
   color-scheme: light;
-  --paper: #f5f4f0;
-  --paper-2: #eceae4;
-  --surface: rgba(255, 255, 255, 0.44);
-  --surface-canvas: rgba(245, 244, 240, 0.30);
+  --paper: #f5f5f7;
+  --paper-2: #ebebf0;
+  --surface: rgba(255, 255, 255, 0.48);
+  --surface-canvas: rgba(245, 245, 247, 0.30);
   --surface-solid: #ffffff;
-  --surface-2: rgba(238, 237, 232, 0.56);
-  --ink: #111111;
+  --surface-2: rgba(235, 235, 240, 0.62);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --ink: #111113;
   --ink-2: #636366;
   --ink-3: #aeaeb2;
-  --border: rgba(17, 17, 17, 0.11);
-  --border-strong: rgba(17, 17, 17, 0.22);
+  --border: rgba(17, 17, 19, 0.11);
+  --border-strong: rgba(17, 17, 19, 0.22);
   --red: #e10600;
   --red-soft: rgba(225, 6, 0, 0.08);
-  --m0: #111111;
-  --m1: #111111;
+  --m0: #111113;
+  --m1: #111113;
   --m2: #525256;
   --m3: #e10600;
   --is-dark: 0;
@@ -37,27 +38,28 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #0f0f11;
-  --paper-2: #18181b;
-  --surface: rgba(24, 24, 28, 0.42);
-  --surface-canvas: rgba(15, 15, 17, 0.28);
-  --surface-solid: #1a1a1e;
-  --surface-2: rgba(36, 36, 41, 0.58);
+  --paper: #16161a;
+  --paper-2: #22232a;
+  --surface: rgba(42, 44, 52, 0.50);
+  --surface-canvas: rgba(28, 30, 36, 0.34);
+  --surface-solid: #262830;
+  --surface-2: rgba(58, 61, 72, 0.62);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --ink: #f5f5f7;
-  --ink-2: #98989d;
-  --ink-3: #545458;
-  --border: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.24);
+  --ink-2: #b4b4ba;
+  --ink-3: #707078;
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.25);
   --red: #ff453a;
-  --red-soft: rgba(255, 69, 58, 0.14);
+  --red-soft: rgba(255, 69, 58, 0.16);
   --m0: #f5f5f7;
   --m1: #f5f5f7;
-  --m2: #a9a9ae;
+  --m2: #b4b4ba;
   --m3: #ff453a;
   --is-dark: 1;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.32);
-  --shadow-lift: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 36px rgba(0, 0, 0, 0.42);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.42), 0 16px 36px rgba(0, 0, 0, 0.38);
 }
 
 *,
@@ -137,6 +139,9 @@ h3 {
   opacity: 0;
   pointer-events: none;
 }
+.app.intro-flying [data-intro-target="wordmark"] {
+  opacity: 0;
+}
 
 /* --------------------------------------------------------- masthead */
 
@@ -214,7 +219,7 @@ h3 {
   -webkit-backdrop-filter: blur(4px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--panel-highlight), var(--shadow);
   padding: 14px 18px 16px;
 }
 .panel p {
@@ -1168,18 +1173,17 @@ h3 {
 }
 
 .tour-leader {
-  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+  transition: opacity 0.22s var(--ease);
 }
-.tour-leader polyline {
-  fill: none;
+.tour-leader line {
   stroke: var(--ink);
-  stroke-width: 1.75;
-  stroke-dasharray: 4 3;
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 .tour-leader .tour-anchor {
   fill: var(--ink);
 }
-.tour-leader.red polyline {
+.tour-leader.red line {
   stroke: var(--red);
 }
 .tour-leader.red .tour-anchor {
@@ -1300,16 +1304,16 @@ h3 {
 
 .tour-title {
   font-family: var(--display);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.024em;
   margin: 0 0 10px;
 }
 
 .tour-body {
   margin: 0;
-  font-size: 15.5px;
-  line-height: 1.68;
+  font-size: 16.5px;
+  line-height: 1.7;
   color: var(--ink);
 }
 .tour-word {
@@ -1323,12 +1327,12 @@ h3 {
 
 .tour-checklist {
   margin: 14px 0 0;
-  padding: 12px 14px 12px 30px;
+  padding: 12px 16px 12px 32px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.62;
   opacity: 0;
   transform: translateY(5px);
   transition: opacity 0.36s var(--ease), transform 0.36s var(--ease);
@@ -1478,13 +1482,13 @@ h3 {
   justify-content: center;
   background: var(--paper);
   cursor: pointer;
-  transition: opacity 0.32s var(--ease);
+  transition: opacity 0.3s var(--ease), background 0.52s var(--ease);
 }
-.intro-splash.phase-fly {
+.intro-splash.phase-fly,
+.intro-splash.phase-landed {
   background: transparent;
-  transition: background 0.55s var(--ease);
 }
-.intro-splash.phase-fade {
+.intro-splash.phase-landed {
   opacity: 0;
   pointer-events: none;
 }
@@ -1507,18 +1511,12 @@ h3 {
   gap: 0.14em;
   transform-origin: center center;
   opacity: 0;
-  animation: introReveal 0.65s var(--ease) 0.28s forwards;
-  transition: transform 0.82s var(--ease);
+  transition: opacity 0.26s var(--ease), transform 0.78s var(--ease);
 }
-@keyframes introReveal {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.intro-splash.phase-reveal .intro-wordmark,
+.intro-splash.phase-fly .intro-wordmark,
+.intro-splash.phase-landed .intro-wordmark {
+  opacity: 1;
 }
 
 .gl-host {

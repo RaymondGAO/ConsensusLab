@@ -10,18 +10,18 @@ import { drawMark, minerIdOf, type Theme } from "../colors";
 import type { Frame } from "./frame";
 import type { BlockKind, PlacedBlock } from "./layout";
 
-export const COL_W = 150;
-export const BIG = { w: 124, h: 96 };
-export const SMALL = { w: 108, h: 64 };
-export const MINER_STRIP_H = 190;
+export const COL_W = 172;
+export const BIG = { w: 146, h: 104 };
+export const SMALL = { w: 124, h: 70 };
+export const MINER_STRIP_H = 186;
 export const MAX_SIDE_LANES = 2;
 export const MONO = "'SF Mono', ui-monospace, 'IBM Plex Mono', Menlo, monospace";
 export const DISPLAY = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Archivo', system-ui, sans-serif";
 
 export function laneY(lane: number): number {
-  if (lane < 0) return 86;
-  if (lane === 0) return 214;
-  return 322 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 70;
+  if (lane < 0) return 88;
+  if (lane === 0) return 218;
+  return 328 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 76;
 }
 
 export function cardSize(lane: number) {
@@ -199,7 +199,7 @@ export function drawChain(
   const hiddenLanes = f.placed.some((p) => p.lane > MAX_SIDE_LANES && p.col >= minCol && p.col <= maxCol);
   if (hiddenLanes) {
     fg.fillStyle = theme.ink2;
-    fg.font = `10px ${MONO}`;
+    fg.font = `12px ${MONO}`;
     fg.textAlign = "right";
     fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
@@ -223,7 +223,7 @@ function drawRuler(
   bg.moveTo(0, 22.5);
   bg.lineTo(W, 22.5);
   bg.stroke();
-  fg.font = `10px ${MONO}`;
+  fg.font = `12px ${MONO}`;
   fg.textAlign = "center";
   for (let c = Math.max(0, minCol); c <= maxCol; c++) {
     const x = Math.round(sx(c)) + 0.5;
@@ -286,13 +286,13 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
   rule(laneY(1) - SMALL.h / 2 - 14, true, theme.ink3);
 
   const label = (mark: string, text: string, y: number, color: string) => {
-    fg.font = `600 10px ${MONO}`;
+    fg.font = `600 12px ${MONO}`;
     fg.textAlign = "left";
     fg.textBaseline = "middle";
     const t = `${mark} ${text}`;
-    const w = fg.measureText(t).width + 12;
+    const w = fg.measureText(t).width + 14;
     fg.fillStyle = theme.paper;
-    fg.fillRect(8, y - 8, w, 16);
+    fg.fillRect(8, y - 9, w, 18);
     fg.fillStyle = color;
     fg.fillText(t, 14, y);
     fg.textBaseline = "alphabetic";
@@ -338,7 +338,7 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
   }
   fg.fillStyle = color;
   fg.textAlign = "center";
-  fg.font = `600 10px ${MONO}`;
+  fg.font = `600 12px ${MONO}`;
   fg.fillText(`Mining #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
   const n = g.miners.length;
   g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
@@ -438,32 +438,31 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
 
   if (b.parent === null) {
     fg.fillStyle = look.text;
-    fg.font = `800 14px ${DISPLAY}`;
+    fg.font = `700 16px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText("Genesis", left, y + 30);
-    fg.font = `10px ${MONO}`;
-    fg.fillText("#000 · Balances", left, y + 50);
-    fg.fillText("Alice · Bob · Carol", left, y + 66);
+    fg.fillText("Genesis", left, y + 32);
+    fg.font = `12px ${MONO}`;
+    fg.fillText("#000 · Start", left, y + 56);
+    fg.fillText("Alice · Bob · Carol", left, y + 76);
     fg.restore();
     return;
   }
 
-  // header: mark + height
+  // header: miner mark + block height
   if (minerId !== null) {
     if (look.text === theme.paper) {
-      // on an ink body the mark is drawn in paper so it stays visible
       fg.fillStyle = theme.paper;
-      fg.fillRect(left, y + (small ? 11 : 13), 9, 9);
+      fg.fillRect(left, y + (small ? 13 : 16), 10, 10);
     } else {
-      drawMark(fg, minerId, left + 4.5, y + (small ? 15.5 : 17.5), 9, theme);
+      drawMark(fg, minerId, left + 5, y + (small ? 18 : 21), 10, theme);
     }
   }
   fg.fillStyle = look.text;
   fg.textAlign = "left";
-  fg.font = `800 ${small ? 12 : 14}px ${DISPLAY}`;
-  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 15, y + (small ? 20 : 23));
+  fg.font = `700 ${small ? 13 : 16}px ${DISPLAY}`;
+  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 16, y + (small ? 23 : 27));
 
-  // badge
+  // confirmation / state badge (minimum 12px)
   const conf = f.mainHeadHeight - b.height + 1;
   const badge =
     p.kind === "main"
@@ -477,45 +476,46 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
           : p.kind === "competing"
             ? "Fork"
             : "";
-  fg.font = `600 9px ${MONO}`;
+  fg.font = `600 12px ${MONO}`;
   fg.textAlign = "right";
-  fg.fillText(badge, x + sb.w - 9, y + (small ? 20 : 23));
+  fg.fillText(badge, x + sb.w - 10, y + (small ? 23 : 27));
   fg.textAlign = "left";
 
-  // hash: the proof-of-work zeros in bold
+  // hash: bold leading PoW zeros (minimum 12px)
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  fg.font = `700 ${small ? 10 : 11}px ${MONO}`;
+  fg.font = `700 ${small ? 12 : 12.5}px ${MONO}`;
   const head = b.id.slice(0, zeros);
-  fg.fillText(head, left, y + (small ? 38 : 44));
+  fg.fillText(head, left, y + (small ? 44 : 52));
   const hw = fg.measureText(head).width;
-  fg.font = `${small ? 10 : 11}px ${MONO}`;
-  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.7);
-  fg.fillText(`${b.id.slice(zeros, 7)}…${b.id.slice(-3)}`, left + hw, y + (small ? 38 : 44));
+  fg.font = `${small ? 12 : 12.5}px ${MONO}`;
+  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.72);
+  fg.fillText(`${b.id.slice(zeros, 7)}…${b.id.slice(-3)}`, left + hw, y + (small ? 44 : 52));
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
   const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
-      fg.font = `700 9px ${MONO}`;
+      fg.font = `700 12px ${MONO}`;
       fg.fillStyle = theme.ink;
-      fg.fillText(`→ ${victimName} +${st.amount}${p.kind === "orphan" ? " ✕ Void" : ""}`, left, y + 54);
+      fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 62);
     }
     fg.restore();
     return;
   }
 
-  fg.font = `10px ${MONO}`;
-  fg.fillText(`M${minerId ?? "?"} · ${userTxs === 0 ? "Empty" : `${userTxs} tx`}`, left, y + 62);
-
-  fg.font = `700 10px ${MONO}`;
+  // Bottom line: highlight attack payment/refund, otherwise concise tx count (no redundant +50 reward).
   if (sb.payment && st.stage !== "idle") {
-    fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 81);
+    fg.font = `700 12px ${MONO}`;
+    fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 82);
   } else if (sb.secretTx && st.stage !== "idle") {
+    fg.font = `700 12px ${MONO}`;
     fg.fillStyle = sb.final ? theme.paper : theme.red;
-    fg.fillText(`↩ ${st.amount} → Attacker`, left, y + 81);
+    fg.fillText(`↩ ${st.amount} → M${st.attacker}`, left, y + 82);
   } else {
-    fg.fillText(`+${f.reward} reward`, left, y + 81);
+    fg.font = `500 12px ${MONO}`;
+    fg.globalAlpha = alpha * 0.78;
+    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 82);
   }
   fg.restore();
 }

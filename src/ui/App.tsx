@@ -76,7 +76,7 @@ function initialTheme(): ThemeName {
 
 function needsIntroSplash(): boolean {
   try {
-    return localStorage.getItem("cl-intro-seen") !== "1";
+    return localStorage.getItem("cl-intro-v2") !== "1";
   } catch {
     return true;
   }
@@ -94,8 +94,11 @@ export default function App() {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
-  // Independent first-visit flag for the opening particle splash.
+  // Independent first-visit flag for the pixel-sampled particle intro splash.
   const [introOpen, setIntroOpen] = useState(needsIntroSplash);
+  const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">(() =>
+    needsIntroSplash() ? "hidden" : "done",
+  );
   const [tourOpen, setTourOpen] = useState(() => !needsIntroSplash() && needsOnboardingTour());
   const [showMiniBar, setShowMiniBar] = useState(false);
 
@@ -139,10 +142,14 @@ export default function App() {
     return () => io.disconnect();
   }, []);
 
+  const handleIntroFlyStart = useCallback(() => setIntroStage("flying"), []);
+  const handleIntroLanded = useCallback(() => setIntroStage("done"), []);
+
   const handleIntroComplete = useCallback(() => {
     setIntroOpen(false);
+    setIntroStage("done");
     try {
-      localStorage.setItem("cl-intro-seen", "1");
+      localStorage.setItem("cl-intro-v2", "1");
     } catch {
       /* ignore */
     }
@@ -224,7 +231,7 @@ export default function App() {
         </TermButton>
       </div>
 
-      <div className={`app ${introOpen ? "intro-hidden" : ""}`}>
+      <div className={`app ${introStage === "hidden" ? "intro-hidden" : introStage === "flying" ? "intro-flying" : ""}`}>
         <header className="masthead">
           <div className="wordmark">
             <h1 data-intro-target="wordmark">
@@ -346,7 +353,7 @@ export default function App() {
         </footer>
       </div>
 
-      <IntroSplash open={introOpen} onComplete={handleIntroComplete} />
+      <IntroSplash open={introOpen} onFlyStart={handleIntroFlyStart} onLanded={handleIntroLanded} onComplete={handleIntroComplete} />
       <OnboardingTour open={tourOpen} onFinish={finishTour} />
     </>
   );
