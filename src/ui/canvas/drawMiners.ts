@@ -81,7 +81,7 @@ export function drawMiners(
   fg.textAlign = "left";
   fg.fillStyle = theme.ink;
   fg.fillText(
-    W > 760 ? "■ MINERS — EACH ONE GUESSES NONCES UNTIL ITS BLOCK HASH STARTS WITH ENOUGH ZEROS" : "■ MINERS — GUESSING HASHES",
+    W > 760 ? "■ Miners — each one guesses nonces until its block hash starts with enough zeros" : "■ Miners — guessing hashes",
     12,
     stripTop + 20,
   );
@@ -150,7 +150,7 @@ export function drawMiners(
     fg.fillStyle = ink;
     fg.font = `800 13px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText(m.address.toUpperCase(), Lx + 18, r.y + 24);
+    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 24);
 
     const cubeSize = 20;
     anim.cubes.push({
@@ -176,7 +176,7 @@ export function drawMiners(
     // role line
     fg.font = `600 9px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    const role = secret ? "◆ HIDING BLOCKS" : m.share > 0.5 ? "▲ MAJORITY" : "HONEST";
+    const role = secret ? "◆ Hiding blocks" : m.share > 0.5 ? "▲ Majority" : "Honest";
     fg.fillText(wide ? role : role.split(" ")[0], Lx, r.y + 42);
 
     // hashpower as cells (20 cells = 100%)
@@ -204,11 +204,11 @@ export function drawMiners(
     // building on
     fg.font = `600 11px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    fg.fillText(`MINING #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " ◆ SECRET" : ""}`, Lx, r.y + 78);
+    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 78);
     fg.font = `10px ${MONO}`;
     fg.fillStyle = sub;
     const nTx = candidates.get(m.id) ?? 0;
-    fg.fillText(wide ? `ON #${m.buildingOnHeight} · ${nTx} TX + ${f.reward} REWARD` : `${nTx} TX + ${f.reward}`, Lx, r.y + 94);
+    fg.fillText(wide ? `On #${m.buildingOnHeight} · ${nTx} tx + ${f.reward} reward` : `${nTx} tx + ${f.reward}`, Lx, r.y + 94);
 
     // live hash guess
     let h = anim.hash.get(m.id);
@@ -219,18 +219,18 @@ export function drawMiners(
     fg.font = `600 11px ${MONO}`;
     if (found) {
       fg.fillStyle = found.secret ? theme.red : theme.paper;
-      fg.fillText(`> FOUND ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 116);
+      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 116);
     } else if (offline) {
       fg.fillStyle = sub;
-      fg.fillText("> OFFLINE", Lx, r.y + 116);
+      fg.fillText("Offline", Lx, r.y + 116);
     } else {
       fg.fillStyle = ink;
-      fg.fillText(`> ${h.text}… ✕`, Lx, r.y + 116);
+      fg.fillText(`${h.text}… ✕`, Lx, r.y + 116);
     }
     fg.font = `9px ${MONO}`;
     fg.fillStyle = sub;
     fg.fillText(
-      found ? (found.secret ? "KEPT SECRET" : "BROADCASTING…") : `NEEDS ${zeros}… AT THE START`,
+      found ? (found.secret ? "Kept secret" : "Broadcasting…") : `Needs ${zeros}… at the start`,
       Lx,
       r.y + 132,
     );

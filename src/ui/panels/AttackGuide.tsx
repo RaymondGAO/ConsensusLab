@@ -17,10 +17,13 @@ interface Props {
   refresh: () => void;
 }
 
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx, refresh }: Props) {
   const [note, setNote] = useState("");
   const st = sim.engine.attackStatus();
-  const attacker = `miner-${attackerId}`;
+  const attacker = `Miner ${attackerId}`;
+  const victimLabel = titleCase(victim);
   const stepNo = stepOf(st);
 
   const pay = () => {
@@ -38,7 +41,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
     setNote(
       r === "released"
         ? ""
-        : "The secret chain isn't longer yet. Revealing now would change nothing, so the attacker keeps hiding. It reveals by itself 2 blocks ahead.",
+        : "The secret chain isn't longer yet. Revealing now would change nothing, so the attacker keeps hiding. It reveals automatically 2 blocks ahead.",
     );
     refresh();
   };
@@ -46,12 +49,12 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
   return (
     <div className="panel guide">
       <p className="lede">
-        {attacker} pays {victim}, then secretly builds a longer chain where that payment never happened.
+        {attacker} pays {victimLabel}, then secretly builds a longer chain where that payment never happened.
       </p>
 
       {txOn && st.stage === "idle" && (
         <p className="hint">
-          Tip: turn trading off so only the attack moves {victim}'s balance.{" "}
+          Tip: turn background trading off so only the attack moves {victimLabel}&apos;s balance.{" "}
           <button className="link" onClick={onTurnOffTx}>
             Turn off
           </button>
@@ -62,29 +65,29 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         <Step
           n={1}
           current={stepNo}
-          title={`PAY ${victim.toUpperCase()} ${amount}`}
+          title={`Pay ${victimLabel} ${amount}`}
           action={
             <TermButton variant="primary" onClick={pay} disabled={st.stage !== "idle"}>
-              SEND
+              Send
             </TermButton>
           }
         >
           {st.stage === "payment-pending" ? (
-            <>In the waiting room. Watch for a block in corner brackets.</>
+            <>In the waiting room. Watch for a block framed with corner brackets.</>
           ) : st.stage === "payment-confirmed" ? (
             <>
-              In #{String(st.paymentHeight).padStart(3, "0")}, {st.confirmations} confirmation
-              {st.confirmations === 1 ? "" : "s"}. {victim} thinks they've been paid.
+              Confirmed in #{String(st.paymentHeight).padStart(3, "0")} ({st.confirmations} confirmation
+              {st.confirmations === 1 ? "" : "s"}). {victimLabel} thinks they&apos;ve been paid.
             </>
           ) : (
-            <>A normal payment onto the public chain. {victim}'s balance goes up.</>
+            <>A normal payment onto the public chain. {victimLabel}&apos;s balance goes up.</>
           )}
         </Step>
 
         <Step
           n={2}
           current={stepNo}
-          title="MINE IN SECRET"
+          title="Mine in Secret"
           action={
             <TermButton
               variant="danger"
@@ -92,7 +95,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
               disabled={st.stage !== "payment-confirmed"}
               title={st.stage === "payment-pending" ? "Wait until the payment is in a block" : undefined}
             >
-              START
+              Start
             </TermButton>
           }
         >
@@ -108,15 +111,17 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         <Step
           n={3}
           current={stepNo}
-          title="REVEAL LONGER CHAIN"
+          title="Reveal Longer Chain"
           action={
             <TermButton onClick={reveal} disabled={st.stage !== "racing"}>
-              REVEAL
+              Reveal
             </TermButton>
           }
         >
           {st.stage === "succeeded" ? (
-            <span className="red-text">Done. Every node took the longer secret chain. {victim}'s payment is gone.</span>
+            <span className="red-text">
+              Done. Every node adopted the longer secret chain. {victimLabel}&apos;s payment is gone.
+            </span>
           ) : (
             <>
               Nodes follow the <strong>longest</strong> chain, hidden or not. Auto-reveals 2 blocks ahead.
@@ -143,12 +148,18 @@ function stepOf(st: AttackStatus): number {
   }
 }
 
-function Step(props: { n: number; current: number; title: string; action: React.ReactNode; children: React.ReactNode }) {
+function Step(props: {
+  n: number;
+  current: number;
+  title: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const state = props.current > props.n ? "done" : props.current === props.n ? "active" : "todo";
   return (
     <li className={`step ${state}`}>
-      <div className="step-num" aria-hidden>
-        <span className="step-mark">{state === "done" ? "■" : state === "active" ? "▌" : "□"}</span>
+      <div className="step-num mono" aria-hidden>
+        <span className="step-mark">{state === "done" ? "■" : state === "active" ? "●" : "○"}</span>
         {String(props.n).padStart(2, "0")}
       </div>
       <div className="step-body">
@@ -174,12 +185,12 @@ function RaceMeter({ st, attacker }: { st: Extract<AttackStatus, { stage: "racin
   return (
     <div className="race mono">
       <div className="race-row">
-        <span>PUBLIC</span>
+        <span>Public</span>
         <span className="race-cells">{cells(st.publicHeight - base, span)}</span>
         <span>#{String(st.publicHeight).padStart(3, "0")}</span>
       </div>
       <div className="race-row secret">
-        <span>SECRET</span>
+        <span>Secret</span>
         <span className="race-cells">{cells(st.privateHeight - base, span)}</span>
         <span>#{String(st.privateHeight).padStart(3, "0")}</span>
       </div>

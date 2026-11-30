@@ -15,8 +15,8 @@ export const BIG = { w: 124, h: 96 };
 export const SMALL = { w: 108, h: 64 };
 export const MINER_STRIP_H = 190;
 export const MAX_SIDE_LANES = 2;
-export const MONO = "'IBM Plex Mono', ui-monospace, Consolas, monospace";
-export const DISPLAY = "'Archivo', 'IBM Plex Mono', system-ui, sans-serif";
+export const MONO = "'SF Mono', ui-monospace, 'IBM Plex Mono', Menlo, monospace";
+export const DISPLAY = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Archivo', system-ui, sans-serif";
 
 export function laneY(lane: number): number {
   if (lane < 0) return 86;
@@ -201,7 +201,7 @@ export function drawChain(
     fg.fillStyle = theme.ink2;
     fg.font = `10px ${MONO}`;
     fg.textAlign = "right";
-    fg.fillText("+ MORE FORKS OFF-CANVAS", W - 12, laneY(MAX_SIDE_LANES) + 42);
+    fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
 }
 
@@ -299,12 +299,12 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
   };
   label(
     f.hasSecretLane ? "◆" : "◇",
-    f.hasSecretLane ? "LANE −1 / SECRET CHAIN — INVISIBLE TO THE NETWORK" : "LANE −1 / SECRET — EMPTY",
+    f.hasSecretLane ? "Secret chain — invisible to the network" : "Secret lane — empty",
     secretTop + 8,
     f.hasSecretLane ? theme.red : theme.ink2,
   );
-  label("■", "LANE 00 / PUBLIC CHAIN — AGREED HISTORY", pubTop, theme.ink);
-  label("□", "LANE +1 / FORKS & ORPHANS — LOST THE RACE", laneY(1) - SMALL.h / 2 - 14, theme.ink2);
+  label("■", "Public chain — agreed history", pubTop, theme.ink);
+  label("□", "Forks & orphans — lost the race", laneY(1) - SMALL.h / 2 - 14, theme.ink2);
 }
 
 // ------------------------------------------------------------- ghosts
@@ -339,7 +339,7 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
   fg.fillStyle = color;
   fg.textAlign = "center";
   fg.font = `600 10px ${MONO}`;
-  fg.fillText(`MINING #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
+  fg.fillText(`Mining #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
   const n = g.miners.length;
   g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
 }
@@ -440,10 +440,10 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
     fg.fillStyle = look.text;
     fg.font = `800 14px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText("GENESIS", left, y + 30);
+    fg.fillText("Genesis", left, y + 30);
     fg.font = `10px ${MONO}`;
-    fg.fillText("#000 · BALANCES", left, y + 50);
-    fg.fillText("ALICE BOB CAROL", left, y + 66);
+    fg.fillText("#000 · Balances", left, y + 50);
+    fg.fillText("Alice · Bob · Carol", left, y + 66);
     fg.restore();
     return;
   }
@@ -468,14 +468,14 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const badge =
     p.kind === "main"
       ? sb.final
-        ? "FINAL"
+        ? "Final"
         : `✓${conf}`
       : p.kind === "private"
-        ? "HIDDEN"
+        ? "Hidden"
         : p.kind === "orphan"
-          ? "ORPHAN"
+          ? "Orphan"
           : p.kind === "competing"
-            ? "FORK"
+            ? "Fork"
             : "";
   fg.font = `600 9px ${MONO}`;
   fg.textAlign = "right";
@@ -494,27 +494,28 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
+  const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
       fg.font = `700 9px ${MONO}`;
       fg.fillStyle = theme.ink;
-      fg.fillText(`→ ${st.victim.toUpperCase()} +${st.amount}${p.kind === "orphan" ? " ✕ VOID" : ""}`, left, y + 54);
+      fg.fillText(`→ ${victimName} +${st.amount}${p.kind === "orphan" ? " ✕ Void" : ""}`, left, y + 54);
     }
     fg.restore();
     return;
   }
 
   fg.font = `10px ${MONO}`;
-  fg.fillText(`M${minerId ?? "?"} · ${userTxs === 0 ? "EMPTY" : `${userTxs} TX`}`, left, y + 62);
+  fg.fillText(`M${minerId ?? "?"} · ${userTxs === 0 ? "Empty" : `${userTxs} tx`}`, left, y + 62);
 
   fg.font = `700 10px ${MONO}`;
   if (sb.payment && st.stage !== "idle") {
-    fg.fillText(`→ ${st.victim.toUpperCase()} +${st.amount}`, left, y + 81);
+    fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 81);
   } else if (sb.secretTx && st.stage !== "idle") {
     fg.fillStyle = sb.final ? theme.paper : theme.red;
-    fg.fillText(`↩ ${st.amount} → ATTACKER`, left, y + 81);
+    fg.fillText(`↩ ${st.amount} → Attacker`, left, y + 81);
   } else {
-    fg.fillText(`+${f.reward} REWARD`, left, y + 81);
+    fg.fillText(`+${f.reward} reward`, left, y + 81);
   }
   fg.restore();
 }

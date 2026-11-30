@@ -1,16 +1,18 @@
 /**
- * ConsensusLab: visual Proof-of-Work page, monochrome "luxury terminal".
+ * ConsensusLab: interactive Proof-of-Work lab in monochrome macOS simplism.
  *
- *   [ CONTROLS                                  ]
- *   [ CHAIN CANVAS (three.js + 2D) ] [ ATTACK   ]
- *   [ WALLETS                                   ]
- *   [ WAITING ROOM ] [ LOG                      ]
- *   [ DEVELOPER VIEW                            ]
+ *   [ Header: ConsensusLab · Readouts · Tour · Theme      ]
+ *   [ 01 Controls (single compact toolbar)                ]
+ *   [ 02 Chain (Three.js + 2D)       ] [ 03 51% Attack    ]
+ *   [ 04 Wallets (full-width horizontal strip)            ]
+ *   [ 05 Waiting Room (narrow) ] [ 06 Event Log (wide)    ]
+ *   [ Developer View (collapsible)                        ]
  */
 import { useEffect, useState } from "react";
 import type { PoWConfig } from "../engine/protocols/pow";
 import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
+import { OnboardingTour } from "./components/OnboardingTour";
 import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
 import { AttackGuide } from "./panels/AttackGuide";
 import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
@@ -20,12 +22,9 @@ import { Backdrop } from "./three/Backdrop";
 const ATTACKER_ID = 3;
 const VICTIM = "bob";
 const AMOUNT = 100;
-const HONEST_RATE = 1; // three honest miners at 1 each
-// Virtual time runs ~30× slower than real time on screen, so trading is
-// fast in virtual terms: about one transaction per block.
+const HONEST_RATE = 1;
 const TX_RATE = 40;
 
-/** Attacker hashrate giving it `share` of the network next to 3 honest miners. */
 const attackerRate = (share: number) => Math.round(((3 * HONEST_RATE * share) / (1 - share)) * 100) / 100;
 
 const SHARES = [
@@ -49,21 +48,17 @@ function makeConfig(share: number, txOn: boolean): PoWConfig {
     blockReward: 50,
     maxBlockTx: 5,
     genesisBalances: { alice: 100, bob: 100, carol: 100, [`miner-${ATTACKER_ID}`]: 1000 },
-    // Network delay well under the ~28 ms block time: forks happen, but rarely.
     latencyMs: 8,
     jitterMs: 4,
     dropRate: 0,
   };
 }
 
-// Speed is set in blocks per second on screen (log slider). Above about
-// 5 blocks/s nothing is readable, so that is the cap.
 const BPS_MIN = 0.2;
 const BPS_MAX = 5;
 const BPS_DEFAULT = 1;
 const toBps = (v: number) => BPS_MIN * Math.pow(BPS_MAX / BPS_MIN, v / 100);
 const fromBps = (b: number) => (Math.log(b / BPS_MIN) / Math.log(BPS_MAX / BPS_MIN)) * 100;
-/** Virtual ms per real ms that gives `bps` blocks per second for this network. */
 const speedFor = (bps: number, cfg: PoWConfig) =>
   (bps * Math.pow(2, cfg.difficultyBits)) / (1000 * cfg.miners.reduce((s, m) => s + m.hashrate, 0));
 
@@ -73,19 +68,28 @@ function initialTheme(): ThemeName {
     const t = localStorage.getItem("cl-theme");
     if (t === "light" || t === "dark") return t;
   } catch {
-    /* storage unavailable: fall through */
+    /* ignore */
   }
   return "light";
+}
+
+function shouldShowTourOnLoad(): boolean {
+  try {
+    return localStorage.getItem("cl-tour-done") !== "1";
+  } catch {
+    return true;
+  }
 }
 
 export default function App() {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
+  const [tourOpen, setTourOpen] = useState(shouldShowTourOnLoad);
   const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
   const [speedV, setSpeedV] = useState(() => fromBps(BPS_DEFAULT));
   const bps = toBps(speedV);
-  // Keep blocks/s constant when the hashpower (and so the network) changes.
+
   useEffect(() => {
     sim.speed = speedFor(bps, sim.config);
   }, [sim, bps, share]);
@@ -99,6 +103,31 @@ export default function App() {
     }
   }, [theme]);
 
+  // Keep simulation paused whenever the onboarding tour is open.
+  useEffect(() => {
+    if (tourOpen && sim.running) {
+      sim.running = false;
+      refresh();
+    }
+  }, [tourOpen, sim, refresh]);
+
+  const finishTour = () => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem("cl-tour-done", "1");
+    } catch {
+      /* ignore */
+    }
+    // Keep simulation paused so the user presses Play themselves.
+    refresh();
+  };
+
+  const openTour = () => {
+    sim.running = false;
+    setTourOpen(true);
+    refresh();
+  };
+
   const height = sim.engine.headOf(0)?.height ?? 0;
 
   const setTx = (on: boolean) => {
@@ -107,6 +136,7 @@ export default function App() {
     sim.config = { ...sim.config, txLambda: on ? TX_RATE : 0 };
     refresh();
   };
+
   const reset = (nextShare = share) => {
     sim.reset(makeConfig(nextShare, txOn));
     refresh();
@@ -119,89 +149,102 @@ export default function App() {
         <header className="masthead">
           <div className="wordmark">
             <h1>
-              CONSENSUS<span className="wm-sq" aria-hidden />LAB
+              Consensus<span className="wm-sq" aria-hidden />Lab
             </h1>
-            <p>Proof-of-Work, live. Watch miners race, blocks chain together, and a 51% attack rewrite history.</p>
+            <p>
+              Proof-of-Work, live. Watch miners race, blocks chain together, and a 51% attack rewrite history.
+            </p>
           </div>
           <div className="mast-meta">
             <dl className="readout mono">
               <div>
-                <dt>PROTOCOL</dt>
-                <dd>POW / SHA-256</dd>
+                <dt>Protocol</dt>
+                <dd>PoW / SHA-256</dd>
               </div>
               <div>
-                <dt>HEIGHT</dt>
+                <dt>Height</dt>
                 <dd>#{String(height).padStart(3, "0")}</dd>
               </div>
               <div>
-                <dt>T+</dt>
-                <dd>{(sim.simNow / 1000).toFixed(2)}S</dd>
+                <dt>Time</dt>
+                <dd>{(sim.simNow / 1000).toFixed(2)}s</dd>
               </div>
             </dl>
-            <TermButton variant="ghost" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-              {theme === "light" ? "◐ DARK" : "◑ LIGHT"}
-            </TermButton>
+            <div className="mast-actions">
+              <TermButton variant="ghost" onClick={openTour}>
+                ? Tour
+              </TermButton>
+              <TermButton variant="ghost" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+                {theme === "light" ? "◐ Dark" : "◑ Light"}
+              </TermButton>
+            </div>
           </div>
-          <SineRule />
         </header>
 
-        <div className="top-row">
-          <section className="panel controls" aria-labelledby="controls-title">
-            <SectionHead n="01" title="CONTROLS" id="controls-title" />
-            <div className="controls-grid">
-              <div className="control-stack" role="toolbar" aria-label="Simulation">
-                <TermButton
-                  variant="primary"
-                  onClick={() => {
-                    sim.running = !sim.running;
-                    refresh();
-                  }}
-                >
-                  {sim.running ? "‖ PAUSE" : "▶ PLAY"}
-                </TermButton>
-                <TermButton
-                  onClick={() => {
-                    sim.stepBlock();
-                    refresh();
-                  }}
-                  title="Run until the next block is found"
-                >
-                  ▸| NEXT
-                </TermButton>
-                <TermButton variant="ghost" onClick={() => reset()}>
-                  ↺ RESET
-                </TermButton>
-              </div>
-              <div className="setting-stack">
-                <TermMeter
-                  label="SPEED"
-                  value={speedV}
-                  onChange={setSpeedV}
-                  readout={bps < 1 ? `1 BLK/${(1 / bps).toFixed(1)}S` : `${bps.toFixed(1)} BLK/S`}
-                />
-                <TermToggle label="BACKGROUND_TRADING" checked={txOn} onChange={setTx} />
-                <TermSelect
-                  label="ATTACKER_HASHPOWER"
-                  options={SHARES}
-                  value={share}
-                  onChange={(v) => {
-                    setShare(v);
-                    reset(v);
-                  }}
-                />
-              </div>
+        <section className="panel controls" aria-labelledby="controls-title" data-tour="controls">
+          <SectionHead n="01" title="Controls" id="controls-title" meta={sim.running ? "Running" : "Paused"} />
+          <div className="controls-bar">
+            <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
+              <TermButton
+                variant="primary"
+                onClick={() => {
+                  sim.running = !sim.running;
+                  refresh();
+                }}
+              >
+                {sim.running ? "‖ Pause" : "▶ Play"}
+              </TermButton>
+              <TermButton
+                onClick={() => {
+                  sim.stepBlock();
+                  refresh();
+                }}
+                title="Run until the next block is found"
+              >
+                ▸| Next
+              </TermButton>
+              <TermButton variant="ghost" onClick={() => reset()}>
+                ↺ Reset
+              </TermButton>
             </div>
-          </section>
-          <Wallets sim={sim} victim={VICTIM} attacker={`miner-${ATTACKER_ID}`} />
-        </div>
+
+            <div className="controls-divider" aria-hidden />
+
+            <div className="controls-settings">
+              <TermMeter
+                label="Speed"
+                value={speedV}
+                onChange={setSpeedV}
+                readout={bps < 1 ? `1 blk/${(1 / bps).toFixed(1)}s` : `${bps.toFixed(1)} BLK/S`}
+                tourId="ctrl-speed"
+              />
+              <TermToggle
+                label="Background Trading"
+                checked={txOn}
+                onChange={setTx}
+                tourId="ctrl-trading"
+              />
+              <TermSelect
+                label="Attacker Hashpower"
+                options={SHARES}
+                value={share}
+                onChange={(v) => {
+                  setShare(v);
+                  reset(v);
+                }}
+                tourId="ctrl-hashpower"
+              />
+            </div>
+          </div>
+        </section>
 
         <main className="stage">
-          <section className="col-chain" aria-labelledby="chain-title">
-            <SectionHead n="02" title="CHAIN" id="chain-title" meta="LIVE · TARGET 00… · 4 MINERS" />
+          <section className="col-chain" aria-labelledby="chain-title" data-tour="chain">
+            <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" />
             <ChainCanvas sim={sim} />
           </section>
-          <section className="col-side" aria-labelledby="guide-title">
-            <SectionHead n="03" title="51% ATTACK" id="guide-title" meta={attackMeta(sim)} />
+          <section className="col-side" aria-labelledby="guide-title" data-tour="attack">
+            <SectionHead n="03" title="51% Attack" id="guide-title" meta={attackMeta(sim)} />
             <AttackGuide
               sim={sim}
               attackerId={ATTACKER_ID}
@@ -215,6 +258,8 @@ export default function App() {
           <Legend />
         </main>
 
+        <Wallets sim={sim} victim={VICTIM} attacker={`miner-${ATTACKER_ID}`} />
+
         <section className="bottom">
           <Mempool sim={sim} />
           <StoryFeed sim={sim} />
@@ -222,11 +267,13 @@ export default function App() {
 
         <DevDrawer sim={sim} />
 
-        <footer className="colophon mono">
-          <span>CONSENSUSLAB — CSCI2730</span>
-          <span>SIMULATED COINS · NO REAL CURRENCY</span>
+        <footer className="colophon">
+          <span>ConsensusLab — CSCI2730</span>
+          <span>Simulated coins · No real currency</span>
         </footer>
       </div>
+
+      <OnboardingTour open={tourOpen} onFinish={finishTour} />
     </>
   );
 }
@@ -234,47 +281,35 @@ export default function App() {
 function attackMeta(sim: { engine: { attackStatus(): { stage: string } } }): string {
   const stage = sim.engine.attackStatus().stage;
   const step = { idle: 1, "payment-pending": 1, "payment-confirmed": 2, racing: 3, succeeded: 4 }[stage] ?? 1;
-  return step > 3 ? "COMPLETE" : `STEP ${step}/3`;
+  return step > 3 ? "Complete" : `Step ${step} of 3`;
 }
 
 function Legend() {
   return (
-    <ul className="legend mono" aria-label="How to read the canvas">
+    <ul className="legend" aria-label="How to read the canvas">
       {[0, 1, 2, 3].map((id) => (
         <li key={id} className={id === ATTACKER_ID ? "red" : ""}>
           <span className={`mk m${id}`}>{minerMark(id)}</span> M{id}
-          {id === ATTACKER_ID ? " ATTACKER" : ""}
+          {id === ATTACKER_ID ? " Attacker" : ""}
         </li>
       ))}
       <li>
-        <b>00</b>… HASH = PROOF OF WORK
+        <b className="mono">00…</b> PoW hash
       </li>
-      <li>✓3 CONFIRMATIONS</li>
+      <li>✓3 Confirmations</li>
       <li>
-        <span className="sw solid" /> FINAL (6+ DEEP)
+        <span className="sw solid" /> Final (6+ deep)
       </li>
       <li className="red">
-        <span className="sw dashed-red" /> SECRET
+        <span className="sw dashed-red" /> Secret
       </li>
       <li>
-        <span className="sw hollow" /> ORPHAN
+        <span className="sw hollow" /> Orphan
       </li>
       <li>
-        <span className="sw brackets" /> PAYMENT
+        <span className="sw brackets" /> Payment
       </li>
-      <li className="muted">CLICK A BLOCK FOR DETAILS</li>
+      <li className="muted">Click any block for details</li>
     </ul>
-  );
-}
-
-/** A thin sine-wave rule: the trigonometry motif as a divider. */
-function SineRule() {
-  const w = 1200;
-  const pts: string[] = [];
-  for (let x = 0; x <= w; x += 6) pts.push(`${x},${(6 + Math.sin(x / 28) * 4).toFixed(2)}`);
-  return (
-    <svg className="sine-rule" viewBox={`0 0 ${w} 12`} preserveAspectRatio="none" aria-hidden>
-      <polyline points={pts.join(" ")} />
-    </svg>
   );
 }

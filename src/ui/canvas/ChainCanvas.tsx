@@ -190,8 +190,8 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
     const alpha = age < 120 ? age / 120 : age > life - 400 ? (life - age) / 400 : 1;
     const text =
       e.kind === "reversed"
-        ? "■ PAYMENT REVERSED — THE ATTACKER'S LONGER CHAIN REPLACED HISTORY"
-        : `□ CHAIN SWITCHED — ${e.depth} BLOCKS THROWN AWAY`;
+        ? "■ Payment reversed — the attacker's longer chain replaced history"
+        : `□ Chain switched — ${e.depth} blocks thrown away`;
     ctx.font = `700 12px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
@@ -214,10 +214,10 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
 }
 
 function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
-  ctx.font = `700 11px ${MONO}`;
+  ctx.font = `600 11px ${MONO}`;
   ctx.textAlign = "right";
-  ctx.fillStyle = theme.ink;
-  ctx.fillText("‖ PAUSED", W - 14, 48);
+  ctx.fillStyle = theme.ink2;
+  ctx.fillText("‖ Paused", W - 14, 48);
 }
 
 const KIND_TEXT: Record<BlockKind, string> = {
@@ -255,10 +255,10 @@ function BlockCard(props: {
       style={{ left, width: cardW, top: Math.max(8, props.y - 40) }}
     >
       <div className="block-card-head">
-        <strong>{b.parent === null ? "GENESIS" : `BLOCK #${String(b.height).padStart(3, "0")}`}</strong>
+        <strong>{b.parent === null ? "Genesis" : `Block #${String(b.height).padStart(3, "0")}`}</strong>
         {creatorId !== null && (
           <span className={`chip m${creatorId}`}>
-            {minerMark(creatorId)} {b.creator.toUpperCase()}
+            {minerMark(creatorId)} Miner {creatorId}
           </span>
         )}
         {props.pinned && (
@@ -300,7 +300,7 @@ function BlockCard(props: {
           <div key={t.id} className="tx-row">
             {t.from === "COINBASE" ? (
               <>
-                <span>NEW COINS</span>
+                <span>New coins</span>
                 <span>→ {t.to}</span>
                 <strong>+{t.amount}</strong>
               </>

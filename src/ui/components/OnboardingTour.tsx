@@ -1,0 +1,454 @@
+/**
+ * First-visit interactive onboarding tour.
+ *
+ * - Opens with a concise overview while the simulation stays paused.
+ * - Steps sequentially through every major section and sub-control
+ *   (highlighting each target with a spotlight cutout, focus ring, and
+ *   an orthogonal SVG leader line pointing from the target to the card).
+ * - Text reveals smoothly word-by-word:
+ *     • Clicking anywhere while words are still revealing completes the
+ *       current card immediately.
+ *     • Clicking anywhere once complete smoothly fades out and advances.
+ * - Ends with a clear action checklist telling the user what to click
+ *   first, keeping the simulation paused so they press Play themselves.
+ */
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
+
+export interface TourStep {
+  id: string;
+  /** `data-tour` attribute of the highlighted DOM element; omitted for centered modals. */
+  target?: string;
+  section: string;
+  title: string;
+  body: string;
+  /** Emphasize the spotlight ring and leader line in signal red. */
+  accent?: "red";
+  /** Optional final action checklist items (shown on the closing step). */
+  checklist?: string[];
+}
+
+export const TOUR_STEPS: TourStep[] = [
+  {
+    id: "welcome",
+    section: "Welcome",
+    title: "Welcome to ConsensusLab",
+    body: "This interactive lab lets you watch Proof-of-Work mining happen live — see how miners race to solve SHA-256 puzzles, how competing forks resolve by the longest-chain rule, and how a 51% attacker can secretly rewrite history.",
+  },
+  {
+    id: "controls",
+    target: "controls",
+    section: "01 · Controls",
+    title: "Simulation Controls",
+    body: "Everything that drives the simulation lives in this bar. Let's walk through each control one by one so you know what every button and setting changes.",
+  },
+  {
+    id: "playback",
+    target: "ctrl-playback",
+    section: "01 · Controls",
+    title: "Play, Next, and Reset",
+    body: "Press Play to start or pause mining at any moment. Use Next to step forward by exactly one block in slow motion, or Reset to restart from a fresh chain.",
+  },
+  {
+    id: "speed",
+    target: "ctrl-speed",
+    section: "01 · Controls",
+    title: "Block Speed",
+    body: "Drag this slider to control how many blocks appear per second on screen, from 0.2 up to 5 blocks per second — slow it down to inspect forks or speed it up to watch races unfold.",
+  },
+  {
+    id: "trading",
+    target: "ctrl-trading",
+    section: "01 · Controls",
+    title: "Background Trading",
+    body: "When turned on, Alice, Bob, and Carol continuously send small random payments. Turning it off pauses normal traffic so only the double-spend attack moves Bob's balance.",
+  },
+  {
+    id: "hashpower",
+    target: "ctrl-hashpower",
+    section: "01 · Controls",
+    title: "Attacker Hashpower",
+    accent: "red",
+    body: "This sets the share of total mining power controlled by Miner 3 (the attacker). Below 50% an attack almost always fails; at 51% or 67%, Miner 3 mines faster than the three honest miners combined and can outpace the public chain.",
+  },
+  {
+    id: "chain",
+    target: "chain",
+    section: "02 · Chain",
+    title: "Live Blockchain & Miners",
+    body: "Watch blocks arrive along three lanes: the public chain in the center, forks and orphans below, and the attacker's hidden chain in red above. Each block displays its leading 00 SHA-256 hash and confirmation depth, while the four miners at the bottom race to find the next nonce. Click any block to inspect its transactions.",
+  },
+  {
+    id: "attack",
+    target: "attack",
+    section: "03 · 51% Attack",
+    title: "Guided 51% Double-Spend",
+    accent: "red",
+    body: "Follow three interactive steps to execute a real double-spend: first pay Bob publicly, then start mining a secret fork from before that payment, and finally reveal the longer chain to erase Bob's coins.",
+  },
+  {
+    id: "wallets",
+    target: "wallets",
+    section: "04 · Wallets",
+    title: "Live Balances",
+    body: "Track every user and miner balance in real time. Keep an eye on Bob (highlighted as Victim) and Miner 3 (Attacker) — during a successful attack, Bob's +100 payment will suddenly vanish.",
+  },
+  {
+    id: "waiting-room",
+    target: "waiting-room",
+    section: "05 · Waiting Room",
+    title: "Transaction Waiting Room",
+    body: "Pending transactions wait here until a miner includes them in a block. During an attack, you can also spot Miner 3's secret conflicting transaction that spends the exact same coins back to itself.",
+  },
+  {
+    id: "event-log",
+    target: "event-log",
+    section: "06 · Event Log",
+    title: "Plain-English Narration",
+    body: "Every mined block, fork, chain reorganization, and payment reversal is translated here into clear English. For raw counters and JSON logs, expand Developer View at the bottom.",
+  },
+  {
+    id: "ready",
+    section: "Try It Yourself",
+    title: "Ready to Run Your First Attack",
+    body: "The simulation is still paused so you can start at your own pace. Here is the best sequence to experience a full 51% double-spend:",
+    checklist: [
+      "Toggle Background Trading off (optional, for the cleanest view of Bob's balance).",
+      "Click Play in Controls to begin mining.",
+      "In 51% Attack, click Send to pay Bob 100 coins and wait for the block to confirm.",
+      "Click Start to mine in secret — watch the red lane overtake the public chain and automatically Reveal to reverse Bob's payment.",
+    ],
+  },
+];
+
+interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface Props {
+  open: boolean;
+  onFinish: () => void;
+}
+
+const WORD_MS = 28;
+const EXIT_MS = 220;
+const PAD = 8;
+
+export function OnboardingTour({ open, onFinish }: Props) {
+  const maskId = useId();
+  const [idx, setIdx] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const [visibleWords, setVisibleWords] = useState(0);
+  const [rect, setRect] = useState<Rect | null>(null);
+  const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  const reduced = useMemo(
+    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    [],
+  );
+
+  const step = TOUR_STEPS[idx];
+  const words = useMemo(() => step.body.split(" "), [step.body]);
+  const isComplete = visibleWords >= words.length;
+
+  // Reset to step 0 whenever reopened.
+  useEffect(() => {
+    if (open) {
+      setIdx(0);
+      setExiting(false);
+      setVisibleWords(reduced ? TOUR_STEPS[0].body.split(" ").length : 0);
+    }
+  }, [open, reduced]);
+
+  // Word-by-word reveal timer for the active step.
+  useEffect(() => {
+    if (!open || exiting) return;
+    if (reduced) {
+      setVisibleWords(words.length);
+      return;
+    }
+    setVisibleWords(0);
+    let current = 0;
+    const timer = window.setInterval(() => {
+      current += 1;
+      setVisibleWords(current);
+      if (current >= words.length) window.clearInterval(timer);
+    }, WORD_MS);
+    return () => window.clearInterval(timer);
+  }, [open, idx, exiting, words, reduced]);
+
+  // Measure target element & keep spotlight aligned on resize / scroll.
+  const measure = useCallback(() => {
+    setVp({ w: window.innerWidth, h: window.innerHeight });
+    if (!step.target) {
+      setRect(null);
+      return;
+    }
+    const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+    if (!el) {
+      setRect(null);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    setRect({
+      left: r.left - PAD,
+      top: r.top - PAD,
+      width: r.width + PAD * 2,
+      height: r.height + PAD * 2,
+    });
+  }, [step.target]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (step.target) {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const inView = r.top >= 40 && r.bottom <= window.innerHeight - 40;
+        if (!inView) {
+          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+        }
+      }
+    }
+    measure();
+    const t1 = window.setTimeout(measure, 180);
+    const t2 = window.setTimeout(measure, 420);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open, step.target, measure, reduced]);
+
+  const advance = useCallback(() => {
+    if (exiting) return;
+    // First click while words are still revealing: finish revealing instantly.
+    if (!isComplete) {
+      setVisibleWords(words.length);
+      return;
+    }
+    // Second click (or click after reveal finished): smoothly fade out, then move on.
+    setExiting(true);
+    window.setTimeout(() => {
+      if (idx + 1 >= TOUR_STEPS.length) {
+        setExiting(false);
+        onFinish();
+      } else {
+        setIdx((i) => i + 1);
+        setExiting(false);
+      }
+    }, reduced ? 0 : EXIT_MS);
+  }, [exiting, isComplete, words.length, idx, onFinish, reduced]);
+
+  // Keyboard support: Space / Enter / ArrowRight advances, Escape skips.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onFinish();
+      } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+        e.preventDefault();
+        advance();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, advance, onFinish]);
+
+  if (!open) return null;
+
+  // Compute smart floating card position + SVG leader line geometry.
+  const cardW = Math.min(390, vp.w - 32);
+  const estCardH = step.checklist ? 320 : 210;
+  let cardLeft = (vp.w - cardW) / 2;
+  let cardTop = Math.max(24, (vp.h - estCardH) / 2);
+  let leader: { x1: number; y1: number; mx: number; my: number; x2: number; y2: number } | null = null;
+
+  if (rect) {
+    const gap = 36;
+    const spaceBelow = vp.h - (rect.top + rect.height);
+    const spaceAbove = rect.top;
+    const spaceRight = vp.w - (rect.left + rect.width);
+    const spaceLeft = rect.left;
+
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    if (spaceBelow >= estCardH + gap) {
+      // Place below target
+      cardLeft = Math.max(16, Math.min(vp.w - cardW - 16, cx - cardW / 2));
+      cardTop = rect.top + rect.height + gap;
+      const x1 = Math.max(rect.left + 14, Math.min(rect.left + rect.width - 14, cx));
+      const y1 = rect.top + rect.height;
+      const x2 = Math.max(cardLeft + 24, Math.min(cardLeft + cardW - 24, x1));
+      const y2 = cardTop;
+      leader = { x1, y1, mx: x1, my: (y1 + y2) / 2, x2, y2 };
+    } else if (spaceAbove >= estCardH + gap) {
+      // Place above target
+      cardLeft = Math.max(16, Math.min(vp.w - cardW - 16, cx - cardW / 2));
+      cardTop = Math.max(16, rect.top - estCardH - gap);
+      const x1 = Math.max(rect.left + 14, Math.min(rect.left + rect.width - 14, cx));
+      const y1 = rect.top;
+      const x2 = Math.max(cardLeft + 24, Math.min(cardLeft + cardW - 24, x1));
+      const y2 = cardTop + estCardH;
+      leader = { x1, y1, mx: x1, my: (y1 + y2) / 2, x2, y2 };
+    } else if (spaceRight >= cardW + gap) {
+      // Place to the right
+      cardLeft = rect.left + rect.width + gap;
+      cardTop = Math.max(16, Math.min(vp.h - estCardH - 16, cy - estCardH / 2));
+      const x1 = rect.left + rect.width;
+      const y1 = Math.max(rect.top + 16, Math.min(rect.top + rect.height - 16, cy));
+      const x2 = cardLeft;
+      const y2 = Math.max(cardTop + 24, Math.min(cardTop + estCardH - 24, y1));
+      leader = { x1, y1, mx: (x1 + x2) / 2, my: y1, x2, y2 };
+    } else if (spaceLeft >= cardW + gap) {
+      // Place to the left
+      cardLeft = Math.max(16, rect.left - cardW - gap);
+      cardTop = Math.max(16, Math.min(vp.h - estCardH - 16, cy - estCardH / 2));
+      const x1 = rect.left;
+      const y1 = Math.max(rect.top + 16, Math.min(rect.top + rect.height - 16, cy));
+      const x2 = cardLeft + cardW;
+      const y2 = Math.max(cardTop + 24, Math.min(cardTop + estCardH - 24, y1));
+      leader = { x1, y1, mx: (x1 + x2) / 2, my: y1, x2, y2 };
+    } else {
+      // Fallback: anchor neatly near bottom-right with leader to target edge
+      cardLeft = Math.max(16, vp.w - cardW - 24);
+      cardTop = Math.max(16, vp.h - estCardH - 24);
+      const x1 = Math.min(rect.left + rect.width, vp.w - 16);
+      const y1 = Math.max(16, Math.min(vp.h - 16, cy));
+      leader = { x1, y1, mx: cardLeft - 14, my: y1, x2: cardLeft, y2: cardTop + 28 };
+    }
+  }
+
+  const isRed = step.accent === "red";
+  const linePoints = leader
+    ? `${leader.x1},${leader.y1} ${leader.mx},${leader.my} ${leader.x2},${leader.my} ${leader.x2},${leader.y2}`
+    : "";
+
+  return (
+    <div
+      className={`tour-overlay ${exiting ? "exiting" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={step.title}
+      onClick={advance}
+    >
+      {/* Dim backdrop with crisp spotlight cutout */}
+      <svg className="tour-svg" width={vp.w} height={vp.h} aria-hidden>
+        <defs>
+          <mask id={maskId}>
+            <rect x={0} y={0} width={vp.w} height={vp.h} fill="white" />
+            {rect && (
+              <rect
+                x={rect.left}
+                y={rect.top}
+                width={rect.width}
+                height={rect.height}
+                rx={12}
+                ry={12}
+                fill="black"
+              />
+            )}
+          </mask>
+        </defs>
+        <rect
+          x={0}
+          y={0}
+          width={vp.w}
+          height={vp.h}
+          className="tour-backdrop"
+          mask={`url(#${maskId})`}
+        />
+        {leader && (
+          <g className={`tour-leader ${isRed ? "red" : ""}`}>
+            <polyline points={linePoints} />
+            <rect x={leader.x1 - 4} y={leader.y1 - 4} width={8} height={8} rx={1.5} className="tour-anchor" />
+            <circle cx={leader.x2} cy={leader.y2} r={3.5} className="tour-anchor" />
+          </g>
+        )}
+      </svg>
+
+      {/* Highlight frame around the focused element */}
+      {rect && (
+        <div
+          className={`tour-ring ${isRed ? "red" : ""}`}
+          style={{
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }}
+          aria-hidden
+        />
+      )}
+
+      {/* Floating explanation card */}
+      <div
+        className={`tour-card ${isRed ? "red" : ""} ${!rect ? "centered" : ""}`}
+        style={{
+          width: cardW,
+          left: cardLeft,
+          top: cardTop,
+        }}
+      >
+        <div className="tour-card-top">
+          <span className="tour-section mono">{step.section}</span>
+          <div className="tour-meta">
+            <span className="tour-step mono">
+              {idx + 1} / {TOUR_STEPS.length}
+            </span>
+            <button
+              className="tour-skip"
+              onClick={(e) => {
+                e.stopPropagation();
+                onFinish();
+              }}
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+
+        <h3 className="tour-title">{step.title}</h3>
+
+        <p className="tour-body">
+          {words.map((word, i) => (
+            <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
+              {word}
+              {i < words.length - 1 ? " " : ""}
+            </span>
+          ))}
+        </p>
+
+        {step.checklist && (
+          <ol className={`tour-checklist ${isComplete ? "shown" : ""}`}>
+            {step.checklist.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ol>
+        )}
+
+        <div className="tour-footer">
+          <div className="tour-dots" aria-hidden>
+            {TOUR_STEPS.map((s, i) => (
+              <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
+            ))}
+          </div>
+          <span className="tour-hint">
+            {!isComplete
+              ? "Click anywhere to reveal all"
+              : idx + 1 === TOUR_STEPS.length
+                ? "Click anywhere to finish"
+                : "Click anywhere to continue"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
