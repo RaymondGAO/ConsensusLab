@@ -1538,26 +1538,20 @@ h3 {
   inset: 0;
   pointer-events: none;
 }
-.intro-wordmark {
-  position: relative;
+.intro-dom-wordmark {
+  position: fixed;
   z-index: 1;
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(44px, 6.2vw, 76px);
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
   line-height: 1;
   color: var(--ink);
   display: inline-flex;
-  align-items: center;
-  gap: 0.14em;
-  transform-origin: center center;
-  opacity: 0;
-  transition: opacity 0.26s var(--ease), transform 0.78s var(--ease);
-}
-.intro-splash.phase-reveal .intro-wordmark,
-.intro-splash.phase-fly .intro-wordmark,
-.intro-splash.phase-landed .intro-wordmark {
-  opacity: 1;
+  align-items: baseline;
+  gap: 0;
+  transform-origin: top left;
+  will-change: transform, opacity;
+  pointer-events: none;
 }
 
 .gl-host {

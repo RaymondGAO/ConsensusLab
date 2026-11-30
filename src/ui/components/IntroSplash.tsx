@@ -1,14 +1,14 @@
 /**
- * Opening particle splash — single-canvas pipeline (zero shift):
- *   1. Samples dense pixels of "Consensus.Lab" (red dot tucked at the bottom-
- *      right of "s") so red and ink particles match the exact area ratio and
- *      stream in smoothly from across the entire viewport.
- *   2. Cross-fades crisp vector text at the exact same canvas origin (0px shift)
- *      and pauses center-stage.
- *   3. Glides smoothly with gentle deceleration directly onto the exact DOM
- *      alphabetic baseline and left edge of the masthead <h1> (measured from
- *      its child spans), settling naturally with zero end-of-flight jump.
- *   4. Cross-fades seamlessly into the real DOM <h1> before starting the tour.
+ * Opening particle splash — FLIP zero-shift pipeline (Option B):
+ *   1. Measures the real masthead <h1> (exact rect, computed font-size, and
+ *      .wm-dot baseline) and samples dense particles across the whole screen
+ *      using the exact <h1> optical glyph layout scaled up at viewport center.
+ *   2. Cross-fades into a cloned DOM wordmark (<div class="intro-dom-wordmark">)
+ *      with identical typography & .wm-dot, anchored at (h1Rect.left, h1Rect.top)
+ *      via FLIP transform (translate + scale).
+ *   3. Glides smoothly with gentle quartic deceleration to translate(0, 0) scale(1).
+ *      Because both start and end use the exact same DOM font size and optical
+ *      kerning, handoff to the real <h1> has literally 0px shift or width pop.
  *
  * Click anywhere or press Escape to skip immediately.
  */
@@ -32,79 +32,27 @@ interface Particle {
   delay: number;
 }
 
-interface WordmarkMetrics {
+interface FlipBox {
+  h1Left: number;
+  h1Top: number;
+  h1W: number;
+  h1H: number;
   fontPx: number;
-  font: string;
-  startX: number;
-  baselineY: number;
-  dotCx: number;
-  dotCy: number;
+  dotOffsetX: number;
+  dotOffsetY: number;
   dotR: number;
-  rightX: number;
-  totalW: number;
-}
-
-interface TargetLayout {
-  startX: number;
-  baselineY: number;
-  scale: number;
+  baselineOffsetY: number;
+  centerScale: number;
+  dx0: number;
+  dy0: number;
 }
 
 const GATHER_MS = 1750;
-const REVEAL_MS = 1580;
-const FLY_AT_MS = 2250;
-const FLY_DURATION_MS = 1200;
-const LANDED_PAUSE_MS = 380;
+const REVEAL_MS = 1560;
+const FLY_AT_MS = 2280;
+const FLY_DURATION_MS = 1250;
+const LANDED_PAUSE_MS = 320;
 const TOTAL_MS = FLY_AT_MS + FLY_DURATION_MS + LANDED_PAUSE_MS;
-
-function computeMetrics(ctx: CanvasRenderingContext2D, W: number, H: number): WordmarkMetrics {
-  const fontPx = Math.round(Math.max(48, Math.min(80, W * 0.065)));
-  const font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif`;
-  ctx.font = font;
-  ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
-
-  const mLeft = ctx.measureText("Consensus");
-  const mRight = ctx.measureText("Lab");
-  const wLeft = mLeft.width;
-  const wRight = mRight.width;
-
-  // Match CSS .wm-dot dimensions exactly: width 0.18em, margins 0.04em left / 0.055em right.
-  const dotR = fontPx * 0.09;
-  const gapBefore = fontPx * 0.04;
-  const gapAfter = fontPx * 0.055;
-  const totalW = wLeft + gapBefore + dotR * 2 + gapAfter + wRight;
-  const startX = W / 2 - totalW / 2;
-
-  const ascent = mLeft.actualBoundingBoxAscent || fontPx * 0.72;
-  const descent = mLeft.actualBoundingBoxDescent || fontPx * 0.08;
-  const baselineY = H / 2 + (ascent - descent) / 2;
-
-  const dotCx = startX + wLeft + gapBefore + dotR;
-  const dotCy = baselineY - dotR;
-  const rightX = dotCx + dotR + gapAfter;
-
-  return { fontPx, font, startX, baselineY, dotCx, dotCy, dotR, rightX, totalW };
-}
-
-function drawWordmark(
-  ctx: CanvasRenderingContext2D,
-  m: WordmarkMetrics,
-  ink: string,
-  red: string,
-): void {
-  ctx.font = m.font;
-  ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
-  ctx.fillStyle = ink;
-  ctx.fillText("Consensus", m.startX, m.baselineY);
-  ctx.fillStyle = red;
-  ctx.beginPath();
-  ctx.arc(m.dotCx, m.dotCy, m.dotR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  ctx.fillText("Lab", m.rightX, m.baselineY);
-}
 
 /** Quasirandom R2 sequence distributes particle origins uniformly across the entire viewport. */
 function r2Point(i: number, W: number, H: number): [number, number] {
@@ -117,23 +65,83 @@ function r2Point(i: number, W: number, H: number): [number, number] {
   return [-bleed + u * (W + bleed * 2), -bleed + v * (H + bleed * 2)];
 }
 
-function sampleParticles(W: number, H: number): { particles: Particle[]; metrics: WordmarkMetrics } {
+function measureFlip(W: number, H: number): FlipBox | null {
+  window.scrollTo({ top: 0, behavior: "auto" });
+  const el = document.querySelector<HTMLElement>('[data-intro-target="wordmark"]');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const dotEl = el.querySelector<HTMLElement>(".wm-dot");
+  const dotRRect = dotEl?.getBoundingClientRect();
+  const fontPx = parseFloat(getComputedStyle(el).fontSize) || 34;
+
+  const targetVisualFont = Math.max(48, Math.min(80, W * 0.065));
+  const centerScale = Math.max(1.45, Math.min(2.3, targetVisualFont / fontPx));
+
+  const scaledW = r.width * centerScale;
+  const scaledH = r.height * centerScale;
+  const centerLeft = (W - scaledW) / 2;
+  const centerTop = (H - scaledH) / 2;
+
+  const dotR = dotRRect ? dotRRect.width / 2 : fontPx * 0.09;
+  const dotOffsetX = dotRRect ? dotRRect.left - r.left + dotR : r.width * 0.72;
+  const baselineOffsetY = dotRRect ? dotRRect.bottom - r.top : r.height * 0.82;
+  const dotOffsetY = baselineOffsetY - dotR;
+
+  return {
+    h1Left: r.left,
+    h1Top: r.top,
+    h1W: r.width,
+    h1H: r.height,
+    fontPx,
+    dotOffsetX,
+    dotOffsetY,
+    dotR,
+    baselineOffsetY,
+    centerScale,
+    dx0: centerLeft - r.left,
+    dy0: centerTop - r.top,
+  };
+}
+
+function sampleParticles(W: number, H: number, box: FlipBox): Particle[] {
   const off = document.createElement("canvas");
   off.width = W;
   off.height = H;
   const octx = off.getContext("2d")!;
-  const metrics = computeMetrics(octx, W, H);
-  drawWordmark(octx, metrics, "#000000", "#ff0000");
+
+  // Draw at the exact DOM fontPx scaled by centerScale so particles match the DOM wordmark 1:1.
+  const centerLeft = box.h1Left + box.dx0;
+  const centerTop = box.h1Top + box.dy0;
+
+  octx.save();
+  octx.translate(centerLeft, centerTop);
+  octx.scale(box.centerScale, box.centerScale);
+  octx.font = `700 ${box.fontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif`;
+  octx.textBaseline = "alphabetic";
+  octx.textAlign = "left";
+
+  octx.fillStyle = "#000000";
+  octx.fillText("Consensus", 0, box.baselineOffsetY);
+
+  octx.fillStyle = "#ff0000";
+  octx.beginPath();
+  octx.arc(box.dotOffsetX, box.dotOffsetY, box.dotR, 0, Math.PI * 2);
+  octx.fill();
+
+  const labOffsetX = box.dotOffsetX + box.dotR + box.fontPx * 0.055;
+  octx.fillStyle = "#000000";
+  octx.fillText("Lab", labOffsetX, box.baselineOffsetY);
+  octx.restore();
 
   const pad = 28;
-  const xMin = Math.max(0, Math.floor(metrics.startX - pad));
-  const yMin = Math.max(0, Math.floor(metrics.baselineY - metrics.fontPx * 1.1));
-  const xMax = Math.min(W, Math.ceil(metrics.startX + metrics.totalW + pad));
-  const yMax = Math.min(H, Math.ceil(metrics.baselineY + metrics.fontPx * 0.45));
+  const xMin = Math.max(0, Math.floor(centerLeft - pad));
+  const yMin = Math.max(0, Math.floor(centerTop - pad));
+  const xMax = Math.min(W, Math.ceil(centerLeft + box.h1W * box.centerScale + pad));
+  const yMax = Math.min(H, Math.ceil(centerTop + box.h1H * box.centerScale + pad));
   const data = octx.getImageData(xMin, yMin, xMax - xMin, yMax - yMin).data;
   const strideW = xMax - xMin;
 
-  // Dense 2px sampling on desktop (~3,000+ crisp particles) across the whole screen.
+  // Dense 2px sampling on desktop across the entire viewport.
   const step = W < 760 ? 3 : 2;
   const particles: Particle[] = [];
   let idx = 0;
@@ -157,11 +165,12 @@ function sampleParticles(W: number, H: number): { particles: Particle[]; metrics
       idx++;
     }
   }
-  return { particles, metrics };
+  return particles;
 }
 
 export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const domRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<"gather" | "fly" | "landed">("gather");
 
   useEffect(() => {
@@ -175,7 +184,8 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
     }
 
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const domEl = domRef.current;
+    if (!canvas || !domEl) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -187,35 +197,24 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
 
+    const box = measureFlip(W, H);
+    if (!box) {
+      onComplete();
+      return;
+    }
+
+    // Lock the cloned DOM wordmark to the exact masthead <h1> coordinates & font size.
+    domEl.style.left = `${box.h1Left}px`;
+    domEl.style.top = `${box.h1Top}px`;
+    domEl.style.fontSize = `${box.fontPx}px`;
+    domEl.style.opacity = "0";
+    domEl.style.transform = `translate3d(${box.dx0}px, ${box.dy0}px, 0) scale(${box.centerScale})`;
+
     const style = getComputedStyle(document.documentElement);
     const ink = style.getPropertyValue("--ink").trim() || "#1d1d1f";
     const red = style.getPropertyValue("--red").trim() || "#ff3b30";
 
-    const { particles, metrics } = sampleParticles(W, H);
-
-    // Measure exact DOM alphabetic baseline (bottom of .wm-dot) & left edge of <h1>.
-    const target: TargetLayout = {
-      startX: metrics.startX,
-      baselineY: metrics.baselineY,
-      scale: 0.5,
-    };
-    const measureTarget = () => {
-      window.scrollTo({ top: 0, behavior: "auto" });
-      const el = document.querySelector<HTMLElement>('[data-intro-target="wordmark"]');
-      if (!el) return;
-      const h1Rect = el.getBoundingClientRect();
-      const dotEl = el.querySelector<HTMLElement>(".wm-dot");
-      const targetFontPx = parseFloat(getComputedStyle(el).fontSize) || 34;
-      target.scale = targetFontPx / metrics.fontPx;
-      target.startX = h1Rect.left;
-      // Because .wm-dot sits flush on the CSS alphabetic baseline, dotRect.bottom === exact baseline Y.
-      if (dotEl) {
-        target.baselineY = dotEl.getBoundingClientRect().bottom;
-      } else {
-        target.baselineY = h1Rect.top + h1Rect.height * 0.82;
-      }
-    };
-    measureTarget();
+    const particles = sampleParticles(W, H, box);
 
     const start = performance.now();
     let raf = 0;
@@ -251,47 +250,35 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
         ctx.globalAlpha = 1;
       }
 
+      // Cross-fade into the real DOM wordmark at exact center, then FLIP-glide to (0, 0, scale 1).
       if (elapsed >= REVEAL_MS) {
         const textAlpha = Math.min(1, (elapsed - REVEAL_MS) / 320);
-        let curStartX = metrics.startX;
-        let curBaselineY = metrics.baselineY;
-        let curScale = 1;
-        let outAlpha = textAlpha;
-
-        if (elapsed >= FLY_AT_MS) {
+        if (elapsed < FLY_AT_MS) {
+          domEl.style.opacity = textAlpha.toFixed(3);
+        } else {
           if (!flyTriggered) {
             flyTriggered = true;
-            measureTarget();
             setPhase("fly");
             onFlyStart?.();
           }
           const ft = Math.min(1, (elapsed - FLY_AT_MS) / FLY_DURATION_MS);
-          // Smooth exponential-like quintic ease-out so the wordmark glides naturally to a gentle stop.
+          // Smooth quartic ease-out settles naturally to exact (0, 0, scale 1) with zero overshoot.
           const fe = 1 - Math.pow(1 - ft, 4.2);
-          curStartX = metrics.startX + (target.startX - metrics.startX) * fe;
-          curBaselineY = metrics.baselineY + (target.baselineY - metrics.baselineY) * fe;
-          curScale = 1 + (target.scale - 1) * fe;
+          const curDx = box.dx0 * (1 - fe);
+          const curDy = box.dy0 * (1 - fe);
+          const curScale = 1 + (box.centerScale - 1) * (1 - fe);
+
+          domEl.style.opacity = "1";
+          domEl.style.transform =
+            ft >= 1
+              ? "translate3d(0px, 0px, 0) scale(1)"
+              : `translate3d(${curDx.toFixed(2)}px, ${curDy.toFixed(2)}px, 0) scale(${curScale.toFixed(5)})`;
 
           if (ft >= 1 && !landedTriggered) {
             landedTriggered = true;
             setPhase("landed");
             onLanded?.();
           }
-          if (landedTriggered) {
-            const after = elapsed - (FLY_AT_MS + FLY_DURATION_MS);
-            outAlpha = Math.max(0, 1 - after / 220);
-          }
-        }
-
-        if (outAlpha > 0.01) {
-          ctx.save();
-          ctx.globalAlpha = outAlpha;
-          // Anchor transform directly on (startX, baselineY) so landing matches DOM baseline to <0.5px.
-          ctx.translate(curStartX, curBaselineY);
-          ctx.scale(curScale, curScale);
-          ctx.translate(-metrics.startX, -metrics.baselineY);
-          drawWordmark(ctx, metrics, ink, red);
-          ctx.restore();
         }
       }
 
@@ -327,6 +314,9 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
       title="Click anywhere to skip"
     >
       <canvas ref={canvasRef} className="intro-canvas" aria-hidden />
+      <div ref={domRef} className="intro-dom-wordmark" aria-hidden>
+        Consensus<span className="wm-dot" />Lab
+      </div>
     </div>
   );
 }
