@@ -194,12 +194,12 @@ export class ChainScene {
         this.scene.add(obj.group);
         this.blocks.set(b.id, obj);
       }
-      // drop-in: the card flips down onto the lane and settles
-      const t = this.reduced ? 1 : Math.min(1, b.age / 420);
-      const e = 1 - Math.pow(1 - t, 3);
-      obj.group.position.set(b.x, -b.y + (1 - e) * 26, 0);
-      obj.group.rotation.x = (1 - e) * (-Math.PI / 2.2);
-      obj.group.scale.setScalar(0.85 + 0.15 * e);
+      // drop-in: gentle quartic ease-out onto the lane
+      const t = this.reduced ? 1 : Math.min(1, b.age / 520);
+      const e = 1 - Math.pow(1 - t, 4);
+      obj.group.position.set(b.x, -b.y + (1 - e) * 24, 0);
+      obj.group.rotation.x = (1 - e) * (-Math.PI / 2.4);
+      obj.group.scale.setScalar(0.88 + 0.12 * e);
     }
     for (const [id, obj] of this.blocks) {
       if (!seen.has(id)) {

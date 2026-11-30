@@ -36,6 +36,7 @@
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, "IBM Plex Mono", Menlo, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-glide: cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 :root[data-theme="dark"] {
@@ -84,6 +85,7 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background 0.32s var(--ease), color 0.32s var(--ease);
 }
 
 h1,
@@ -142,6 +144,9 @@ h3 {
 .app.intro-hidden {
   opacity: 0;
   pointer-events: none;
+}
+.app [data-intro-target="wordmark"] {
+  transition: opacity 0.24s var(--ease);
 }
 .app.intro-flying [data-intro-target="wordmark"] {
   opacity: 0;
@@ -226,6 +231,7 @@ h3 {
   border-radius: var(--radius);
   box-shadow: var(--panel-highlight), var(--shadow);
   padding: 14px 18px 16px;
+  transition: background 0.32s var(--ease), border-color 0.32s var(--ease), box-shadow 0.32s var(--ease);
 }
 .panel p {
   margin: 0 0 10px;
@@ -577,29 +583,18 @@ h3 {
 .stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 356px);
-  gap: 10px 20px;
-  align-items: start;
+  gap: 12px 20px;
+  align-items: stretch;
 }
 .col-chain,
 .col-side {
   min-width: 0;
-}
-.stage .shead {
-  border-bottom: none;
-  margin-bottom: 8px;
-  padding-bottom: 0;
-}
-.col-side {
   display: flex;
   flex-direction: column;
-  align-self: stretch;
-}
-.col-side .guide {
-  flex: 1;
 }
 .stage .legend {
   grid-column: 1 / -1;
-  margin: 2px 0 0;
+  margin: 0;
 }
 
 /* asymmetric bottom row: compact Waiting Room on left, wide readable Event Log on right */
@@ -694,6 +689,17 @@ h3 {
   font-size: 12.5px;
   pointer-events: none;
   z-index: 3;
+  animation: blockCardIn 0.22s var(--ease) both;
+}
+@keyframes blockCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 .block-card.pinned {
   pointer-events: auto;
@@ -801,6 +807,7 @@ h3 {
   grid-template-columns: 38px 1fr;
   gap: 10px;
   padding: 12px 0;
+  transition: opacity 0.35s var(--ease);
 }
 .step + .step {
   border-top: 1px solid var(--border);
@@ -914,6 +921,7 @@ h3 {
   background: var(--surface-2);
   border: 1px solid var(--border);
   min-width: 0;
+  transition: background 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease);
 }
 .wallet-head {
   display: flex;
@@ -1181,7 +1189,7 @@ h3 {
 }
 
 .tour-leader {
-  transition: opacity 0.2s var(--ease);
+  transition: opacity 0.3s var(--ease);
 }
 .tour-leader line {
   stroke: var(--ink);
@@ -1189,11 +1197,12 @@ h3 {
   stroke-linecap: round;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: lineDraw 0.48s var(--ease) 0.1s forwards;
+  animation: lineDraw 0.65s var(--ease-glide) 0.22s forwards;
 }
 .tour-leader .tour-anchor {
   fill: var(--ink);
-  animation: tourFadeIn 0.34s var(--ease) both;
+  opacity: 0;
+  animation: tourFadeIn 0.4s var(--ease) 0.2s forwards;
 }
 .tour-leader.red line {
   stroke: var(--red);
@@ -1219,14 +1228,10 @@ h3 {
     0 0 0 4px rgba(29, 29, 31, 0.12),
     0 10px 32px rgba(0, 0, 0, 0.18);
   transition:
-    left 0.54s var(--ease),
-    top 0.54s var(--ease),
-    width 0.54s var(--ease),
-    height 0.54s var(--ease),
-    opacity 0.36s var(--ease),
-    border-color 0.36s var(--ease),
-    box-shadow 0.36s var(--ease);
-  animation: ringPulse 2.4s ease-in-out infinite;
+    opacity 0.4s var(--ease),
+    border-color 0.45s var(--ease),
+    box-shadow 0.45s var(--ease);
+  animation: ringPulse 2.6s ease-in-out infinite;
 }
 .tour-ring.hidden {
   opacity: 0;
@@ -1264,13 +1269,13 @@ h3 {
     0 20px 50px rgba(0, 0, 0, 0.18);
   padding: 18px 20px 16px;
   transition:
-    left 0.54s var(--ease),
-    top 0.54s var(--ease),
-    width 0.54s var(--ease),
-    opacity 0.32s var(--ease),
-    transform 0.32s var(--ease),
-    border-color 0.36s var(--ease);
-  animation: cardEnter 0.38s var(--ease) both;
+    left 0.88s var(--ease-glide),
+    top 0.88s var(--ease-glide),
+    width 0.88s var(--ease-glide),
+    opacity 0.36s var(--ease),
+    transform 0.36s var(--ease),
+    border-color 0.45s var(--ease);
+  animation: cardEnter 0.42s var(--ease) both;
 }
 .tour-card.red {
   border-color: var(--red);
@@ -1301,6 +1306,7 @@ h3 {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-2);
+  transition: color 0.35s var(--ease);
 }
 .tour-card.red .tour-section {
   color: var(--red);
@@ -1322,7 +1328,7 @@ h3 {
   border-radius: var(--radius-xs);
   padding: 3px 10px;
   cursor: pointer;
-  transition: color 0.14s, background 0.14s;
+  transition: color 0.18s var(--ease), background 0.18s var(--ease);
 }
 .tour-skip:hover {
   color: var(--ink);
@@ -1335,6 +1341,7 @@ h3 {
   font-weight: 700;
   letter-spacing: -0.024em;
   margin: 0 0 10px;
+  animation: tourFadeIn 0.42s var(--ease) both;
 }
 
 .tour-body {
@@ -1346,7 +1353,7 @@ h3 {
 .tour-word {
   display: inline;
   opacity: 0;
-  transition: opacity 0.38s var(--ease);
+  transition: opacity 0.42s var(--ease);
 }
 .tour-word.shown {
   opacity: 1;
@@ -1366,7 +1373,7 @@ h3 {
   line-height: 1.62;
   opacity: 0;
   transform: translateY(5px);
-  transition: opacity 0.36s var(--ease), transform 0.36s var(--ease);
+  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
 }
 .tour-checklist.instant {
   transition: none;
@@ -1398,7 +1405,7 @@ h3 {
   height: 6px;
   border-radius: 999px;
   background: var(--border-strong);
-  transition: width 0.45s var(--ease), background 0.4s var(--ease);
+  transition: width 0.6s var(--ease-glide), background 0.5s var(--ease);
 }
 .tour-dots i.done {
   background: var(--ink-2);
@@ -1555,4 +1562,51 @@ h3 {
 
 .gl-host {
   pointer-events: none;
+}
+
+/* --------------------------------------------------------- full-screen reversal shockwave */
+
+.reversal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.reversal-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.reversal-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--red);
+  will-change: transform, opacity, filter;
+  user-select: none;
+}
+.reversal-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(42px, 7.6vw, 108px);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 8px 36px rgba(255, 59, 48, 0.28);
+}
+.reversal-sub {
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: clamp(13px, 1.5vw, 20px);
+  letter-spacing: 0.08em;
+  opacity: 0.82;
 }

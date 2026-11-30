@@ -95,9 +95,9 @@ export function drawChain(
   selectedId: string | null,
 ): void {
   const { bg, fg } = L;
-  // ---- camera: keep the newest block (and the block being mined) in view
+  // ---- camera: frame-rate-independent exponential glide keeping newest block in view
   const targetCam = Math.max(-40, (f.focusCol + 1) * COL_W - (W - BIG.w - 40));
-  view.camX += (targetCam - view.camX) * Math.min(1, dt * 0.004);
+  view.camX += (targetCam - view.camX) * (1 - Math.exp(-dt * 0.0045));
   const sx = (col: number) => col * COL_W - view.camX + 30;
 
   const minCol = Math.floor((view.camX - 200) / COL_W);
@@ -108,12 +108,12 @@ export function drawChain(
 
   const visible = f.placed.filter((p) => p.col >= minCol && p.col <= maxCol && p.lane <= MAX_SIDE_LANES);
 
-  // ---- animated y (blocks slide between lanes on a reorg)
+  // ---- animated y (blocks glide smoothly between lanes on a reorg)
   const pos = new Map<string, { x: number; y: number }>();
   for (const p of visible) {
     const target = laneY(p.lane);
     const prev = view.yById.get(p.block.id);
-    const y = prev === undefined ? target : prev + (target - prev) * Math.min(1, dt * 0.006);
+    const y = prev === undefined ? target : prev + (target - prev) * (1 - Math.exp(-dt * 0.0065));
     view.yById.set(p.block.id, y);
     if (!view.bornAt.has(p.block.id)) view.bornAt.set(p.block.id, realNow);
     pos.set(p.block.id, { x: sx(p.col), y });

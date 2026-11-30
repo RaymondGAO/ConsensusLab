@@ -28,15 +28,15 @@ const VERT = /* glsl */ `
     // crisp high-speed ripple ring sweeping across the grid when a block is mined
     float age = uTime - uRipple.z;
     float ring = 0.0;
-    if (age > 0.0 && age < 2.1) {
-      float r = age * 720.0;
+    if (age > 0.0 && age < 2.8) {
+      float r = age * 740.0;
       float dist = length(p.xy - uRipple.xy);
-      ring = exp(-pow((dist - r) / 18.0, 2.0)) * (1.0 - age / 2.1);
+      ring = exp(-pow((dist - r) / 22.0, 2.0)) * (1.0 - age / 2.8);
     }
-    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring * 1.35, 0.0, 1.0);
+    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring * 1.45, 0.0, 1.0);
     p.xy -= d * pull * 0.08;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (1.5 + vLift * 2.8 + ring * 3.4) * uPx;
+    gl_PointSize = (1.5 + vLift * 2.8 + ring * 3.8) * uPx;
   }
 `;
 
@@ -160,10 +160,10 @@ export function Backdrop({ sim }: { sim: SimController }) {
           uniforms.uRipple.value.set(W * 0.42 + Math.random() * W * 0.2, -H * 0.4, t);
         } else if (e.kind === "reversed" || (e.kind === "reorg" && e.depth >= 2)) {
           uniforms.uRipple.value.set(W / 2, -H / 2, t);
-          redUntil = t + 2.2;
+          redUntil = t + 2.8;
         }
       }
-      uniforms.uRedAmt.value = t < redUntil ? (redUntil - t) / 2.2 : 0;
+      uniforms.uRedAmt.value = t < redUntil ? (redUntil - t) / 2.8 : 0;
 
       if (!reduced) {
         for (const s of squares) {

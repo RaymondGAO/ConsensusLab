@@ -32,7 +32,6 @@ export function Mempool({ sim }: { sim: SimController }) {
         n="05"
         title="Waiting Room"
         id="mempool-title"
-        filled={false}
         meta={`${pending.length} pending`}
       />
       <ul className="txlist">

@@ -14,6 +14,7 @@ import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
 import { IntroSplash } from "./components/IntroSplash";
 import { OnboardingTour } from "./components/OnboardingTour";
+import { ReversalOverlay } from "./components/ReversalOverlay";
 import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
 import { AttackGuide } from "./panels/AttackGuide";
 import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
@@ -300,11 +301,11 @@ export default function App() {
         </section>
 
         <main ref={stageRef} className="stage">
-          <section className="col-chain" aria-labelledby="chain-title" data-tour="chain">
+          <section className="panel col-chain" aria-labelledby="chain-title" data-tour="chain">
             <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" />
             <ChainCanvas sim={sim} />
           </section>
-          <section className="col-side" aria-labelledby="guide-title" data-tour="attack">
+          <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
             <SectionHead n="03" title="51% Attack" id="guide-title" meta={attackMeta(sim)} />
             <AttackGuide
               sim={sim}
@@ -334,6 +335,7 @@ export default function App() {
         </footer>
       </div>
 
+      <ReversalOverlay sim={sim} />
       <IntroSplash open={introOpen} onFlyStart={handleIntroFlyStart} onLanded={handleIntroLanded} onComplete={handleIntroComplete} />
       <OnboardingTour open={tourOpen} onFinish={finishTour} />
     </>

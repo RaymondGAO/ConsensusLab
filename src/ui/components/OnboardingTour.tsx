@@ -1,9 +1,9 @@
 /**
  * Interactive onboarding tour with persistent morphing card & spotlight:
  *
- * - The spotlight ring, SVG mask cutout, floating card, and progress dots
- *   stay mounted across every step so they smoothly glide and morph into
- *   the next target's position and shape (never abruptly disappearing).
+ * - The SVG spotlight cutout, highlight ring, floating card, and progress dots
+ *   stay mounted across every step and glide smoothly in lockstep (0.88s) into
+ *   the next target's position and shape — zero abrupt snapping.
  * - Document-space positioning guarantees physically 0ms lag when scrolling,
  *   paired with scroll clamping so neither spotlight nor card leaves the screen.
  * - First click while words are revealing snaps all words to 100% instantly;
@@ -129,6 +129,7 @@ interface Props {
 const WORD_MS = 60;
 const PAD = 10;
 const GAP = 28;
+const GLIDE_MS = 880;
 
 export function OnboardingTour({ open, onFinish }: Props) {
   const maskId = useId();
@@ -138,6 +139,8 @@ export function OnboardingTour({ open, onFinish }: Props) {
   const [visibleWords, setVisibleWords] = useState(0);
   const [instantReveal, setInstantReveal] = useState(false);
   const [docRect, setDocRect] = useState<DocRect | null>(null);
+  const [animRect, setAnimRect] = useState<DocRect | null>(null);
+  const animRectRef = useRef<DocRect | null>(null);
   const [docSize, setDocSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight, scrollY: window.scrollY });
   const [cardH, setCardH] = useState(260);
@@ -158,8 +161,44 @@ export function OnboardingTour({ open, onFinish }: Props) {
       setClosing(false);
       setInstantReveal(reduced);
       setVisibleWords(reduced ? TOUR_STEPS[0].body.split(" ").length : 0);
+      animRectRef.current = null;
+      setAnimRect(null);
     }
   }, [open, reduced]);
+
+  // Smoothly interpolate the SVG spotlight cutout & highlight ring in lockstep (0.88s).
+  useEffect(() => {
+    if (!open) return;
+    if (!docRect) {
+      animRectRef.current = null;
+      setAnimRect(null);
+      return;
+    }
+    const from = animRectRef.current;
+    if (!from || reduced) {
+      animRectRef.current = docRect;
+      setAnimRect(docRect);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / GLIDE_MS);
+      // Matches CSS cubic-bezier(0.19, 1, 0.22, 1) gentle exponential ease-out.
+      const e = 1 - Math.pow(1 - p, 4.2);
+      const next: DocRect = {
+        left: from.left + (docRect.left - from.left) * e,
+        top: from.top + (docRect.top - from.top) * e,
+        width: from.width + (docRect.width - from.width) * e,
+        height: from.height + (docRect.height - from.height) * e,
+      };
+      animRectRef.current = next;
+      setAnimRect(next);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [open, docRect, reduced]);
 
   // Word-by-word reveal timer for the active step.
   useEffect(() => {
@@ -208,8 +247,6 @@ export function OnboardingTour({ open, onFinish }: Props) {
   }, [step.target]);
 
   // Measure target & smoothly scroll to center the combined [target + card] pair.
-  // Because the card and ring stay mounted in document space, they morph smoothly
-  // to their new coordinates simultaneously with the gentle scroll.
   useLayoutEffect(() => {
     if (!open) return;
     setInstantReveal(reduced);
@@ -365,7 +402,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
     window.setTimeout(() => {
       setClosing(false);
       onFinish();
-    }, reduced ? 0 : 280);
+    }, reduced ? 0 : 340);
   }, [closing, onFinish, reduced]);
 
   const advance = useCallback(() => {
@@ -401,6 +438,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
   if (!open) return null;
 
   const isRed = step.accent === "red";
+  const cutout = animRect ?? docRect;
 
   return (
     <div
@@ -415,12 +453,12 @@ export function OnboardingTour({ open, onFinish }: Props) {
         <defs>
           <mask id={maskId}>
             <rect x={0} y={0} width={docSize.w} height={docSize.h} fill="white" />
-            {docRect && (
+            {cutout && (
               <rect
-                x={docRect.left}
-                y={docRect.top}
-                width={docRect.width}
-                height={docRect.height}
+                x={cutout.left}
+                y={cutout.top}
+                width={cutout.width}
+                height={cutout.height}
                 rx={12}
                 ry={12}
                 fill="black"
@@ -458,16 +496,16 @@ export function OnboardingTour({ open, onFinish }: Props) {
         )}
       </svg>
 
-      {/* Persistent morphing spotlight ring — smoothly glides & resizes across steps */}
+      {/* Spotlight ring locked to the exact same interpolated rect as the SVG cutout */}
       <div
-        className={`tour-ring ${isRed ? "red" : ""} ${docRect ? "shown" : "hidden"}`}
+        className={`tour-ring ${isRed ? "red" : ""} ${cutout ? "shown" : "hidden"}`}
         style={
-          docRect
+          cutout
             ? {
-                left: docRect.left,
-                top: docRect.top,
-                width: docRect.width,
-                height: docRect.height,
+                left: cutout.left,
+                top: cutout.top,
+                width: cutout.width,
+                height: cutout.height,
               }
             : {
                 left: placement.cardLeft,
@@ -479,7 +517,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
         aria-hidden
       />
 
-      {/* Persistent morphing explanation card — stays on screen and smoothly glides/resizes */}
+      {/* Persistent morphing explanation card — smoothly glides & resizes at 0.88s */}
       <div
         ref={cardRef}
         className={`tour-card ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
@@ -507,7 +545,9 @@ export function OnboardingTour({ open, onFinish }: Props) {
           </div>
         </div>
 
-        <h3 className="tour-title">{step.title}</h3>
+        <h3 key={`title-${step.id}`} className="tour-title">
+          {step.title}
+        </h3>
 
         <p className={`tour-body ${instantReveal ? "instant" : ""}`}>
           {words.map((word, i) => (

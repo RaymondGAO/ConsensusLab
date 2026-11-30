@@ -183,28 +183,25 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: Theme, W: number, realNow: number) {
   let y = 40; // under the ruler
   for (const e of sim.fx) {
-    if (e.kind !== "reorg" && e.kind !== "reversed") continue;
+    // Full-screen ReversalOverlay handles "reversed"; canvas keeps routine 2+ block reorg notices.
+    if (e.kind !== "reorg" || e.depth < 2) continue;
     const age = realNow - e.realT;
-    const life = e.kind === "reversed" ? 4000 : 2200;
+    const life = 2200;
     if (age > life) continue;
-    if (e.kind === "reorg" && e.depth < 2) continue; // 1-block reorgs are routine
-    const alpha = age < 120 ? age / 120 : age > life - 400 ? (life - age) / 400 : 1;
-    const text =
-      e.kind === "reversed"
-        ? "■ Payment reversed — the attacker's longer chain replaced history"
-        : `□ Chain switched — ${e.depth} blocks thrown away`;
+    const alpha = age < 160 ? age / 160 : age > life - 480 ? (life - age) / 480 : 1;
+    const text = `□ Chain switched — ${e.depth} blocks thrown away`;
     ctx.font = `700 12px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = theme.ink;
     ctx.fillRect(x + 5, y + 5, w, 30);
-    ctx.fillStyle = e.kind === "reversed" ? theme.red : theme.paper;
+    ctx.fillStyle = theme.paper;
     ctx.fillRect(x, y, w, 30);
     ctx.strokeStyle = theme.ink;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, 28);
-    ctx.fillStyle = e.kind === "reversed" ? "#ffffff" : theme.ink;
+    ctx.fillStyle = theme.ink;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, W / 2, y + 15);

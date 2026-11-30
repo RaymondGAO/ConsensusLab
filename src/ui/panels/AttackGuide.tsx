@@ -47,7 +47,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
   };
 
   return (
-    <div className="panel guide">
+    <>
       <p className="lede">
         {attacker} pays {victimLabel}, then secretly builds a longer chain where that payment never happened.
       </p>
@@ -130,7 +130,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         </Step>
       </ol>
       {note && <p className="hint warn">{note}</p>}
-    </div>
+    </>
   );
 }
 
