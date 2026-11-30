@@ -132,9 +132,9 @@ interface Props {
   onFinish: () => void;
 }
 
-const WORD_MS = 28;
-const EXIT_MS = 220;
-const PAD = 8;
+const WORD_MS = 60;
+const EXIT_MS = 240;
+const PAD = 10;
 
 export function OnboardingTour({ open, onFinish }: Props) {
   const maskId = useId();
@@ -264,8 +264,8 @@ export function OnboardingTour({ open, onFinish }: Props) {
   if (!open) return null;
 
   // Compute smart floating card position + SVG leader line geometry.
-  const cardW = Math.min(390, vp.w - 32);
-  const estCardH = step.checklist ? 320 : 210;
+  const cardW = Math.min(step.target ? 460 : 520, vp.w - 32);
+  const estCardH = step.checklist ? 390 : 255;
   let cardLeft = (vp.w - cardW) / 2;
   let cardTop = Math.max(24, (vp.h - estCardH) / 2);
   let leader: { x1: number; y1: number; mx: number; my: number; x2: number; y2: number } | null = null;

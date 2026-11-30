@@ -8,10 +8,11 @@
  *   [ 05 Waiting Room (narrow) ] [ 06 Event Log (wide)    ]
  *   [ Developer View (collapsible)                        ]
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PoWConfig } from "../engine/protocols/pow";
 import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
+import { IntroSplash } from "./components/IntroSplash";
 import { OnboardingTour } from "./components/OnboardingTour";
 import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
 import { AttackGuide } from "./panels/AttackGuide";
@@ -73,7 +74,7 @@ function initialTheme(): ThemeName {
   return "light";
 }
 
-function shouldShowTourOnLoad(): boolean {
+function isFirstVisit(): boolean {
   try {
     return localStorage.getItem("cl-tour-done") !== "1";
   } catch {
@@ -85,7 +86,14 @@ export default function App() {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
-  const [tourOpen, setTourOpen] = useState(shouldShowTourOnLoad);
+  // First visit plays the particle intro splash, then opens the guided tour.
+  const [introOpen, setIntroOpen] = useState(isFirstVisit);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [showMiniBar, setShowMiniBar] = useState(false);
+
+  const controlsRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+
   const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
   const [speedV, setSpeedV] = useState(() => fromBps(BPS_DEFAULT));
   const bps = toBps(speedV);
@@ -103,15 +111,32 @@ export default function App() {
     }
   }, [theme]);
 
-  // Keep simulation paused whenever the onboarding tour is open.
+  // Keep simulation paused during the intro splash or onboarding tour.
   useEffect(() => {
-    if (tourOpen && sim.running) {
+    if ((introOpen || tourOpen) && sim.running) {
       sim.running = false;
       refresh();
     }
-  }, [tourOpen, sim, refresh]);
+  }, [introOpen, tourOpen, sim, refresh]);
 
-  const finishTour = () => {
+  // Show floating mini control pill whenever 01 Controls scrolls out of view.
+  useEffect(() => {
+    const el = controlsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setShowMiniBar(!entry.isIntersecting),
+      { threshold: 0.05 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroOpen(false);
+    setTourOpen(true);
+  }, []);
+
+  const finishTour = useCallback(() => {
     setTourOpen(false);
     try {
       localStorage.setItem("cl-tour-done", "1");
@@ -120,12 +145,27 @@ export default function App() {
     }
     // Keep simulation paused so the user presses Play themselves.
     refresh();
-  };
+  }, [refresh]);
 
   const openTour = () => {
     sim.running = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setTourOpen(true);
     refresh();
+  };
+
+  const togglePlay = () => {
+    const starting = !sim.running;
+    sim.running = starting;
+    refresh();
+    if (starting) {
+      // Smoothly scroll so 02 Chain, 03 51% Attack, and 04 Wallets fill the viewport.
+      stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const scrollToControls = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const height = sim.engine.headOf(0)?.height ?? 0;
@@ -145,10 +185,34 @@ export default function App() {
   return (
     <>
       <Backdrop sim={sim} />
-      <div className="app">
+
+      {/* Floating mini control pill when 01 Controls is scrolled above the viewport */}
+      <div className={`mini-bar ${showMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
+        <TermButton variant="primary" onClick={togglePlay}>
+          {sim.running ? "‖ Pause" : "▶ Play"}
+        </TermButton>
+        <TermButton
+          onClick={() => {
+            sim.stepBlock();
+            refresh();
+          }}
+        >
+          ▸| Next
+        </TermButton>
+        <TermButton variant="ghost" onClick={() => reset()}>
+          ↺ Reset
+        </TermButton>
+        <span className="mini-divider" aria-hidden />
+        <span className="mini-stat mono">#{String(height).padStart(3, "0")}</span>
+        <TermButton variant="ghost" onClick={scrollToControls}>
+          ↑ Controls
+        </TermButton>
+      </div>
+
+      <div className={`app ${introOpen ? "intro-hidden" : ""}`}>
         <header className="masthead">
           <div className="wordmark">
-            <h1>
+            <h1 data-intro-target="wordmark">
               Consensus<span className="wm-sq" aria-hidden />Lab
             </h1>
             <p>
@@ -181,17 +245,11 @@ export default function App() {
           </div>
         </header>
 
-        <section className="panel controls" aria-labelledby="controls-title" data-tour="controls">
+        <section ref={controlsRef} className="panel controls" aria-labelledby="controls-title" data-tour="controls">
           <SectionHead n="01" title="Controls" id="controls-title" meta={sim.running ? "Running" : "Paused"} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
-              <TermButton
-                variant="primary"
-                onClick={() => {
-                  sim.running = !sim.running;
-                  refresh();
-                }}
-              >
+              <TermButton variant="primary" onClick={togglePlay}>
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
               <TermButton
@@ -238,7 +296,7 @@ export default function App() {
           </div>
         </section>
 
-        <main className="stage">
+        <main ref={stageRef} className="stage">
           <section className="col-chain" aria-labelledby="chain-title" data-tour="chain">
             <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" />
             <ChainCanvas sim={sim} />
@@ -273,6 +331,7 @@ export default function App() {
         </footer>
       </div>
 
+      <IntroSplash open={introOpen} onComplete={handleIntroComplete} />
       <OnboardingTour open={tourOpen} onFinish={finishTour} />
     </>
   );

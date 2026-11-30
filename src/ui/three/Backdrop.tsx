@@ -25,13 +25,13 @@ const VERT = /* glsl */ `
     // pull gently toward the pointer
     vec2 d = p.xy - uMouse;
     float pull = exp(-dot(d, d) / 26000.0);
-    // ripple ring expanding from the last event
+    // ripple ring expanding gently from the last event
     float age = uTime - uRipple.z;
     float ring = 0.0;
-    if (age > 0.0 && age < 2.4) {
-      float r = age * 520.0;
+    if (age > 0.0 && age < 3.4) {
+      float r = age * 240.0;
       float dist = length(p.xy - uRipple.xy);
-      ring = exp(-pow((dist - r) / 26.0, 2.0)) * (1.0 - age / 2.4);
+      ring = exp(-pow((dist - r) / 30.0, 2.0)) * (1.0 - age / 3.4);
     }
     vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring, 0.0, 1.0);
     p.xy -= d * pull * 0.08;
@@ -84,7 +84,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
       uInk: { value: new THREE.Color(css("--ink", "#0b0b0b")) },
       uRed: { value: new THREE.Color(css("--red", "#e10600")) },
       uRedAmt: { value: 0 },
-      uAlpha: { value: 0.55 },
+      uAlpha: { value: 0.68 },
     };
     const material = new THREE.ShaderMaterial({
       vertexShader: VERT,
@@ -130,7 +130,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
         const size = 40 + ((i * 53) % 120);
         s.scale.set(size, size, 1);
         s.position.set(((i * 0.618 + 0.11) % 1) * W, -((i * 0.382 + 0.27) % 1) * H, 0);
-        s.userData = { vx: ((i % 3) - 1) * 6, vy: (((i + 1) % 3) - 1) * 4, spin: (i % 2 ? 1 : -1) * (0.05 + i * 0.01) };
+        s.userData = { vx: ((i % 3) - 1) * 3.2, vy: (((i + 1) % 3) - 1) * 2.2, spin: (i % 2 ? 1 : -1) * (0.025 + i * 0.005) };
         squares.push(s);
         scene.add(s);
       }

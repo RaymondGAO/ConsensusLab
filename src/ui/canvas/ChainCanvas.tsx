@@ -63,7 +63,9 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
     const resize = () => {
       cssW = wrap.clientWidth;
-      const s = Math.max(0.62, Math.min(1, cssW / 900));
+      // Fit cleanly inside a laptop viewport alongside the Wallets strip.
+      const maxH = Math.max(400, Math.min(540, window.innerHeight - 255));
+      const s = Math.max(0.62, Math.min(1, cssW / 900, maxH / DESIGN_H));
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;
@@ -112,8 +114,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const dpr = window.devicePixelRatio || 1;
       const W = cssW / s;
       for (const c of [ctx, bgCtx]) c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
-      bgCtx.fillStyle = theme.paper;
-      bgCtx.fillRect(0, 0, W, DESIGN_H);
+      bgCtx.clearRect(0, 0, W, DESIGN_H);
       ctx.clearRect(0, 0, W, DESIGN_H);
 
       const layers: Layers = { bg: bgCtx, fg: ctx, gl: !!gl };
