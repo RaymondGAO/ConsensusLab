@@ -25,18 +25,18 @@ const VERT = /* glsl */ `
     // pull gently toward the pointer
     vec2 d = p.xy - uMouse;
     float pull = exp(-dot(d, d) / 26000.0);
-    // ripple ring expanding gently from the last event
+    // crisp high-speed ripple ring sweeping across the grid when a block is mined
     float age = uTime - uRipple.z;
     float ring = 0.0;
-    if (age > 0.0 && age < 3.4) {
-      float r = age * 240.0;
+    if (age > 0.0 && age < 2.1) {
+      float r = age * 720.0;
       float dist = length(p.xy - uRipple.xy);
-      ring = exp(-pow((dist - r) / 30.0, 2.0)) * (1.0 - age / 3.4);
+      ring = exp(-pow((dist - r) / 18.0, 2.0)) * (1.0 - age / 2.1);
     }
-    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring, 0.0, 1.0);
+    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring * 1.35, 0.0, 1.0);
     p.xy -= d * pull * 0.08;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (1.4 + vLift * 2.6 + ring * 2.0) * uPx;
+    gl_PointSize = (1.5 + vLift * 2.8 + ring * 3.4) * uPx;
   }
 `;
 
@@ -84,7 +84,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
       uInk: { value: new THREE.Color(css("--ink", "#0b0b0b")) },
       uRed: { value: new THREE.Color(css("--red", "#e10600")) },
       uRedAmt: { value: 0 },
-      uAlpha: { value: 0.68 },
+      uAlpha: { value: 0.78 },
     };
     const material = new THREE.ShaderMaterial({
       vertexShader: VERT,

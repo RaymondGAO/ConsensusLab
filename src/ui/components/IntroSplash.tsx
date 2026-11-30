@@ -25,9 +25,9 @@ interface Particle {
   delay: number;
 }
 
-const GATHER_MS = 860;
-const FLY_MS = 820;
-const TOTAL_MS = 1860;
+const GATHER_MS = 980;
+const FLY_MS = 900;
+const TOTAL_MS = 2080;
 
 export function IntroSplash({ open, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);

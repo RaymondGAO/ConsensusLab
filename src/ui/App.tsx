@@ -74,7 +74,15 @@ function initialTheme(): ThemeName {
   return "light";
 }
 
-function isFirstVisit(): boolean {
+function needsIntroSplash(): boolean {
+  try {
+    return localStorage.getItem("cl-intro-seen") !== "1";
+  } catch {
+    return true;
+  }
+}
+
+function needsOnboardingTour(): boolean {
   try {
     return localStorage.getItem("cl-tour-done") !== "1";
   } catch {
@@ -86,9 +94,9 @@ export default function App() {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
-  // First visit plays the particle intro splash, then opens the guided tour.
-  const [introOpen, setIntroOpen] = useState(isFirstVisit);
-  const [tourOpen, setTourOpen] = useState(false);
+  // Independent first-visit flag for the opening particle splash.
+  const [introOpen, setIntroOpen] = useState(needsIntroSplash);
+  const [tourOpen, setTourOpen] = useState(() => !needsIntroSplash() && needsOnboardingTour());
   const [showMiniBar, setShowMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
@@ -133,7 +141,12 @@ export default function App() {
 
   const handleIntroComplete = useCallback(() => {
     setIntroOpen(false);
-    setTourOpen(true);
+    try {
+      localStorage.setItem("cl-intro-seen", "1");
+    } catch {
+      /* ignore */
+    }
+    if (needsOnboardingTour()) setTourOpen(true);
   }, []);
 
   const finishTour = useCallback(() => {
@@ -158,9 +171,11 @@ export default function App() {
     const starting = !sim.running;
     sim.running = starting;
     refresh();
-    if (starting) {
-      // Smoothly scroll so 02 Chain, 03 51% Attack, and 04 Wallets fill the viewport.
-      stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (starting && stageRef.current) {
+      // Scroll 01 Controls completely out of the top so the mini-bar appears
+      // immediately and 02 Chain, 03 51% Attack, and 04 Wallets fill the screen.
+      const targetY = Math.max(0, window.scrollY + stageRef.current.getBoundingClientRect().top - 12);
+      window.scrollTo({ top: targetY, behavior: "smooth" });
     }
   };
 
