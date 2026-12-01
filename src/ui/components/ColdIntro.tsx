@@ -1,14 +1,15 @@
 /**
  * Loopsii-inspired two-act architectural opening loader adapted for ConsensusLab:
  *
- *   Act 1 (Box Assembly, 0.0s -> 2.2s):
+ *   Act 1 (Box Assembly, 0.0s -> 2.15s):
  *     - Full-viewport Electric Violet curtain (#C4B5FD light / #5227FF dark).
- *     - 4 corner dots fly in from viewport corners (0.10s, 1.1s, power3.inOut, 0.04s stagger).
- *     - 2 full-height vertical lines (0.55s) & 2 full-width horizontal lines (0.65s) grow from center.
- *     - 1px center square frame fades in (1.20s, 0.4s, power2.out).
- *     - Center isometric cube emblem draws via SVG strokeDashoffset (0.90s, 0.7s linear).
- *     - Bottom monospace "000 %" counter climbs to "100 %" (0.30s, 1.9s, power2.inOut)
- *       gated by real document/font readiness.
+ *     - All 4 corner dots fly in simultaneously from viewport corners (0.10s -> 1.10s, power3.inOut).
+ *     - 2 full-height vertical lines (0.50s) & 2 full-width horizontal lines (0.60s) grow from center.
+ *     - 1px center square frame fades in (1.10s, 0.35s, power2.out).
+ *     - Only AFTER the 4 corner dots lock into place, the center isometric cube emblem fades in
+ *       cleanly (zero premature round-cap dots!) and draws via SVG strokeDashoffset (1.14s -> 1.88s).
+ *     - Bottom monospace counter steps through 5 crisp milestones (0 -> 24 -> 58 -> 86 -> 100 %)
+ *       with natural non-padded digits driven by transitions.dev NumberPopIn.
  *
  *   Act 2 (Handoff & Curtain Reveal, 0.0s -> 1.65s):
  *     - Counter fades out (0.00s, 0.3s) & isometric cube emblem reverse-erases (0.00s, 0.47s).
@@ -16,10 +17,9 @@
  *     - Curtain sheet slides upward y: 0 -> -100% (0.60s, 1.0s, power3.inOut).
  *     - Triggers `onRevealStart()` at 0.68s so ShapeGrid, 8,400-particle 3D cube assembly,
  *       StrokeText draw, top bar drop, and HoldButton rise unfold in exact sync.
- *
- * Click anywhere or press Escape to skip immediately. Zero external animation dependencies.
  */
 import { useEffect, useRef, useState } from "react";
+import { NumberPopIn } from "./NumberPopIn";
 
 interface Props {
   active: boolean;
@@ -31,7 +31,6 @@ interface Props {
 const clamp01 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
 const power2In = (t: number) => t * t;
 const power2Out = (t: number) => 1 - (1 - t) * (1 - t);
-const power2InOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const power3InOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const seg = (elapsed: number, start: number, dur: number, ease: (t: number) => number) =>
@@ -39,8 +38,17 @@ const seg = (elapsed: number, start: number, dur: number, ease: (t: number) => n
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+const COUNTER_STEPS: { at: number; value: number }[] = [
+  { at: 0.30, value: 0 },
+  { at: 0.68, value: 24 },
+  { at: 1.08, value: 58 },
+  { at: 1.48, value: 86 },
+  { at: 1.88, value: 100 },
+];
+
 export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }: Props) {
   const [done, setDone] = useState(false);
+  const [displayPct, setDisplayPct] = useState(0);
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -51,7 +59,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
   const lineRightRef = useRef<HTMLDivElement>(null);
   const dotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const counterRef = useRef<HTMLDivElement>(null);
-  const counterValRef = useRef<HTMLSpanElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const svgPathsRef = useRef<(SVGPathElement | null)[]>([]);
 
@@ -81,6 +88,7 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     if (!active) return;
 
     setDone(false);
+    setDisplayPct(0);
     revealedRef.current = false;
     finishedRef.current = false;
 
@@ -106,7 +114,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     const lineLeft = lineLeftRef.current;
     const lineRight = lineRightRef.current;
     const counter = counterRef.current;
-    const counterVal = counterValRef.current;
     const logo = logoRef.current;
     if (
       !sheet ||
@@ -117,7 +124,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       !lineLeft ||
       !lineRight ||
       !counter ||
-      !counterVal ||
       !logo
     ) {
       return;
@@ -130,21 +136,21 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     const sqLeft = (vw - side) / 2;
     const sqTop = (vh - side) / 2;
 
-    // Place centered square & isometric cube emblem
     box.style.left = `${sqLeft}px`;
     box.style.top = `${sqTop}px`;
     box.style.width = `${side}px`;
     box.style.height = `${side}px`;
     box.style.visibility = "visible";
 
+    // Keep logo completely invisible until the 4 corner dots settle (prevents round-cap dots at start)
     const logoSize = Math.round(side * 0.34);
     logo.style.left = `${sqLeft + (side - logoSize) / 2}px`;
     logo.style.top = `${sqTop + (side - logoSize) / 2}px`;
     logo.style.width = `${logoSize}px`;
     logo.style.height = `${logoSize}px`;
+    logo.style.opacity = "0";
     logo.style.visibility = "visible";
 
-    // Measure SVG path lengths for crisp strokeDashoffset draw & reverse erase
     const paths = svgPathsRef.current.filter((p): p is SVGPathElement => Boolean(p));
     const pathLens = paths.map((p) => {
       const len = p.getTotalLength();
@@ -153,7 +159,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       return len;
     });
 
-    // Corner dot starting offsets from viewport corners (40 * sp inset)
     const inset = 40 * sp;
     const dotStarts: [number, number][] = [
       [inset - sqLeft, inset - sqTop],
@@ -162,21 +167,19 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       [inset - sqLeft, vh - inset - (sqTop + side)],
     ];
 
-    // Real readiness gate (fonts + 2 animation frames)
-    let workReady = 0.25;
     let fontsDone = false;
     const fontsPromise = document.fonts?.ready ?? Promise.resolve();
     fontsPromise.then(() => {
       fontsDone = true;
     });
 
-    const ENTER_DUR = 2.25;
+    const ENTER_DUR = 2.18;
     const EXIT_DUR = 1.65;
     let phase: "enter" | "exit" = "enter";
     let phaseStart = performance.now();
+    let lastPctShown = 0;
     let raf = 0;
 
-    // Target handoff rect (measured at the start of Act 2)
     let tgtLeft = sqLeft;
     let tgtTop = sqTop;
     let tgtW = side;
@@ -187,51 +190,59 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       const elapsed = (now - phaseStart) / 1000;
 
       if (phase === "enter") {
-        // Real work readiness smoothly approaches 1.0 once fonts settle
-        const wantWork = fontsDone ? 1 : 0.78;
-        workReady += (wantWork - workReady) * 0.14;
-        if (fontsDone && workReady > 0.992) workReady = 1;
-
-        // 4 corner dots fly in (0.10s, 1.1s, power3.inOut, stagger 0.04s)
+        // All 4 corner dots fly in simultaneously (zero stagger: 0.10s -> 1.10s)
+        const dotT = seg(elapsed, 0.1, 1.0, power3InOut);
         dotRefs.current.forEach((dot, i) => {
           if (!dot) return;
-          const t = seg(elapsed, 0.1 + i * 0.04, 1.1, power3InOut);
-          const x = lerp(dotStarts[i][0], 0, t);
-          const y = lerp(dotStarts[i][1], 0, t);
+          const x = lerp(dotStarts[i][0], 0, dotT);
+          const y = lerp(dotStarts[i][1], 0, dotT);
           dot.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
           dot.style.opacity = "1";
         });
 
-        // 2 vertical lines (0.55s, 1.0s) & 2 horizontal lines (0.65s, 1.0s)
-        const sy = seg(elapsed, 0.55, 1.0, power3InOut);
-        const sx = seg(elapsed, 0.65, 1.0, power3InOut);
+        // 2 vertical lines (0.50s, 0.95s) & 2 horizontal lines (0.60s, 0.95s)
+        const sy = seg(elapsed, 0.5, 0.95, power3InOut);
+        const sx = seg(elapsed, 0.6, 0.95, power3InOut);
         lineLeft.style.transform = `scaleY(${sy.toFixed(5)})`;
         lineRight.style.transform = `scaleY(${sy.toFixed(5)})`;
         lineTop.style.transform = `scaleX(${sx.toFixed(5)})`;
         lineBottom.style.transform = `scaleX(${sx.toFixed(5)})`;
 
-        // 1px square border (1.20s, 0.4s, power2.out)
-        frame.style.opacity = seg(elapsed, 1.2, 0.4, power2Out).toFixed(4);
+        // 1px square border fades in right as dots land (1.10s, 0.35s)
+        frame.style.opacity = seg(elapsed, 1.1, 0.35, power2Out).toFixed(4);
 
-        // Counter fade-in (0.30s, 0.4s) & 000 -> 100 climb (0.30s, 1.9s, power2.inOut)
-        counter.style.opacity = seg(elapsed, 0.3, 0.4, power2Out).toFixed(4);
-        const visProg = seg(elapsed, 0.3, 1.9, power2InOut);
-        const pct = Math.min(Math.round(visProg * 100), Math.round(workReady * 100));
-        counterVal.textContent = String(pct).padStart(3, "0");
+        // Counter fade-in & 5-step milestone pops (0 -> 24 -> 58 -> 86 -> 100)
+        counter.style.opacity = seg(elapsed, 0.25, 0.35, power2Out).toFixed(4);
+        let nextPct = 0;
+        for (const step of COUNTER_STEPS) {
+          if (elapsed >= step.at) {
+            // Gate the final 100 milestone on fonts readiness
+            if (step.value === 100 && !fontsDone) break;
+            nextPct = step.value;
+          }
+        }
+        if (nextPct !== lastPctShown) {
+          lastPctShown = nextPct;
+          setDisplayPct(nextPct);
+        }
 
-        // Center isometric cube emblem linear stroke draw (0.90s, 0.70s)
-        const logoDraw = clamp01((elapsed - 0.9) / 0.7);
-        paths.forEach((p, idx) => {
-          p.style.strokeDashoffset = `${(pathLens[idx] * (1 - logoDraw)).toFixed(2)}`;
-        });
+        // Isometric cube appears cleanly ONLY after the 4 corner dots settle (1.14s -> 1.88s)
+        if (elapsed >= 1.14) {
+          const logoFade = seg(elapsed, 1.14, 0.14, power2Out);
+          const logoDraw = clamp01((elapsed - 1.14) / 0.74);
+          logo.style.opacity = logoFade.toFixed(4);
+          paths.forEach((p, idx) => {
+            p.style.strokeDashoffset = `${(pathLens[idx] * (1 - logoDraw)).toFixed(2)}`;
+          });
+        } else {
+          logo.style.opacity = "0";
+        }
 
-        if (elapsed >= ENTER_DUR && workReady >= 0.999) {
-          // Transition to Act 2: measure Gate's 3D particle cube slot
+        if (elapsed >= ENTER_DUR && fontsDone && lastPctShown === 100) {
           const anchor = targetElRef.current;
           if (anchor) {
             const r = anchor.getBoundingClientRect();
             if (r.width > 40 && r.height > 40) {
-              // Fit a crisp architectural frame around the centered 3D particle cube
               const boxSide = Math.min(r.width, r.height) * 0.92;
               tgtW = boxSide;
               tgtH = boxSide;
@@ -244,37 +255,31 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
         }
       } else {
         // Act 2: Handoff & Curtain Reveal
-        // 0.00s: Counter extinguishes (0.30s, power2.in)
         counter.style.opacity = (1 - seg(elapsed, 0, 0.3, power2In)).toFixed(4);
 
-        // 0.00s: Center cube emblem reverse-erases at 1.5x speed (0.47s linear)
+        // Reverse-erase cube emblem cleanly & fade out tail so no round-cap dots linger
         const erase = clamp01(elapsed / 0.47);
         paths.forEach((p, idx) => {
           p.style.strokeDashoffset = `${(pathLens[idx] * erase).toFixed(2)}`;
         });
-        if (erase >= 1) logo.style.opacity = "0";
+        logo.style.opacity = (1 - seg(elapsed, 0.36, 0.12, power2In)).toFixed(4);
 
-        // 0.30s: Inner 1px border fades out (0.50s, power2.out)
         frame.style.opacity = (1 - seg(elapsed, 0.3, 0.5, power2Out)).toFixed(4);
 
-        // 0.30s: Box morphs smoothly onto Gate's 3D particle cube slot (0.80s, power3.inOut)
         const morph = seg(elapsed, 0.3, 0.8, power3InOut);
         box.style.left = `${lerp(sqLeft, tgtLeft, morph).toFixed(2)}px`;
         box.style.top = `${lerp(sqTop, tgtTop, morph).toFixed(2)}px`;
         box.style.width = `${lerp(side, tgtW, morph).toFixed(2)}px`;
         box.style.height = `${lerp(side, tgtH, morph).toFixed(2)}px`;
 
-        // 0.60s: Electric Violet curtain slides upward y: 0 -> -100% (1.00s, power3.inOut)
         const slide = seg(elapsed, 0.6, 1.0, power3InOut);
         sheet.style.transform = `translate3d(0, ${(-slide * 100).toFixed(3)}%, 0)`;
 
-        // 0.68s: Start Gate reveal (ShapeGrid + 8,400 particles + StrokeText + Top bar + HoldButton)
         if (elapsed >= 0.68 && !revealedRef.current) {
           revealedRef.current = true;
           onRevealRef.current();
         }
 
-        // 1.15s -> 1.55s: Fade out helper lines & corner dots cleanly after handoff
         const scaffoldAlpha = 1 - seg(elapsed, 1.15, 0.4, power2Out);
         const sa = scaffoldAlpha.toFixed(4);
         lineTop.style.opacity = sa;
@@ -321,10 +326,8 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       role="presentation"
       title="Click or press Esc to skip"
     >
-      {/* Full-viewport Electric Violet curtain sheet */}
       <div ref={sheetRef} className="cl-loader-sheet" aria-hidden />
 
-      {/* Architectural assembly box + full-viewport crosshairs + 4 corner dots */}
       <div ref={boxRef} className="cl-loader-box" aria-hidden>
         <div ref={lineTopRef} className="cl-loader-line cl-loader-line-x cl-loader-line-x--top" />
         <div
@@ -363,7 +366,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
         />
       </div>
 
-      {/* Center ConsensusLab Isometric Cube emblem drawn via strokeDashoffset */}
       <div ref={logoRef} className="cl-loader-logo" aria-hidden>
         <svg viewBox="0 0 100 100" fill="none" aria-hidden>
           <path
@@ -389,9 +391,9 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
         </svg>
       </div>
 
-      {/* Bottom centered monospace counter */}
       <div ref={counterRef} className="cl-loader-counter mono" aria-hidden>
-        <span ref={counterValRef}>000</span> %
+        <NumberPopIn value={displayPct} />
+        <span className="cl-loader-pct"> %</span>
       </div>
     </div>
   );

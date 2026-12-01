@@ -127,16 +127,16 @@ export default function App() {
     }, 440);
   }, [triggerFlightWindow]);
 
-  const replayIntro = useCallback(() => {
+  const returnToGate = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
     setHoveredMode("idle");
     setGateCharge(0);
     setGateExiting(false);
+    setIntroActive(false);
+    setGateRevealed(true);
     setGateOpen(true);
-    setGateRevealed(false);
     setReplayKey((k) => k + 1);
-    setIntroActive(true);
-    triggerFlightWindow(900);
+    triggerFlightWindow(950);
   }, [triggerFlightWindow]);
 
   const navigate = useCallback(
@@ -167,7 +167,7 @@ export default function App() {
             onHoverMode={setHoveredMode}
             onStageRef={setPortalStageEl}
             onToggleTheme={toggleTheme}
-            onReplayGate={replayIntro}
+            onReplayGate={returnToGate}
             onNavigate={navigate}
           />
         ) : route === "pow" ? (

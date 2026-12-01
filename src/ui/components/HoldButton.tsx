@@ -1,6 +1,7 @@
 /**
  * HoldButton with liquid SVG wave fill, glow, press scale, and dual-layer
- * clipped text contrast.
+ * clipped text contrast (clean centered label — progress is communicated
+ * purely by the sweeping electric-violet liquid wave).
  *
  * Supports both pointer press-and-hold and external `externalHolding` (e.g.
  * Space key), reports live 0..1 progress via `onProgress`, and supports quick
@@ -42,7 +43,7 @@ export function HoldButton({
   size = "md",
   radius = 14,
   fillDirection = "right",
-  holdTime = 2000,
+  holdTime = 1300,
   releaseTime = 200,
   pressScale = 0.97,
   wave = true,
@@ -122,7 +123,6 @@ export function HoldButton({
     return () => cancelAnimationFrame(raf);
   }, [holdTime, releaseTime, wave, finishHold]);
 
-  // Build liquid wave SVG path in normalized 100×44 viewBox coordinates.
   const vw = 240;
   const vh = 52;
   const amp = wave && progress > 0.01 && progress < 0.99 ? waveAmplitude : 0;
@@ -161,7 +161,6 @@ export function HoldButton({
     "--hb-glow": glow ? `${(0.18 + progress * 0.55).toFixed(2)}` : "0",
   } as CSSProperties;
 
-  const pct = Math.round(progress * 100);
   const label = done ? doneLabel : children;
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -206,7 +205,6 @@ export function HoldButton({
       {/* Base label (unfilled region) */}
       <span className="t-holdbtn-content t-holdbtn-content--base">
         <span className="t-holdbtn-label">{label}</span>
-        <span className="t-holdbtn-pct mono">{String(pct).padStart(2, "0")}%</span>
       </span>
 
       {/* Contrast overlay label clipped cleanly to the rising liquid fill */}
@@ -216,12 +214,11 @@ export function HoldButton({
           clipPath:
             fillDirection === "right"
               ? `inset(0 ${(100 - progress * 100).toFixed(2)}% 0 0)`
-              : `inset(0 0 0 ${(100 - progress * 100).toFixed(2)}%)`,
+              : `inset(0 0 0 ${(progress * 100).toFixed(2)}%)`,
         }}
         aria-hidden
       >
         <span className="t-holdbtn-label">{label}</span>
-        <span className="t-holdbtn-pct mono">{String(pct).padStart(2, "0")}%</span>
       </span>
     </button>
   );

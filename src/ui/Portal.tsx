@@ -110,7 +110,7 @@ export function Portal({
         <div className="portal-nav-right">
           <span className="portal-course mono">CSCI2730 · Blockchain</span>
           <TermButton variant="ghost" onClick={onReplayGate}>
-            ↺ Intro
+            ← Gate
           </TermButton>
           <TermButton variant="ghost" onClick={onToggleTheme}>
             {theme === "light" ? "◐ Dark" : "◑ Light"}

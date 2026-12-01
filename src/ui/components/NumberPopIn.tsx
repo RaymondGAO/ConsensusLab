@@ -1,52 +1,78 @@
 /**
- * "Number pop-in" transition from transitions.dev (02-number-pop-in):
- * Each character animates independently with blur and overshoot spring;
- * the last two characters stagger by 1x / 2x --digit-stagger.
- *
- * Only animates on actual value changes (calm on initial mount).
+ * "Number pop-in" transition from transitions.dev:
+ *   - Shared leading characters are marked with `data-same` so they stay still.
+ *   - Each changed character renders inside a `.t-digit-slot` with `.t-digit-old`
+ *     leaving upward (155ms) and `.t-digit` springing into place past 100% (600ms)
+ *     with dynamic blur and per-digit stagger.
+ *   - Calm on initial mount; only animates when `value` changes.
  */
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Props {
   value: string | number;
-  /** Optional vertical direction override: "up" pops from below (dir-y: 1), "down" from above (dir-y: -1). */
   direction?: "up" | "down";
   className?: string;
 }
 
-export function NumberPopIn({ value, direction = "up", className = "" }: Props) {
+export function NumberPopIn({ value, className = "" }: Props) {
   const str = String(value);
-  const prevRef = useRef(str);
-  const [tick, setTick] = useState(0);
+  const lastRef = useRef(str);
+  const [swap, setSwap] = useState<{ prev: string; curr: string; tick: number }>({
+    prev: str,
+    curr: str,
+    tick: 0,
+  });
 
   useEffect(() => {
-    if (prevRef.current !== str) {
-      prevRef.current = str;
-      setTick((t) => t + 1);
+    if (lastRef.current !== str) {
+      const prev = lastRef.current;
+      lastRef.current = str;
+      setSwap((s) => ({ prev, curr: str, tick: s.tick + 1 }));
     }
   }, [str]);
 
-  const chars = str.split("");
-  const animating = tick > 0;
-  const style =
-    direction === "down" ? ({ "--digit-dir-y": -1 } as CSSProperties) : undefined;
+  const animating = swap.tick > 0;
+  const currChars = swap.curr.split("");
+  const prevChars = swap.prev.split("");
+
+  // Find shared leading prefix when string lengths match so unchanged leading digits stay still.
+  let samePrefix = 0;
+  if (animating && currChars.length === prevChars.length) {
+    while (samePrefix < currChars.length && currChars[samePrefix] === prevChars[samePrefix]) {
+      samePrefix++;
+    }
+  }
+
+  let changedIdx = 0;
 
   return (
     <span
-      key={tick}
+      key={swap.tick}
       className={`t-digit-group ${animating ? "is-animating" : ""} ${className}`.trim()}
-      style={style}
     >
-      {chars.map((ch, i) => {
-        const stagger =
-          chars.length >= 2 && i === chars.length - 2
-            ? "1"
-            : i === chars.length - 1
-              ? "2"
-              : undefined;
+      {currChars.map((ch, i) => {
+        if (!animating || i < samePrefix) {
+          return (
+            <span key={i} className="t-digit" data-same={animating ? "" : undefined}>
+              {ch}
+            </span>
+          );
+        }
+
+        // Align old character from the right when digit count grows (e.g. 0 -> 24 -> 100)
+        const oldOffset = i - (currChars.length - prevChars.length);
+        const oldCh = oldOffset >= 0 && oldOffset < prevChars.length ? prevChars[oldOffset] : "";
+        const staggerAttr = changedIdx === 1 ? "1" : changedIdx >= 2 ? "2" : undefined;
+        changedIdx++;
+
         return (
-          <span key={i} className="t-digit" data-stagger={stagger}>
-            {ch}
+          <span key={i} className="t-digit-slot" data-stagger={staggerAttr}>
+            {oldCh !== "" && (
+              <span className="t-digit-old" aria-hidden="true">
+                {oldCh}
+              </span>
+            )}
+            <span className="t-digit">{ch}</span>
           </span>
         );
       })}
