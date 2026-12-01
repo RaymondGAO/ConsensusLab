@@ -34,8 +34,8 @@ const attackerRate = (share: number) => Math.round(((3 * HONEST_RATE * share) / 
 const SHARES = [
   { value: 0.25, label: "25%", hint: "Weak: the attack should fail" },
   { value: 0.4, label: "40%", hint: "Under half" },
-  { value: 0.51, label: "51%", hint: "Just over half: a close race" },
-  { value: 0.67, label: "67%", hint: "Strong majority" },
+  { value: 0.51, label: "51%", hint: "Just over half: a close race", danger: true },
+  { value: 0.67, label: "67%", hint: "Strong majority", danger: true },
 ];
 
 function makeConfig(share: number, txOn: boolean): PoWConfig {

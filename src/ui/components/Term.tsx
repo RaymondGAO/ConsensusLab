@@ -3,7 +3,7 @@
  * clean buttons, sliding pill switches, segmented controls, and fine sliders.
  * Native HTML controls underneath for full keyboard and screen-reader support.
  */
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 type TermButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "primary" | "danger" | "ghost";
@@ -40,21 +40,76 @@ export function TermToggle(props: {
   );
 }
 
-/** macOS-style segmented control; arrow keys move between options. */
+/** macOS-style segmented control with elastic sliding pill matching Magnetic slider. */
 export function TermSelect<T extends string | number>(props: {
   label: string;
-  options: { value: T; label: string; hint?: string }[];
+  options: { value: T; label: string; hint?: string; danger?: boolean }[];
   value: T;
   onChange: (v: T) => void;
   tourId?: string;
 }) {
   const name = useId();
+  const optsRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLLabelElement | null)[]>([]);
+  const [pill, setPill] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const activeIdx = Math.max(
+    0,
+    props.options.findIndex((o) => o.value === props.value),
+  );
+
+  useLayoutEffect(() => {
+    const measure = (animate: boolean) => {
+      const el = itemRefs.current[activeIdx];
+      if (!el) return;
+      setPill((prev) => ({
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        ready: animate ? true : prev.ready,
+      }));
+    };
+    measure(pill.width > 0);
+    // Enable spring transition after first paint so the pill never flies in from 0.
+    const raf = requestAnimationFrame(() => {
+      setPill((prev) => (prev.ready ? prev : { ...prev, ready: true }));
+    });
+    const opts = optsRef.current;
+    if (!opts) return () => cancelAnimationFrame(raf);
+    const ro = new ResizeObserver(() => measure(false));
+    ro.observe(opts);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [activeIdx, props.options.length]);
+
   return (
     <fieldset className="tselect" data-tour={props.tourId}>
       <legend>{props.label}</legend>
-      <div className="tselect-opts">
-        {props.options.map((o) => (
-          <label key={String(o.value)} className="tselect-opt" title={o.hint}>
+      <div ref={optsRef} className="tselect-opts">
+        {pill.width > 0 && (
+          <span
+            className={`tselect-pill ${pill.ready ? "ready" : ""}`.trim()}
+            style={{
+              width: `${pill.width}px`,
+              transform: `translateX(${pill.left}px)`,
+            }}
+            aria-hidden
+          />
+        )}
+        {props.options.map((o, i) => (
+          <label
+            key={String(o.value)}
+            ref={(el) => {
+              itemRefs.current[i] = el;
+            }}
+            className={`tselect-opt ${o.danger ? "danger" : ""}`.trim()}
+            title={o.hint}
+          >
             <input
               type="radio"
               className="sr"
