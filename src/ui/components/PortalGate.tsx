@@ -22,7 +22,6 @@ interface Props {
   open: boolean;
   exiting: boolean;
   revealed: boolean;
-  hideTitle?: boolean;
   replayKey: number;
   theme: "light" | "dark";
   onToggleTheme: () => void;
@@ -35,7 +34,6 @@ export function PortalGate({
   open,
   exiting,
   revealed,
-  hideTitle = false,
   replayKey,
   theme,
   onToggleTheme,
@@ -155,21 +153,19 @@ export function PortalGate({
       {/* Band 1: Clean vector StrokeText title & normal subtitle */}
       <section className="portal-gate-header">
         {revealed ? (
-          <div data-gate-wordmark="true" style={hideTitle ? { visibility: "hidden" } : undefined}>
-            <StrokeText
-              key={`gate-st-${replayKey}`}
-              size="hero"
-              strokeColor="#A78BFA"
-              strokeWidth={1.4}
-              drawDuration={1.6}
-              fillDelay={0.2}
-              stagger={0.05}
-              fontSize={128}
-              fontWeight={800}
-              letterSpacing={-4}
-              hoverRedraw={false}
-            />
-          </div>
+          <StrokeText
+            key={`gate-st-${replayKey}`}
+            size="hero"
+            strokeColor="#A78BFA"
+            strokeWidth={1.4}
+            drawDuration={1.6}
+            fillDelay={0.2}
+            stagger={0.05}
+            fontSize={128}
+            fontWeight={800}
+            letterSpacing={-4}
+            hoverRedraw={false}
+          />
         ) : (
           <div className="stroke-wordmark-placeholder" aria-hidden />
         )}

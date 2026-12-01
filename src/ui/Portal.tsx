@@ -19,7 +19,6 @@ export type RouteId = "portal" | "pow" | "pos" | "pbft" | "eval";
 interface Props {
   theme: "light" | "dark";
   revealed: boolean;
-  hideWordmark?: boolean;
   hoveredMode: PortalMode;
   onHoverMode: (mode: PortalMode) => void;
   onStageRef: (el: HTMLElement | null) => void;
@@ -92,7 +91,6 @@ const PROTOCOLS: ModuleCard[] = [
 export function Portal({
   theme,
   revealed,
-  hideWordmark = false,
   onHoverMode,
   onStageRef,
   onToggleTheme,
@@ -105,8 +103,6 @@ export function Portal({
         <button
           type="button"
           className="portal-wordmark"
-          data-portal-target="wordmark"
-          style={hideWordmark ? { visibility: "hidden" } : undefined}
           onClick={() => onHoverMode("idle")}
           title="ConsensusLab Portal"
         >
@@ -130,8 +126,8 @@ export function Portal({
             <StreamingText
               text="Watch consensus break, fork, and converge in real time."
               active={revealed}
-              delayMs={180}
-              gapMs={60}
+              delayMs={360}
+              gapMs={85}
             />
           </h1>
           <p className={`portal-lede ${revealed ? "is-revealed" : ""}`}>
@@ -150,13 +146,13 @@ export function Portal({
           trigger="mount"
           distance={48}
           direction="vertical"
-          duration={0.78}
+          duration={0.98}
           ease="power3.out"
           initialOpacity={0}
           scale={0.985}
           blur={4}
-          delay={0.14}
-          stagger={0.09}
+          delay={0.42}
+          stagger={0.13}
         >
           {PROTOCOLS.map((m) => (
             <button
@@ -202,12 +198,12 @@ export function Portal({
           trigger="mount"
           distance={48}
           direction="vertical"
-          duration={0.78}
+          duration={0.98}
           ease="power3.out"
           initialOpacity={0}
           scale={0.985}
           blur={4}
-          delay={0.41}
+          delay={0.81}
         >
         <button
           type="button"
