@@ -4,7 +4,6 @@
  * interactive UI is being built or integrated by the team.
  */
 import type { RouteId } from "../Portal";
-import { ScrambledText } from "../components/ScrambledText";
 import { SectionHead, TermButton, TermSelect } from "../components/Term";
 import { PortalHeroScene, type PortalMode } from "../three/PortalHeroScene";
 
@@ -115,9 +114,7 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
         <div className="placeholder-grid">
           <div className="placeholder-copy">
             <span className="placeholder-engine mono">
-              <ScrambledText intro duration={700}>
-                {`ENGINE READY · ${info.enginePath}`}
-              </ScrambledText>
+              {`ENGINE READY · ${info.enginePath}`}
             </span>
             <p className="placeholder-lede">{info.lede}</p>
             <dl className="placeholder-specs">

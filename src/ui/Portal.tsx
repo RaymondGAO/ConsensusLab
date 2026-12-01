@@ -1,15 +1,14 @@
 /**
  * ConsensusLab Portal — editorial "3 + 1" landing hub:
- *   - Top bar: StrokeText wordmark (hoverRedraw), CSCI2730 tag, Replay Gate, Theme.
- *   - Upper Hero: editorial headline + interactive ScrambledText cryptographic lede
- *     on the left; sculpted Three.js PortalHeroScene on the right that morphs live
- *     whenever you hover over any of the four module cards below.
+ *   - Top bar: StrokeText wordmark (hoverRedraw), CSCI2730 tag, Replay Intro, Theme.
+ *   - Upper Hero: clean editorial headline & subtitle on the left; translucent
+ *     3,000-particle 3D consensus cube on the right that morphs smoothly as you
+ *     hover over any of the four module cards below.
  *   - Lower "3 + 1" Grid:
  *       Top row (3 equal cards): 01 Proof of Work (Live), 02 Proof of Stake, 03 PBFT.
  *       Bottom row (full-width): 04 Cross-Protocol Evaluation.
  */
 import { useState } from "react";
-import { ScrambledText } from "./components/ScrambledText";
 import { StrokeText } from "./components/StrokeText";
 import { TermButton } from "./components/Term";
 import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
@@ -29,7 +28,7 @@ interface ModuleCard {
   title: string;
   badge: string;
   live?: boolean;
-  accent?: "red" | "green";
+  accent?: "red" | "green" | "violet";
   summary: string;
   specs: { k: string; v: string }[];
   cta: string;
@@ -72,6 +71,7 @@ const PROTOCOLS: ModuleCard[] = [
     n: "03",
     title: "PBFT",
     badge: "Partner Module",
+    accent: "violet",
     summary:
       "Three-phase Byzantine agreement (Pre-Prepare, Prepare, Commit) with deterministic instant finality and leader view changes.",
     specs: [
@@ -90,7 +90,18 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
     <div className="portal-shell">
       <header className="portal-header">
         <div className="portal-brand" onClick={() => setHovered("idle")}>
-          <StrokeText size="nav" drawDuration={1.1} fillDelay={0.12} hoverRedraw />
+          <StrokeText
+            size="nav"
+            strokeColor="#A78BFA"
+            strokeWidth={1.4}
+            drawDuration={1.4}
+            fillDelay={0.18}
+            stagger={0.045}
+            fontSize={72}
+            fontWeight={800}
+            letterSpacing={-2}
+            hoverRedraw
+          />
         </div>
         <div className="portal-nav-right">
           <span className="portal-course mono">CSCI2730 · Blockchain</span>
@@ -103,21 +114,15 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
         </div>
       </header>
 
-      {/* Upper Hero: editorial typography + live hover-morphing 3D consensus monolith */}
+      {/* Upper Hero: clean editorial typography + translucent 3D particle cube */}
       <section className="portal-hero">
         <div className="portal-hero-copy">
-          <span className="portal-eyebrow mono">
-            <ScrambledText intro duration={700}>
-              GENESIS 0x00A4-CL · INTERACTIVE CONSENSUS LAB
-            </ScrambledText>
-          </span>
+          <span className="portal-eyebrow mono">GENESIS 0x00A4-CL · INTERACTIVE CONSENSUS LAB</span>
           <h1 className="portal-headline">
             Watch consensus break, fork, and converge in real time.
           </h1>
           <p className="portal-lede">
-            <ScrambledText intro duration={1050} radius={100}>
-              Explore three foundational consensus engines under identical network conditions, adversarial attacks, and deterministic seeds — then compare their finality, communication cost, and fault thresholds side by side.
-            </ScrambledText>
+            Explore three foundational consensus engines under identical network conditions, adversarial attacks, and deterministic seeds — then compare their finality, communication cost, and fault thresholds side by side.
           </p>
           <div className="portal-hero-pills mono">
             <span>SHA-256 PoW</span>
@@ -138,7 +143,7 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
                   ? "MODE 03 · PBFT O(N²) ALL-TO-ALL MESH"
                   : hovered === "eval"
                     ? "MODE 04 · CROSS-PROTOCOL BENCHMARK TRIAD"
-                    : "INTERACTIVE 3D MONOLITH · HOVER ANY MODULE BELOW"}
+                    : "INTERACTIVE PARTICLE CUBE · HOVER ANY MODULE BELOW"}
           </span>
         </div>
       </section>
@@ -223,7 +228,7 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
             <div className="eval-bar-row">
               <span className="mono">PBFT</span>
               <span className="eval-track">
-                <i className="eval-fill" style={{ width: "16%" }} />
+                <i className="eval-fill is-violet" style={{ width: "16%" }} />
               </span>
               <span className="mono eval-val">1 rnd</span>
             </div>

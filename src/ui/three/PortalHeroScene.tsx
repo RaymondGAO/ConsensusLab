@@ -1,12 +1,12 @@
 /**
- * Interactive Three.js 3D Consensus Monolith with studio rim lighting &
- * orbiting particles (inspired by bricelab.dev).
- *
- * Used in both:
- *   1. PortalGate (charging 0 → 1 accelerates rotation, pulls particles tight,
- *      intensifies rim light, and bursts on entry).
- *   2. Portal hero centerpiece (morphs smoothly as the user hovers over
- *      01 PoW, 02 PoS, 03 PBFT, or 04 Evaluation).
+ * Translucent 3D Particle Cube centerpiece (inspired by bricelab.dev):
+ *   - ~3,000 soft-glow circular shader particles form the 12 crisp edges,
+ *     6 airy translucent surface lattices, and glowing inner core of a 3D cube.
+ *   - High transparency with depth-softened alpha so it feels light, luminous,
+ *     and architectural in both Light and Dark modes.
+ *   - Morphs smoothly across modes ("idle" | "pow" | "pos" | "pbft" | "eval")
+ *     and responds to `charge` (0..1) by tightening particles, accelerating spin,
+ *     and radiating outward when `burst` triggers.
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -15,17 +15,210 @@ export type PortalMode = "idle" | "pow" | "pos" | "pbft" | "eval";
 
 interface Props {
   mode: PortalMode;
-  /** 0..1 charge progress during the Hold-to-enter gate. */
   charge?: number;
+  burst?: boolean;
   className?: string;
 }
 
-export function PortalHeroScene({ mode, charge = 0, className = "" }: Props) {
+const VERT = /* glsl */ `
+  attribute float aScale;
+  attribute float aMix;
+  attribute float aAlpha;
+  uniform float uPx;
+  uniform float uCharge;
+  varying float vMix;
+  varying float vAlpha;
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+    float depth = clamp(6.5 / max(1.5, -mvPos.z), 0.55, 1.6);
+    gl_PointSize = aScale * (1.0 + uCharge * 0.35) * depth * uPx;
+    vMix = aMix;
+    vAlpha = aAlpha * clamp(depth * 0.85, 0.35, 1.0);
+  }
+`;
+
+const FRAG = /* glsl */ `
+  uniform vec3 uBase;
+  uniform vec3 uAccent;
+  uniform float uOpacity;
+  varying float vMix;
+  varying float vAlpha;
+  void main() {
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float d = length(uv);
+    if (d > 0.5) discard;
+    // Soft luminous radial falloff (BriceLab atmospheric particle feel)
+    float soft = pow(1.0 - d * 2.0, 1.65);
+    vec3 col = mix(uBase, uAccent, vMix);
+    gl_FragColor = vec4(col, soft * vAlpha * uOpacity);
+  }
+`;
+
+function buildCubePoints(count: number, half: number): {
+  pos: Float32Array;
+  scale: Float32Array;
+  mix: Float32Array;
+  alpha: Float32Array;
+} {
+  const pos = new Float32Array(count * 3);
+  const scale = new Float32Array(count);
+  const mix = new Float32Array(count);
+  const alpha = new Float32Array(count);
+
+  const edges: [number, number, number, number, number, number][] = [
+    [-1, -1, -1, 1, -1, -1],
+    [-1, 1, -1, 1, 1, -1],
+    [-1, -1, 1, 1, -1, 1],
+    [-1, 1, 1, 1, 1, 1],
+    [-1, -1, -1, -1, 1, -1],
+    [1, -1, -1, 1, 1, -1],
+    [-1, -1, 1, -1, 1, 1],
+    [1, -1, 1, 1, 1, 1],
+    [-1, -1, -1, -1, -1, 1],
+    [1, -1, -1, 1, -1, 1],
+    [-1, 1, -1, -1, 1, 1],
+    [1, 1, -1, 1, 1, 1],
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const r = i / count;
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let sc = 2.4;
+    let mx = 0.25;
+    let al = 0.55;
+
+    if (r < 0.42) {
+      // 12 crisp luminous edges
+      const e = edges[i % 12];
+      const t = Math.random();
+      const jitter = 0.028;
+      x = (e[0] + (e[3] - e[0]) * t) * half + (Math.random() - 0.5) * jitter;
+      y = (e[1] + (e[4] - e[1]) * t) * half + (Math.random() - 0.5) * jitter;
+      z = (e[2] + (e[5] - e[2]) * t) * half + (Math.random() - 0.5) * jitter;
+      sc = 2.6 + Math.random() * 1.9;
+      mx = 0.45 + Math.random() * 0.45;
+      al = 0.58 + Math.random() * 0.3;
+    } else if (r < 0.78) {
+      // 6 airy translucent surface lattices
+      const face = i % 6;
+      const u = (Math.random() * 2 - 1) * half;
+      const v = (Math.random() * 2 - 1) * half;
+      if (face === 0) { x = half; y = u; z = v; }
+      else if (face === 1) { x = -half; y = u; z = v; }
+      else if (face === 2) { y = half; x = u; z = v; }
+      else if (face === 3) { y = -half; x = u; z = v; }
+      else if (face === 4) { z = half; x = u; y = v; }
+      else { z = -half; x = u; y = v; }
+      sc = 1.9 + Math.random() * 1.4;
+      mx = 0.15 + Math.random() * 0.35;
+      al = 0.22 + Math.random() * 0.24;
+    } else if (r < 0.90) {
+      // Glowing inner core sub-cube
+      const inner = half * 0.36;
+      x = (Math.random() * 2 - 1) * inner;
+      y = (Math.random() * 2 - 1) * inner;
+      z = (Math.random() * 2 - 1) * inner;
+      sc = 2.8 + Math.random() * 2.0;
+      mx = 0.85 + Math.random() * 0.15;
+      al = 0.48 + Math.random() * 0.32;
+    } else {
+      // Soft atmospheric halo particles drifting around the cube
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const rad = half * (1.45 + Math.random() * 1.15);
+      x = rad * Math.sin(phi) * Math.cos(theta);
+      y = rad * Math.sin(phi) * Math.sin(theta);
+      z = rad * Math.cos(phi);
+      sc = 1.6 + Math.random() * 1.6;
+      mx = 0.3 + Math.random() * 0.5;
+      al = 0.16 + Math.random() * 0.22;
+    }
+
+    pos[i * 3] = x;
+    pos[i * 3 + 1] = y;
+    pos[i * 3 + 2] = z;
+    scale[i] = sc;
+    mix[i] = mx;
+    alpha[i] = al;
+  }
+
+  return { pos, scale, mix, alpha };
+}
+
+/** Compute target 3D point cloud for each hover mode so particles morph smoothly! */
+function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, half: number): Float32Array {
+  if (mode === "idle") return base;
+  const out = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const bx = base[i * 3];
+    const by = base[i * 3 + 1];
+    const bz = base[i * 3 + 2];
+    let x = bx;
+    let y = by;
+    let z = bz;
+
+    if (mode === "pow") {
+      // Main cube slightly left + competing secret fork cube rising upper-right
+      if (i % 3 === 0) {
+        x = bx * 0.48 + half * 1.15;
+        y = by * 0.48 + half * 0.65;
+        z = bz * 0.48 - 0.25;
+      } else {
+        x = bx * 0.86 - half * 0.32;
+        y = by * 0.86 - half * 0.12;
+        z = bz * 0.86;
+      }
+    } else if (mode === "pos") {
+      // Validator orbital ring around a compact checkpoint cube
+      if (i % 2 === 0) {
+        const ang = (i / count) * Math.PI * 24;
+        const rad = half * 1.48 + ((i % 17) / 17 - 0.5) * 0.22;
+        x = Math.cos(ang) * rad;
+        y = ((i % 11) / 11 - 0.5) * 0.18;
+        z = Math.sin(ang) * rad;
+      } else {
+        x = bx * 0.62;
+        y = by * 0.62;
+        z = bz * 0.62;
+      }
+    } else if (mode === "pbft") {
+      // 4 replica sub-cubes in a symmetric 3D constellation
+      const quad = i % 4;
+      const ox = quad % 2 === 0 ? -half * 0.82 : half * 0.82;
+      const oy = quad < 2 ? half * 0.65 : -half * 0.65;
+      const oz = quad === 0 || quad === 3 ? 0.35 : -0.35;
+      x = bx * 0.38 + ox;
+      y = by * 0.38 + oy;
+      z = bz * 0.38 + oz;
+    } else if (mode === "eval") {
+      // 3 comparative vertical particle pillars
+      const col = i % 3;
+      const heights = [0.65, 1.0, 1.35];
+      const ox = (col - 1) * half * 0.92;
+      x = bx * 0.26 + ox;
+      y = (by * 0.5 + half * 0.5) * heights[col] - half * 0.62;
+      z = bz * 0.26;
+    }
+
+    out[i * 3] = x;
+    out[i * 3 + 1] = y;
+    out[i * 3 + 2] = z;
+  }
+  return out;
+}
+
+export function PortalHeroScene({ mode, charge = 0, burst = false, className = "" }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const modeRef = useRef<PortalMode>(mode);
   const chargeRef = useRef(charge);
+  const burstRef = useRef(burst);
   modeRef.current = mode;
   chargeRef.current = charge;
+  burstRef.current = burst;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -44,200 +237,70 @@ export function PortalHeroScene({ mode, charge = 0, className = "" }: Props) {
     }
 
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(dpr);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(0, 0.25, 6.2);
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 0.12, 5.4);
 
-    // ---- Studio lighting (key + cool rim + adaptive accent point light)
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    keyLight.position.set(4, 5, 5);
-    const rimLight = new THREE.DirectionalLight(0xc8d2ff, 0.9);
-    rimLight.position.set(-4.5, -2.5, -3.5);
-    const accentLight = new THREE.PointLight(0xff3b30, 1.4, 14);
-    accentLight.position.set(2.4, 1.8, 3.0);
-    scene.add(ambient, keyLight, rimLight, accentLight);
+    const COUNT = 3000;
+    const HALF = 1.05;
+    const base = buildCubePoints(COUNT, HALF);
+    const targets: Record<PortalMode, Float32Array> = {
+      idle: base.pos,
+      pow: buildTargetCloud(COUNT, "pow", base.pos, HALF),
+      pos: buildTargetCloud(COUNT, "pos", base.pos, HALF),
+      pbft: buildTargetCloud(COUNT, "pbft", base.pos, HALF),
+      eval: buildTargetCloud(COUNT, "eval", base.pos, HALF),
+    };
 
+    const currentPos = new Float32Array(base.pos);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(currentPos, 3));
+    geo.setAttribute("aScale", new THREE.BufferAttribute(base.scale, 1));
+    geo.setAttribute("aMix", new THREE.BufferAttribute(base.mix, 1));
+    geo.setAttribute("aAlpha", new THREE.BufferAttribute(base.alpha, 1));
+
+    const uniforms = {
+      uPx: { value: dpr },
+      uCharge: { value: 0 },
+      uBase: { value: new THREE.Color(0xd8d8e6) },
+      uAccent: { value: new THREE.Color(0xa78bfa) },
+      uOpacity: { value: 0.72 },
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+    });
+
+    const cloud = new THREE.Points(geo, mat);
     const root = new THREE.Group();
+    root.add(cloud);
     scene.add(root);
 
-    // ---- Central Consensus Monolith (faceted matte cube + crisp wireframe shell + inner core)
-    const cubeGeo = new THREE.BoxGeometry(1.55, 1.55, 1.55);
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: 0x242428,
-      roughness: 0.28,
-      metalness: 0.42,
-      transparent: true,
-      opacity: 0.92,
-    });
-    const monolith = new THREE.Mesh(cubeGeo, coreMat);
+    // Subtle hairline wireframe inside the particle cube for crisp architectural depth
+    const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(HALF * 2, HALF * 2, HALF * 2));
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.16 });
+    const wire = new THREE.LineSegments(edgeGeo, edgeMat);
+    cloud.add(wire);
 
-    const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.62, 1.62, 1.62));
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
-    const monolithWire = new THREE.LineSegments(edgeGeo, edgeMat);
-
-    const innerGeo = new THREE.BoxGeometry(0.68, 0.68, 0.68);
-    const innerMat = new THREE.MeshStandardMaterial({
-      color: 0xff3b30,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0.45,
-      roughness: 0.2,
-      metalness: 0.3,
-    });
-    const innerCore = new THREE.Mesh(innerGeo, innerMat);
-
-    const centerGroup = new THREE.Group();
-    centerGroup.add(monolith, monolithWire, innerCore);
-    root.add(centerGroup);
-
-    // ---- PoW secret fork sub-blocks (emerge on upper-right when hovering 01 PoW)
-    const powGroup = new THREE.Group();
-    const smallGeo = new THREE.BoxGeometry(0.56, 0.56, 0.56);
-    const smallEdgeGeo = new THREE.EdgesGeometry(smallGeo);
-    const redWireMat = new THREE.LineBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9 });
-    const redFillMat = new THREE.MeshStandardMaterial({
-      color: 0xff3b30,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0.35,
-      roughness: 0.35,
-      metalness: 0.2,
-      transparent: true,
-      opacity: 0.35,
-    });
-    for (let i = 0; i < 3; i++) {
-      const b = new THREE.Group();
-      b.add(new THREE.Mesh(smallGeo, redFillMat), new THREE.LineSegments(smallEdgeGeo, redWireMat));
-      b.position.set(1.35 + i * 0.72, 0.88 + i * 0.12, -0.25 * i);
-      powGroup.add(b);
-    }
-    powGroup.scale.setScalar(0.001);
-    root.add(powGroup);
-
-    // ---- PoS validator ring & checkpoint halo (emerges when hovering 02 PoS)
-    const posGroup = new THREE.Group();
-    const torusGeo = new THREE.TorusGeometry(1.75, 0.022, 12, 64);
-    const greenMat = new THREE.MeshStandardMaterial({
-      color: 0x30d158,
-      emissive: 0x30d158,
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
-    });
-    const ringMesh = new THREE.Mesh(torusGeo, greenMat);
-    ringMesh.rotation.x = Math.PI / 2.6;
-    posGroup.add(ringMesh);
-    const nodeGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      const n = new THREE.Mesh(nodeGeo, greenMat);
-      n.position.set(Math.cos(ang) * 1.75, Math.sin(ang) * 1.75 * Math.cos(Math.PI / 2.6), Math.sin(ang) * 1.75 * Math.sin(Math.PI / 2.6));
-      posGroup.add(n);
-    }
-    posGroup.scale.setScalar(0.001);
-    root.add(posGroup);
-
-    // ---- PBFT 4-node all-to-all mesh (emerges when hovering 03 PBFT)
-    const pbftGroup = new THREE.Group();
-    const pbftPositions = [
-      new THREE.Vector3(-1.3, 0.9, 0.3),
-      new THREE.Vector3(1.3, 0.9, -0.3),
-      new THREE.Vector3(-1.3, -0.9, -0.3),
-      new THREE.Vector3(1.3, -0.9, 0.3),
-    ];
-    const meshNodeMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa0a6,
-      emissive: 0x5865f2,
-      emissiveIntensity: 0.22,
-      roughness: 0.3,
-      metalness: 0.5,
-    });
-    for (const p of pbftPositions) {
-      const m = new THREE.Mesh(smallGeo, meshNodeMat);
-      m.position.copy(p);
-      m.scale.setScalar(0.76);
-      pbftGroup.add(m);
-    }
-    const linePts: THREE.Vector3[] = [];
-    for (let i = 0; i < pbftPositions.length; i++) {
-      for (let j = i + 1; j < pbftPositions.length; j++) {
-        linePts.push(pbftPositions[i], pbftPositions[j]);
-      }
-    }
-    const meshLineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-    const meshLineMat = new THREE.LineBasicMaterial({ color: 0xa1a1a6, transparent: true, opacity: 0.6 });
-    pbftGroup.add(new THREE.LineSegments(meshLineGeo, meshLineMat));
-    pbftGroup.scale.setScalar(0.001);
-    root.add(pbftGroup);
-
-    // ---- Eval 3-bar comparative monoliths (emerges when hovering 04 Evaluation)
-    const evalGroup = new THREE.Group();
-    const barHeights = [1.05, 1.65, 2.2];
-    const barColors = [0xff3b30, 0x30d158, 0x8e8e93];
-    for (let i = 0; i < 3; i++) {
-      const g = new THREE.BoxGeometry(0.46, barHeights[i], 0.46);
-      const m = new THREE.MeshStandardMaterial({
-        color: barColors[i],
-        emissive: barColors[i],
-        emissiveIntensity: 0.24,
-        roughness: 0.3,
-        metalness: 0.35,
-      });
-      const bar = new THREE.Mesh(g, m);
-      bar.position.set((i - 1) * 0.95, barHeights[i] / 2 - 1.0, 0);
-      evalGroup.add(bar);
-    }
-    evalGroup.scale.setScalar(0.001);
-    root.add(evalGroup);
-
-    // ---- Orbiting 3D particle halo
-    const pCount = 180;
-    const basePositions = new Float32Array(pCount * 3);
-    const curPositions = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = 1.9 + Math.random() * 1.45;
-      const x = r * Math.sin(phi) * Math.cos(theta);
-      const y = r * Math.sin(phi) * Math.sin(theta);
-      const z = r * Math.cos(phi);
-      basePositions[i * 3] = x;
-      basePositions[i * 3 + 1] = y;
-      basePositions[i * 3 + 2] = z;
-      curPositions[i * 3] = x;
-      curPositions[i * 3 + 1] = y;
-      curPositions[i * 3 + 2] = z;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(curPositions, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0x8e8e93,
-      size: 0.048,
-      transparent: true,
-      opacity: 0.72,
-      sizeAttenuation: true,
-    });
-    const particles = new THREE.Points(pGeo, pMat);
-    root.add(particles);
-
-    // ---- Sync theme colors (Light vs Dark)
     const syncTheme = () => {
       const dark = document.documentElement.dataset.theme === "dark";
-      coreMat.color.set(dark ? 0x2c2c30 : 0x1d1d1f);
-      edgeMat.color.set(dark ? 0xf5f5f7 : 0x6e6e73);
-      edgeMat.opacity = dark ? 0.52 : 0.42;
-      pMat.color.set(dark ? 0xc7c7cc : 0x48484a);
-      meshLineMat.color.set(dark ? 0xd1d1d6 : 0x3a3a3c);
-      ambient.intensity = dark ? 0.6 : 0.85;
+      uniforms.uBase.value.set(dark ? 0xe5e5f2 : 0x3a3a46);
+      uniforms.uOpacity.value = dark ? 0.76 : 0.62;
+      edgeMat.opacity = dark ? 0.18 : 0.14;
     };
     syncTheme();
     const mo = new MutationObserver(syncTheme);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-    // ---- Resize & pointer parallax
     const resize = () => {
       const w = Math.max(1, host.clientWidth);
       const h = Math.max(1, host.clientHeight);
@@ -253,19 +316,13 @@ export function PortalHeroScene({ mode, charge = 0, className = "" }: Props) {
     const onMove = (e: PointerEvent) => {
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-      pointer.tx = nx * 0.36;
-      pointer.ty = ny * 0.28;
+      pointer.tx = nx * 0.42;
+      pointer.ty = ny * 0.32;
     };
     window.addEventListener("pointermove", onMove, { passive: true });
 
-    // ---- Smooth animation state
-    let sCenter = 1;
-    let sPow = 0.001;
-    let sPos = 0.001;
-    let sPbft = 0.001;
-    let sEval = 0.001;
-    const accentTarget = new THREE.Color(0xff3b30);
-
+    const accentTarget = new THREE.Color(0xa78bfa);
+    let burstAmt = 0;
     const timer = new THREE.Timer();
     timer.connect(document);
 
@@ -276,63 +333,48 @@ export function PortalHeroScene({ mode, charge = 0, className = "" }: Props) {
       const m = modeRef.current;
       const ch = chargeRef.current;
 
-      const damp = 1 - Math.exp(-dt * 6.5);
+      const damp = 1 - Math.exp(-dt * 5.2);
       pointer.x += (pointer.tx - pointer.x) * damp;
       pointer.y += (pointer.ty - pointer.y) * damp;
+      uniforms.uCharge.value = ch;
 
-      // Target scale for each morph layer
-      const tCenter = m === "pbft" || m === "eval" ? 0.42 : 1 + ch * 0.14;
-      const tPow = m === "pow" ? 1 : 0.001;
-      const tPos = m === "pos" ? 1 : 0.001;
-      const tPbft = m === "pbft" ? 1 : 0.001;
-      const tEval = m === "eval" ? 1 : 0.001;
+      if (burstRef.current) {
+        burstAmt = Math.min(1, burstAmt + dt * 2.4);
+      } else {
+        burstAmt = Math.max(0, burstAmt - dt * 3);
+      }
 
-      sCenter += (tCenter - sCenter) * damp;
-      sPow += (tPow - sPow) * damp;
-      sPos += (tPos - sPos) * damp;
-      sPbft += (tPbft - sPbft) * damp;
-      sEval += (tEval - sEval) * damp;
+      // Harmonious accent tint per hover mode (violet default, red PoW, green PoS, indigo PBFT, silver Eval)
+      if (m === "pow") accentTarget.set(0xff453a);
+      else if (m === "pos") accentTarget.set(0x30d158);
+      else if (m === "pbft") accentTarget.set(0x7c6cff);
+      else if (m === "eval") accentTarget.set(0xa78bfa);
+      else accentTarget.set(ch > 0.05 ? 0x5227ff : 0xa78bfa);
 
-      centerGroup.scale.setScalar(sCenter);
-      powGroup.scale.setScalar(sPow);
-      posGroup.scale.setScalar(sPos);
-      pbftGroup.scale.setScalar(sPbft);
-      evalGroup.scale.setScalar(sEval);
+      uniforms.uAccent.value.lerp(accentTarget, damp);
+      edgeMat.color.lerp(accentTarget, damp);
+      wire.visible = m === "idle" && burstAmt < 0.15;
 
-      // Adaptive accent light color per mode
-      if (m === "pos") accentTarget.set(0x30d158);
-      else if (m === "pbft") accentTarget.set(0x6478ff);
-      else if (m === "eval") accentTarget.set(0xf5f5f7);
-      else accentTarget.set(0xff3b30);
-      accentLight.color.lerp(accentTarget, damp);
-      accentLight.intensity = 1.35 + ch * 2.4;
-      innerMat.color.lerp(accentTarget, damp);
-      innerMat.emissive.lerp(accentTarget, damp);
-      innerMat.emissiveIntensity = 0.4 + ch * 1.4;
+      // Smoothly morph particle coordinates toward active target + charge pull / burst bloom
+      const tgt = targets[m];
+      const pull = 1 - ch * 0.24 + burstAmt * 2.6;
+      const posAttr = geo.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < COUNT; i++) {
+        const i3 = i * 3;
+        const breathe = reduced ? 1 : 1 + Math.sin(t * 1.15 + i * 0.017) * 0.025;
+        const tx = tgt[i3] * pull * breathe;
+        const ty = tgt[i3 + 1] * pull * breathe;
+        const tz = tgt[i3 + 2] * pull * breathe;
+        currentPos[i3] += (tx - currentPos[i3]) * damp;
+        currentPos[i3 + 1] += (ty - currentPos[i3 + 1]) * damp;
+        currentPos[i3 + 2] += (tz - currentPos[i3 + 2]) * damp;
+      }
+      posAttr.needsUpdate = true;
 
       if (!reduced) {
-        const spinBoost = 1 + ch * 4.5;
-        centerGroup.rotation.y += dt * 0.38 * spinBoost;
-        centerGroup.rotation.x = Math.sin(t * 0.45) * 0.22 + 0.35;
-        innerCore.rotation.y -= dt * 0.7 * spinBoost;
-        innerCore.rotation.z += dt * 0.45 * spinBoost;
-        posGroup.rotation.y += dt * 0.55;
-        pbftGroup.rotation.y += dt * 0.32;
-        evalGroup.rotation.y = Math.sin(t * 0.6) * 0.26;
-
-        // Pull orbiting particles inward slightly as charge rises
-        const pull = 1 - ch * 0.38;
-        const posAttr = pGeo.getAttribute("position") as THREE.BufferAttribute;
-        for (let i = 0; i < pCount; i++) {
-          const bx = basePositions[i * 3];
-          const by = basePositions[i * 3 + 1];
-          const bz = basePositions[i * 3 + 2];
-          const wave = 1 + Math.sin(t * 1.2 + i * 0.37) * 0.04;
-          posAttr.setXYZ(i, bx * pull * wave, by * pull * wave, bz * pull * wave);
-        }
-        posAttr.needsUpdate = true;
-        particles.rotation.y += dt * (0.12 + ch * 1.1);
-        particles.rotation.x = Math.sin(t * 0.2) * 0.14;
+        const spin = 1 + ch * 4.2;
+        cloud.rotation.y += dt * 0.28 * spin;
+        cloud.rotation.x = 0.34 + Math.sin(t * 0.42) * 0.14;
       }
 
       root.rotation.y = pointer.x;
@@ -353,24 +395,10 @@ export function PortalHeroScene({ mode, charge = 0, className = "" }: Props) {
       mo.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
-      cubeGeo.dispose();
-      coreMat.dispose();
+      geo.dispose();
+      mat.dispose();
       edgeGeo.dispose();
       edgeMat.dispose();
-      innerGeo.dispose();
-      innerMat.dispose();
-      smallGeo.dispose();
-      smallEdgeGeo.dispose();
-      redWireMat.dispose();
-      redFillMat.dispose();
-      torusGeo.dispose();
-      greenMat.dispose();
-      nodeGeo.dispose();
-      meshNodeMat.dispose();
-      meshLineGeo.dispose();
-      meshLineMat.dispose();
-      pGeo.dispose();
-      pMat.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

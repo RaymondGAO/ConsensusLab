@@ -1,13 +1,15 @@
 /**
- * BriceLab-inspired full-screen opening gate for ConsensusLab:
- *   - Sculpted Three.js 3D lit monolith + orbiting particles behind center.
- *   - Large vector StrokeText "Consensus■Lab" + hex-decoded ScrambledText.
- *   - Interactive "Hold to enter the lab · or hold Space" charge ring (0 → 100%).
- *   - Quick single click (< 220ms) or Escape immediately enters without waiting.
+ * Full-screen opening gate for ConsensusLab (strict 3-band non-overlapping layout):
+ *   - Top band: StrokeText "Consensus■Lab" (#A78BFA stroke -> left wipe fill)
+ *     + clean normal subtitle (no scrambled text).
+ *   - Center band: dedicated spacious stage for the translucent 3D particle cube
+ *     with soft ambient studio glow — zero overlap with text or button.
+ *   - Bottom band: liquid-wave HoldButton (2000ms hold, #5227FF wave fill, glow,
+ *     0.97 press scale, Space key support + quick click skip).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PortalHeroScene } from "../three/PortalHeroScene";
-import { ScrambledText } from "./ScrambledText";
+import { HoldButton } from "./HoldButton";
 import { StrokeText } from "./StrokeText";
 import { TermButton } from "./Term";
 
@@ -18,72 +20,34 @@ interface Props {
   onEnter: () => void;
 }
 
-const CHARGE_MS = 1050;
-const QUICK_CLICK_MS = 220;
-
 export function PortalGate({ open, theme, onToggleTheme, onEnter }: Props) {
   const [charge, setCharge] = useState(0);
-  const [holding, setHolding] = useState(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const [bursting, setBursting] = useState(false);
   const [exiting, setExiting] = useState(false);
-
-  const holdingRef = useRef(false);
-  const chargeRef = useRef(0);
-  const downAtRef = useRef(0);
   const exitedRef = useRef(false);
 
   const triggerEnter = useCallback(() => {
     if (exitedRef.current) return;
     exitedRef.current = true;
-    holdingRef.current = false;
-    setHolding(false);
-    setCharge(1);
+    setSpaceHeld(false);
+    setBursting(true);
     setExiting(true);
     window.setTimeout(() => {
       onEnter();
-    }, 440);
+    }, 480);
   }, [onEnter]);
 
-  // Reset state whenever reopened.
   useEffect(() => {
     if (open) {
       exitedRef.current = false;
-      holdingRef.current = false;
-      chargeRef.current = 0;
       setCharge(0);
-      setHolding(false);
+      setSpaceHeld(false);
+      setBursting(false);
       setExiting(false);
     }
   }, [open]);
 
-  // Continuous charge / drain rAF loop.
-  useEffect(() => {
-    if (!open) return;
-    let raf = 0;
-    let last = performance.now();
-
-    const tick = (now: number) => {
-      const dt = Math.min(50, now - last);
-      last = now;
-      if (!exitedRef.current) {
-        const next = holdingRef.current
-          ? Math.min(1, chargeRef.current + dt / CHARGE_MS)
-          : Math.max(0, chargeRef.current - dt / 480);
-        if (Math.abs(next - chargeRef.current) > 0.001) {
-          chargeRef.current = next;
-          setCharge(next);
-        }
-        if (next >= 1) {
-          triggerEnter();
-          return;
-        }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [open, triggerEnter]);
-
-  // Keyboard support: hold Space to charge, Escape/Enter to skip immediately.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: KeyboardEvent) => {
@@ -92,16 +56,13 @@ export function PortalGate({ open, theme, onToggleTheme, onEnter }: Props) {
         triggerEnter();
       } else if (e.code === "Space" && !e.repeat) {
         e.preventDefault();
-        downAtRef.current = performance.now();
-        holdingRef.current = true;
-        setHolding(true);
+        setSpaceHeld(true);
       }
     };
     const onUp = (e: KeyboardEvent) => {
       if (e.code === "Space") {
         e.preventDefault();
-        holdingRef.current = false;
-        setHolding(false);
+        setSpaceHeld(false);
       }
     };
     window.addEventListener("keydown", onDown);
@@ -114,44 +75,18 @@ export function PortalGate({ open, theme, onToggleTheme, onEnter }: Props) {
 
   if (!open) return null;
 
-  const pct = Math.round(charge * 100);
-  const ringR = 26;
-  const ringC = 2 * Math.PI * ringR;
-  const ringOffset = ringC * (1 - charge);
-
-  const onHoldStart = () => {
-    downAtRef.current = performance.now();
-    holdingRef.current = true;
-    setHolding(true);
-  };
-
-  const onHoldEnd = () => {
-    const heldMs = performance.now() - downAtRef.current;
-    holdingRef.current = false;
-    setHolding(false);
-    // Quick single click skips directly into the portal.
-    if (heldMs < QUICK_CLICK_MS && !exitedRef.current) {
-      triggerEnter();
-    }
-  };
-
   return (
     <div
-      className={`portal-gate ${holding ? "is-holding" : ""} ${exiting ? "is-exiting" : ""}`}
+      className={`portal-gate ${exiting ? "is-exiting" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label="Enter ConsensusLab"
     >
-      <div className="portal-gate-bg">
-        <PortalHeroScene mode="idle" charge={charge} />
-      </div>
+      {/* Subtle atmospheric lighting backdrop */}
+      <div className="portal-gate-glow" aria-hidden />
 
       <header className="portal-gate-top">
-        <span className="portal-gate-tag mono">
-          <ScrambledText intro duration={750}>
-            GENESIS 0x00A4-CL · CSCI2730
-          </ScrambledText>
-        </span>
+        <span className="portal-gate-tag mono">GENESIS 0x00A4-CL · CSCI2730</span>
         <div className="portal-gate-actions">
           <TermButton variant="ghost" onClick={onToggleTheme}>
             {theme === "light" ? "◐ Dark" : "◑ Light"}
@@ -162,50 +97,56 @@ export function PortalGate({ open, theme, onToggleTheme, onEnter }: Props) {
         </div>
       </header>
 
-      <main className="portal-gate-center">
-        <StrokeText size="hero" drawDuration={1.45} fillDelay={0.22} />
-        <p className="portal-gate-sub mono">
-          <ScrambledText intro duration={1050} radius={110}>
-            Three consensus engines. One deterministic simulator.
-          </ScrambledText>
+      {/* Band 1: Clean vector StrokeText title & normal subtitle */}
+      <section className="portal-gate-header">
+        <StrokeText
+          size="hero"
+          strokeColor="#A78BFA"
+          strokeWidth={1.4}
+          drawDuration={1.6}
+          fillDelay={0.2}
+          stagger={0.05}
+          fontSize={128}
+          fontWeight={800}
+          letterSpacing={-4}
+          hoverRedraw
+        />
+        <p className="portal-gate-sub">
+          Three consensus engines. One deterministic simulator.
         </p>
-      </main>
+      </section>
 
+      {/* Band 2: Dedicated open 3D particle cube stage — zero overlap with text or button */}
+      <section className="portal-gate-cube" aria-hidden>
+        <PortalHeroScene mode="idle" charge={charge} burst={bursting} />
+      </section>
+
+      {/* Band 3: Liquid-wave HoldButton */}
       <footer className="portal-gate-bottom">
-        <button
-          type="button"
-          className="gate-hold-btn"
-          onPointerDown={onHoldStart}
-          onPointerUp={onHoldEnd}
-          onPointerLeave={() => {
-            holdingRef.current = false;
-            setHolding(false);
-          }}
-          onPointerCancel={() => {
-            holdingRef.current = false;
-            setHolding(false);
-          }}
+        <HoldButton
+          doneLabel="Entered"
+          backgroundColor={theme === "dark" ? "#27272a" : "#1d1d1f"}
+          fillColor="#5227FF"
+          textColor="#f5f5f5"
+          fillTextColor="#ffffff"
+          size="md"
+          radius={14}
+          fillDirection="right"
+          holdTime={2000}
+          releaseTime={200}
+          pressScale={0.97}
+          wave
+          waveAmplitude={6}
+          glow
+          resetAfter={0}
+          externalHolding={spaceHeld}
+          onProgress={setCharge}
+          onQuickClick={triggerEnter}
+          onHold={triggerEnter}
         >
-          <span className="gate-ring-wrap" aria-hidden>
-            <svg viewBox="0 0 64 64" className="gate-ring-svg">
-              <circle cx={32} cy={32} r={ringR} className="gate-ring-track" />
-              <circle
-                cx={32}
-                cy={32}
-                r={ringR}
-                className="gate-ring-fill"
-                strokeDasharray={ringC}
-                strokeDashoffset={ringOffset}
-              />
-            </svg>
-            <span className="gate-ring-dot" />
-          </span>
-          <span className="gate-hold-copy">
-            <strong>Hold to enter the lab</strong>
-            <span className="mono">or hold Space · click to skip</span>
-          </span>
-          <span className="gate-pct mono">{String(pct).padStart(2, "0")}%</span>
-        </button>
+          Hold to enter the lab
+        </HoldButton>
+        <span className="portal-gate-hint mono">or hold Space · click to skip</span>
       </footer>
     </div>
   );

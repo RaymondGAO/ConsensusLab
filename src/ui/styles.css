@@ -1866,39 +1866,38 @@ h3 {
   user-select: none;
 }
 .stroke-wordmark--hero .stroke-wordmark-svg {
-  width: min(560px, 84vw);
+  width: min(680px, 86vw);
   height: auto;
   overflow: visible;
 }
 .stroke-wordmark--nav .stroke-wordmark-svg {
-  width: 214px;
+  width: 210px;
   height: auto;
   overflow: visible;
   cursor: pointer;
 }
 .stroke-glyph {
   font-family: var(--display);
-  font-size: 74px;
-  font-weight: 800;
-  letter-spacing: -1.5px;
+  font-size: var(--st-fs, 128px);
+  font-weight: var(--st-fw, 800);
 }
 .stroke-glyph--outline {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--st-stroke, #a78bfa);
   stroke-width: var(--st-sw, 1.4);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 560;
-  stroke-dashoffset: 560;
-  animation: stDraw var(--st-draw-dur, 1.45s) var(--ease) forwards;
+  stroke-dasharray: var(--st-dash, 620);
+  stroke-dashoffset: var(--st-dash, 620);
+  animation: stDraw var(--st-draw-dur, 1.6s) cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 .stroke-dot--outline {
   fill: none;
   stroke: var(--red);
   stroke-width: var(--st-sw, 1.4);
-  stroke-dasharray: 90;
-  stroke-dashoffset: 90;
-  animation: stDraw 0.7s var(--ease) 0.45s forwards;
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: stDraw 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 .stroke-glyph--fill {
   fill: var(--ink);
@@ -1910,7 +1909,7 @@ h3 {
   transform-box: fill-box;
   transform-origin: left center;
   transform: scaleX(0);
-  animation: stWipe 0.72s var(--ease-glide) var(--st-fill-delay, 0.95s) forwards;
+  animation: stWipe 0.82s cubic-bezier(0.25, 1, 0.5, 1) var(--st-wipe-delay, 1.2s) forwards;
 }
 @keyframes stDraw {
   to {
@@ -1932,14 +1931,91 @@ h3 {
   animation: none;
 }
 
-/* --------------------------------------------------------- ScrambledText */
+/* --------------------------------------------------------- HoldButton (liquid wave + glow) */
 
-.scrambled-text {
-  display: inline;
-  cursor: default;
+.t-holdbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: var(--hb-radius, 14px);
+  background: var(--hb-bg, #27272a);
+  color: var(--hb-text, #f5f5f5);
+  font-family: var(--sans);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transform: scale(1);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 0.18s var(--ease),
+    box-shadow 0.24s var(--ease),
+    border-color 0.24s var(--ease);
 }
-.scrambled-char {
-  display: inline;
+.t-holdbtn--sm {
+  min-width: 196px;
+  height: 42px;
+  padding: 0 18px;
+  font-size: 13.5px;
+}
+.t-holdbtn--md {
+  min-width: 248px;
+  height: 50px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+.t-holdbtn--lg {
+  min-width: 280px;
+  height: 56px;
+  padding: 0 28px;
+  font-size: 16px;
+}
+.t-holdbtn:hover {
+  border-color: rgba(167, 139, 250, 0.56);
+}
+.t-holdbtn.is-held {
+  transform: scale(var(--hb-press-scale, 0.97));
+  border-color: #a78bfa;
+}
+.t-holdbtn.has-glow.is-held,
+.t-holdbtn.has-glow.is-done {
+  box-shadow:
+    0 0 28px rgba(82, 39, 255, var(--hb-glow, 0.45)),
+    0 6px 24px rgba(82, 39, 255, 0.28);
+}
+.t-holdbtn-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.t-holdbtn-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  pointer-events: none;
+}
+.t-holdbtn-content--base {
+  color: var(--hb-text, #f5f5f5);
+}
+.t-holdbtn-content--fill {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  color: var(--hb-fill-text, #ffffff);
+  z-index: 2;
+}
+.t-holdbtn-pct {
+  font-size: 13px;
+  opacity: 0.85;
 }
 
 /* --------------------------------------------------------- Portal 3D WebGL stage */
@@ -1955,7 +2031,7 @@ h3 {
   height: 100%;
 }
 
-/* --------------------------------------------------------- BriceLab-style PortalGate */
+/* --------------------------------------------------------- 3-Band Non-Overlapping PortalGate */
 
 .portal-gate {
   position: fixed;
@@ -1964,25 +2040,34 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 24px 32px 34px;
+  padding: 22px 32px 30px;
   background: var(--paper);
   color: var(--ink);
-  transition: opacity 0.44s var(--ease), transform 0.48s var(--ease);
+  overflow: hidden;
+  transition: opacity 0.48s var(--ease), transform 0.52s var(--ease);
 }
 .portal-gate.is-exiting {
   opacity: 0;
-  transform: scale(1.03);
+  transform: scale(1.025);
   pointer-events: none;
 }
-.portal-gate-bg {
+.portal-gate-glow {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.9;
+  background:
+    radial-gradient(620px 380px at 50% 54%, rgba(167, 139, 250, 0.14), transparent 72%),
+    radial-gradient(460px 320px at 50% 56%, rgba(82, 39, 255, 0.08), transparent 76%);
+}
+:root[data-theme="dark"] .portal-gate-glow {
+  background:
+    radial-gradient(660px 420px at 50% 54%, rgba(167, 139, 250, 0.16), transparent 70%),
+    radial-gradient(500px 340px at 50% 56%, rgba(82, 39, 255, 0.16), transparent 75%);
 }
 .portal-gate-top,
-.portal-gate-center,
+.portal-gate-header,
+.portal-gate-cube,
 .portal-gate-bottom {
   position: relative;
   z-index: 1;
@@ -2003,108 +2088,36 @@ h3 {
   align-items: center;
   gap: 8px;
 }
-.portal-gate-center {
+.portal-gate-header {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 14px;
-  margin: auto 0;
+  gap: 10px;
+  padding-top: 10px;
 }
 .portal-gate-sub {
   margin: 0;
-  font-size: 14px;
-  letter-spacing: 0.05em;
+  font-size: 15.5px;
   color: var(--ink-2);
+}
+.portal-gate-cube {
+  flex: 1;
+  min-height: 220px;
+  max-height: 430px;
+  width: min(680px, 92vw);
+  margin: 4px auto;
+  pointer-events: none;
 }
 .portal-gate-bottom {
   display: flex;
-  justify-content: center;
-}
-.gate-hold-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 22px 10px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: var(--ink);
-  box-shadow: var(--shadow-lift);
-  cursor: pointer;
-  user-select: none;
-  touch-action: none;
-  transition: transform 0.24s var(--ease), border-color 0.24s var(--ease), box-shadow 0.24s var(--ease);
-}
-.gate-hold-btn:hover {
-  border-color: var(--ink);
-  transform: translateY(-1px);
-}
-.portal-gate.is-holding .gate-hold-btn {
-  transform: scale(0.975);
-  border-color: var(--red);
-  box-shadow: 0 0 0 4px var(--red-soft), var(--shadow-lift);
-}
-.gate-ring-wrap {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-}
-.gate-ring-svg {
-  width: 48px;
-  height: 48px;
-  transform: rotate(-90deg);
-}
-.gate-ring-track {
-  fill: none;
-  stroke: var(--border-strong);
-  stroke-width: 2.5;
-}
-.gate-ring-fill {
-  fill: none;
-  stroke: var(--red);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.gate-ring-dot {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 1.5px;
-  background: var(--red);
-  transition: transform 0.22s var(--ease);
-}
-.portal-gate.is-holding .gate-ring-dot {
-  transform: scale(1.35) rotate(45deg);
-}
-.gate-hold-copy {
-  display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
+  align-items: center;
+  gap: 10px;
 }
-.gate-hold-copy strong {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-.gate-hold-copy span {
+.portal-gate-hint {
   font-size: 12px;
   color: var(--ink-2);
-}
-.gate-pct {
-  min-width: 4ch;
-  text-align: right;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.portal-gate.is-holding .gate-pct {
-  color: var(--red);
 }
 
 /* --------------------------------------------------------- Portal Landing Page (3 + 1) */
@@ -2147,8 +2160,11 @@ h3 {
   display: inline-block;
   font-size: 12.5px;
   letter-spacing: 0.06em;
-  color: var(--ink-2);
+  color: #7c5cff;
   margin-bottom: 14px;
+}
+:root[data-theme="dark"] .portal-eyebrow {
+  color: #a78bfa;
 }
 .portal-headline {
   font-family: var(--display);
@@ -2185,7 +2201,9 @@ h3 {
   height: 320px;
   border-radius: 16px;
   border: 1px solid var(--border);
-  background: radial-gradient(circle at 50% 48%, var(--surface) 0%, transparent 74%);
+  background:
+    radial-gradient(circle at 50% 48%, rgba(167, 139, 250, 0.13) 0%, transparent 68%),
+    var(--surface-canvas);
   overflow: hidden;
 }
 .portal-stage-caption {
@@ -2227,7 +2245,7 @@ h3 {
 .portal-card:hover,
 .portal-eval-card:hover {
   transform: translateY(-4px);
-  border-color: var(--ink);
+  border-color: #a78bfa;
   box-shadow: var(--panel-highlight), var(--shadow-lift);
 }
 .portal-card.accent-red:hover {
@@ -2235,6 +2253,9 @@ h3 {
 }
 .portal-card.accent-green:hover {
   border-color: var(--green);
+}
+.portal-card.accent-violet:hover {
+  border-color: #7c5cff;
 }
 .portal-card-head {
   display: flex;
@@ -2311,7 +2332,7 @@ h3 {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
-  transition: transform 0.28s var(--ease-glide);
+  transition: transform 0.28s var(--ease-glide), color 0.2s var(--ease);
 }
 .portal-card:hover .portal-cta,
 .portal-eval-card:hover .portal-cta {
@@ -2322,6 +2343,14 @@ h3 {
 }
 .portal-card.accent-green:hover .portal-cta {
   color: var(--green);
+}
+.portal-card.accent-violet:hover .portal-cta,
+.portal-eval-card:hover .portal-cta {
+  color: #7c5cff;
+}
+:root[data-theme="dark"] .portal-card.accent-violet:hover .portal-cta,
+:root[data-theme="dark"] .portal-eval-card:hover .portal-cta {
+  color: #a78bfa;
 }
 
 /* Full-width 04 Evaluation card */
@@ -2366,6 +2395,9 @@ h3 {
 }
 .eval-fill.is-green {
   background: var(--green);
+}
+.eval-fill.is-violet {
+  background: #7c5cff;
 }
 .eval-val {
   text-align: right;
@@ -2430,7 +2462,9 @@ h3 {
   height: 300px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: radial-gradient(circle at 50% 50%, var(--surface-2) 0%, transparent 74%);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(167, 139, 250, 0.13) 0%, transparent 72%),
+    var(--surface-canvas);
   overflow: hidden;
 }
 
