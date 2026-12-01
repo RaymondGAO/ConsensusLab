@@ -9,7 +9,6 @@
  *       03 PBFT (Cyan-Teal).
  *       Bottom row (full-width): 04 Cross-Protocol Evaluation (Electric Violet).
  */
-import { StrokeText } from "./components/StrokeText";
 import { TermButton } from "./components/Term";
 import type { PortalMode } from "./three/PortalHeroScene";
 
@@ -100,20 +99,14 @@ export function Portal({
   return (
     <div className={`portal-shell ${revealed ? "is-revealed" : "is-masked"}`}>
       <header className="portal-header">
-        <div className="portal-brand" onClick={() => onHoverMode("idle")}>
-          <StrokeText
-            size="nav"
-            strokeColor="#A78BFA"
-            strokeWidth={1.4}
-            drawDuration={1.4}
-            fillDelay={0.18}
-            stagger={0.045}
-            fontSize={72}
-            fontWeight={800}
-            letterSpacing={-2}
-            hoverRedraw={false}
-          />
-        </div>
+        <button
+          type="button"
+          className="portal-wordmark"
+          onClick={() => onHoverMode("idle")}
+          title="ConsensusLab Portal"
+        >
+          Consensus<span className="wm-dot" aria-hidden />Lab
+        </button>
         <div className="portal-nav-right">
           <span className="portal-course mono">CSCI2730 · Blockchain</span>
           <TermButton variant="ghost" onClick={onReplayGate}>

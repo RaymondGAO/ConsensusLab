@@ -46,9 +46,7 @@ export default function App() {
   const [flightActive, setFlightActive] = useState(false);
 
   const [gateCharge, setGateCharge] = useState(0);
-  const [cubePulse, setCubePulse] = useState(0);
   const [hoveredMode, setHoveredMode] = useState<PortalMode>("idle");
-  const [cameFromPortal, setCameFromPortal] = useState(false);
 
   const [gateCubeEl, setGateCubeEl] = useState<HTMLElement | null>(null);
   const [portalStageEl, setPortalStageEl] = useState<HTMLElement | null>(null);
@@ -100,13 +98,12 @@ export default function App() {
 
   const handleGateEnter = useCallback(() => {
     setGateExiting(true);
-    setCubePulse((p) => p + 1);
-    triggerFlightWindow(1200);
+    triggerFlightWindow(1100);
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     exitTimerRef.current = window.setTimeout(() => {
       setGateOpen(false);
       setGateExiting(false);
-    }, 460);
+    }, 440);
   }, [triggerFlightWindow]);
 
   const replayIntro = useCallback(
@@ -127,7 +124,6 @@ export default function App() {
   const navigate = useCallback(
     (next: RouteId) => {
       if (next === route) return;
-      if (route === "portal") setCameFromPortal(true);
       setTransitioning(true);
       window.setTimeout(() => {
         setRoute(next);
@@ -162,7 +158,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={toggleTheme}
             onNavigate={navigate}
-            skipIntro={cameFromPortal}
+            skipIntro={false}
           />
         ) : (
           <PlaceholderLab
@@ -180,7 +176,6 @@ export default function App() {
           fullscreen
           mode={gateOpen && !gateExiting ? "idle" : hoveredMode}
           charge={gateOpen && !gateExiting ? gateCharge : 0}
-          pulse={cubePulse}
           assembled={gateRevealed}
           anchorEl={activeAnchor}
           flightActive={flightActive}

@@ -200,14 +200,14 @@ export function PortalGate({
       <footer className="portal-gate-bottom">
         <HoldButton
           doneLabel="Entered"
-          backgroundColor={isDark ? "#27272a" : "#1d1d1f"}
+          backgroundColor={isDark ? "#27272a" : "#ffffff"}
           fillColor="#5227FF"
-          textColor="#f5f5f5"
+          textColor={isDark ? "#f5f5f5" : "#1d1d1f"}
           fillTextColor="#ffffff"
           size="md"
           radius={14}
           fillDirection="right"
-          holdTime={2000}
+          holdTime={1300}
           releaseTime={200}
           pressScale={0.97}
           wave

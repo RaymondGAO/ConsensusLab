@@ -1943,21 +1943,25 @@ h3 {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid rgba(167, 139, 250, 0.28);
+  border: 1px solid rgba(29, 29, 31, 0.14);
   border-radius: var(--hb-radius, 14px);
-  background: var(--hb-bg, #27272a);
-  color: var(--hb-text, #f5f5f5);
+  background: var(--hb-bg, #ffffff);
+  color: var(--hb-text, #1d1d1f);
   font-family: var(--sans);
   font-weight: 600;
   cursor: pointer;
   user-select: none;
   touch-action: none;
   transform: scale(1);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 16px rgba(29, 29, 31, 0.08), 0 1px 2px rgba(29, 29, 31, 0.06);
   transition:
     transform 0.18s var(--ease),
     box-shadow 0.24s var(--ease),
     border-color 0.24s var(--ease);
+}
+:root[data-theme="dark"] .t-holdbtn {
+  border-color: rgba(167, 139, 250, 0.28);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
 }
 .t-holdbtn--sm {
   min-width: 196px;
@@ -2300,7 +2304,7 @@ h3 {
   align-items: center;
   text-align: center;
   gap: 8px;
-  padding-top: 6px;
+  padding-top: clamp(26px, 4.2vh, 44px);
 }
 .stroke-wordmark-placeholder {
   height: 92px;
@@ -2312,11 +2316,29 @@ h3 {
 }
 .portal-gate-cube {
   flex: 1;
-  min-height: 200px;
-  max-height: 360px;
+  min-height: 190px;
+  max-height: 340px;
   width: min(560px, 86vw);
-  margin: 12px auto 24px;
+  margin: 6px auto 22px;
   pointer-events: none;
+}
+.portal-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 0.18s var(--ease);
+}
+.portal-wordmark:hover {
+  opacity: 0.78;
 }
 .portal-gate-bottom {
   display: flex;
