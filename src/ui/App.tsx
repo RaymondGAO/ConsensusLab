@@ -1,15 +1,15 @@
 /**
- * ConsensusLab root router & continuous Gate -> Portal 3D choreography:
- *   - On the Portal route, runs ColdIntro (Curtain or Veil) -> PortalGate -> Portal
- *     over a single persistent fullscreen 8,400-particle 3D WebGL stage so the
- *     cube glides naturally from screen center into the Portal's upper-right hero.
- *   - Routes smoothly between Portal, PoW (live), PoS (partner slot),
- *     PBFT (partner slot), and Cross-Protocol Evaluation (preview).
+ * ConsensusLab root router & continuous Loader -> Gate -> Portal 3D choreography:
+ *   - On the Portal route, runs the Loopsii-inspired architectural ColdIntro ->
+ *     PortalGate -> Portal over a single persistent fullscreen 8,400-particle
+ *     3D WebGL stage so the cube glides seamlessly from center to upper-right.
+ *   - Routes smoothly between Portal, PoW (live with particle IntroSplash),
+ *     PoS (partner slot), PBFT (partner slot), and Cross-Protocol Evaluation.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Portal, type RouteId } from "./Portal";
 import { PowLab } from "./PowLab";
-import { ColdIntro, type IntroVariant } from "./components/ColdIntro";
+import { ColdIntro } from "./components/ColdIntro";
 import { PortalGate } from "./components/PortalGate";
 import { PlaceholderLab } from "./panels/PlaceholderLab";
 import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
@@ -38,7 +38,7 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
 
   const startsOnPortal = parseHash() === "portal";
-  const [introVariant, setIntroVariant] = useState<IntroVariant>("curtain");
+  const [replayKey, setReplayKey] = useState(0);
   const [introActive, setIntroActive] = useState(startsOnPortal);
   const [gateRevealed, setGateRevealed] = useState(!startsOnPortal);
   const [gateOpen, setGateOpen] = useState(startsOnPortal);
@@ -84,19 +84,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((t) => (t === "light" ? "dark" : "light"));
-  }, []);
-
-  const triggerFlightWindow = useCallback((ms = 1150) => {
-    if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
-    setFlightActive(true);
-    flightTimerRef.current = window.setTimeout(() => {
-      setFlightActive(false);
-    }, ms);
-  }, []);
-
-  // Lock background scroll while the opening Gate is active so the Portal never drifts mid-page.
+  // Lock background scroll while the opening Gate or Loader is active so Portal never drifts mid-page.
   useEffect(() => {
     const lock = gateOpen && !gateExiting && route === "portal";
     if (lock) {
@@ -113,6 +101,18 @@ export default function App() {
     };
   }, [gateOpen, gateExiting, route]);
 
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
+  }, []);
+
+  const triggerFlightWindow = useCallback((ms = 1100) => {
+    if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
+    setFlightActive(true);
+    flightTimerRef.current = window.setTimeout(() => {
+      setFlightActive(false);
+    }, ms);
+  }, []);
+
   const handleGateEnter = useCallback(() => {
     document.documentElement.style.overflow = "";
     document.body.style.overflow = "";
@@ -127,20 +127,17 @@ export default function App() {
     }, 440);
   }, [triggerFlightWindow]);
 
-  const replayIntro = useCallback(
-    (variant?: IntroVariant) => {
-      if (variant) setIntroVariant(variant);
-      window.scrollTo({ top: 0, behavior: "auto" });
-      setHoveredMode("idle");
-      setGateCharge(0);
-      setGateExiting(false);
-      setGateOpen(true);
-      setGateRevealed(false);
-      setIntroActive(true);
-      triggerFlightWindow(900);
-    },
-    [triggerFlightWindow],
-  );
+  const replayIntro = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+    setHoveredMode("idle");
+    setGateCharge(0);
+    setGateExiting(false);
+    setGateOpen(true);
+    setGateRevealed(false);
+    setReplayKey((k) => k + 1);
+    setIntroActive(true);
+    triggerFlightWindow(900);
+  }, [triggerFlightWindow]);
 
   const navigate = useCallback(
     (next: RouteId) => {
@@ -157,7 +154,6 @@ export default function App() {
   );
 
   const onPortalRoute = route === "portal";
-  // Switch anchor from Gate center to Portal upper-right the moment exit starts
   const activeAnchor = gateOpen && !gateExiting ? gateCubeEl : portalStageEl;
 
   return (
@@ -171,7 +167,7 @@ export default function App() {
             onHoverMode={setHoveredMode}
             onStageRef={setPortalStageEl}
             onToggleTheme={toggleTheme}
-            onReplayGate={() => replayIntro()}
+            onReplayGate={replayIntro}
             onNavigate={navigate}
           />
         ) : route === "pow" ? (
@@ -207,9 +203,8 @@ export default function App() {
         open={gateOpen && onPortalRoute}
         exiting={gateExiting}
         revealed={gateRevealed}
+        replayKey={replayKey}
         theme={theme}
-        introVariant={introVariant}
-        onSelectIntroVariant={(v) => replayIntro(v)}
         onToggleTheme={toggleTheme}
         onChargeChange={setGateCharge}
         onCubeSlotRef={setGateCubeEl}
@@ -217,8 +212,9 @@ export default function App() {
       />
 
       <ColdIntro
+        key={`cold-intro-${replayKey}`}
         active={introActive && onPortalRoute}
-        variant={introVariant}
+        targetEl={gateCubeEl}
         onRevealStart={() => setGateRevealed(true)}
         onComplete={() => setIntroActive(false)}
       />

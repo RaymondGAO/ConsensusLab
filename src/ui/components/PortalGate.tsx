@@ -1,19 +1,18 @@
 /**
  * Full-screen opening gate for ConsensusLab (strict 3-band non-overlapping layout):
- *   - Backdrop: React Bits <ShapeGrid /> drifting square grid with rainbow
- *     spotlight, click cascades, theme-adaptive line contrast, radial intro
- *     synced with ColdIntro, and live drift/glow boost while HoldButton charges.
- *   - Top band: GENESIS tag, intro-style switcher (Curtain vs. Veil), theme toggle, Skip.
- *   - Header band: StrokeText "Consensus■Lab" (#A78BFA stroke -> left wipe fill)
- *     + clean normal subtitle.
+ *   - Backdrop: React Bits <ShapeGrid /> drifting square grid with non-purple
+ *     rainbow spotlight, click cascades, theme-adaptive contrast, radial intro
+ *     synced with ColdIntro curtain lift, and drift/glow boost while charging.
+ *   - Top band: GENESIS tag, theme toggle, and Skip button (slides down in sync
+ *     with the Loopsii curtain reveal).
+ *   - Header band: StrokeText "Consensus■Lab" (#A78BFA stroke -> left wipe fill,
+ *     plays once on reveal) + clean normal subtitle.
  *   - Center band: dedicated spacious anchor slot (`.portal-gate-cube`) tracked
- *     by the persistent 8,400-particle 3D WebGL stage — zero overlap with text
- *     or HoldButton.
- *   - Bottom band: liquid-wave HoldButton (2000ms hold, #5227FF wave fill, glow,
- *     0.97 press scale, Space key support + quick click skip).
+ *     by the persistent 8,400-particle 3D WebGL stage.
+ *   - Bottom band: liquid-wave HoldButton (1300ms hold, #5227FF wave fill, glow,
+ *     0.97 press scale, mirrored light/dark palette, Space hold + quick skip).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { IntroVariant } from "./ColdIntro";
 import { HoldButton } from "./HoldButton";
 import { ShapeGrid } from "./ShapeGrid";
 import { StrokeText } from "./StrokeText";
@@ -23,9 +22,8 @@ interface Props {
   open: boolean;
   exiting: boolean;
   revealed: boolean;
+  replayKey: number;
   theme: "light" | "dark";
-  introVariant: IntroVariant;
-  onSelectIntroVariant: (v: IntroVariant) => void;
   onToggleTheme: () => void;
   onChargeChange: (charge: number) => void;
   onCubeSlotRef: (el: HTMLElement | null) => void;
@@ -36,9 +34,8 @@ export function PortalGate({
   open,
   exiting,
   revealed,
+  replayKey,
   theme,
-  introVariant,
-  onSelectIntroVariant,
   onToggleTheme,
   onChargeChange,
   onCubeSlotRef,
@@ -74,7 +71,7 @@ export function PortalGate({
   }, [open, exiting]);
 
   useEffect(() => {
-    if (!open || exiting) return;
+    if (!open || exiting || !revealed) return;
     const onDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Enter") {
         e.preventDefault();
@@ -96,7 +93,7 @@ export function PortalGate({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [open, exiting, triggerEnter]);
+  }, [open, exiting, revealed, triggerEnter]);
 
   if (!open) return null;
 
@@ -104,16 +101,16 @@ export function PortalGate({
 
   return (
     <div
-      className={`portal-gate ${revealed ? "is-revealed" : ""} ${exiting ? "is-exiting" : ""}`}
+      className={`portal-gate ${revealed ? "is-revealed" : "is-pre-reveal"} ${exiting ? "is-exiting" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label="Enter ConsensusLab"
     >
-      {/* Interactive drifting ShapeGrid backdrop synced with ColdIntro & HoldButton charge */}
+      {/* Interactive drifting ShapeGrid backdrop synced with curtain reveal & HoldButton charge */}
       <div className="portal-gate-grid" aria-hidden>
         {revealed && (
           <ShapeGrid
-            key={`gate-grid-${introVariant}`}
+            key={`gate-grid-${replayKey}`}
             shape="square"
             direction="diagonal"
             lineColor={isDark ? "#2a2734" : "rgba(29, 29, 31, 0.075)"}
@@ -142,24 +139,6 @@ export function PortalGate({
       <header className="portal-gate-top">
         <span className="portal-gate-tag mono">GENESIS 0x00A4-CL · CSCI2730</span>
         <div className="portal-gate-actions">
-          <div className="intro-style-switch" role="group" aria-label="Intro animation style">
-            <button
-              type="button"
-              className={`intro-style-btn mono ${introVariant === "curtain" ? "is-active" : ""}`}
-              onClick={() => onSelectIntroVariant("curtain")}
-              title="Replay Loopsii-style 5-column curtain intro"
-            >
-              Curtain
-            </button>
-            <button
-              type="button"
-              className={`intro-style-btn mono ${introVariant === "veil" ? "is-active" : ""}`}
-              onClick={() => onSelectIntroVariant("veil")}
-              title="Replay BriceLab-style studio light-sweep intro"
-            >
-              Veil
-            </button>
-          </div>
           <TermButton variant="ghost" onClick={onToggleTheme}>
             {theme === "light" ? "◐ Dark" : "◑ Light"}
           </TermButton>
@@ -173,7 +152,7 @@ export function PortalGate({
       <section className="portal-gate-header">
         {revealed ? (
           <StrokeText
-            key={`gate-st-${introVariant}`}
+            key={`gate-st-${replayKey}`}
             size="hero"
             strokeColor="#A78BFA"
             strokeWidth={1.4}
