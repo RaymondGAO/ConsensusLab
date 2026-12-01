@@ -162,16 +162,11 @@ export default function App() {
     sim.running = starting;
     refresh();
     if (starting && stageRef.current) {
-      // Pin 02 Chain near the top (its left-aligned meta clears the centered mini-bar)
-      // while ensuring 04 Wallets stays 100% visible at the bottom.
+      // Pin the top edge of 02 Chain & 03 51% Attack cleanly 10px from the viewport top,
+      // keeping 04 Wallets fully visible above the bottom edge.
       const stageTop = window.scrollY + stageRef.current.getBoundingClientRect().top;
-      const walletsEl = document.querySelector<HTMLElement>('[data-tour="wallets"]');
-      const walletsBottom = walletsEl
-        ? window.scrollY + walletsEl.getBoundingClientRect().bottom
-        : stageTop + window.innerHeight;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const showWalletsY = walletsBottom - window.innerHeight + 14;
-      const targetY = Math.max(0, Math.min(maxScroll, Math.max(stageTop - 10, showWalletsY)));
+      const targetY = Math.max(0, Math.min(maxScroll, stageTop - 10));
       window.scrollTo({ top: targetY, behavior: "smooth" });
     }
   };

@@ -184,10 +184,10 @@ h3 {
 }
 .wm-dot {
   display: inline-block;
-  width: 0.18em;
-  height: 0.18em;
-  margin: 0 0.055em 0 0.04em;
-  border-radius: 50%;
+  width: 0.19em;
+  height: 0.19em;
+  margin: 0 0.06em 0 0.045em;
+  border-radius: 1px;
   background: var(--red);
   flex-shrink: 0;
 }

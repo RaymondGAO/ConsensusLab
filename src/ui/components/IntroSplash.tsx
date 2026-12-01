@@ -124,9 +124,12 @@ function sampleParticles(W: number, H: number, box: FlipBox): Particle[] {
   octx.fillText("Consensus", 0, box.baselineOffsetY);
 
   octx.fillStyle = "#ff0000";
-  octx.beginPath();
-  octx.arc(box.dotOffsetX, box.dotOffsetY, box.dotR, 0, Math.PI * 2);
-  octx.fill();
+  octx.fillRect(
+    box.dotOffsetX - box.dotR,
+    box.dotOffsetY - box.dotR,
+    box.dotR * 2,
+    box.dotR * 2,
+  );
 
   const labOffsetX = box.dotOffsetX + box.dotR + box.fontPx * 0.055;
   octx.fillStyle = "#000000";

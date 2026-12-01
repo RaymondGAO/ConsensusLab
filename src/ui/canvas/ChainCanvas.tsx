@@ -63,8 +63,8 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
     const resize = () => {
       cssW = wrap.clientWidth;
-      // Generous main-stage height while keeping 02 Chain + Legend + 04 Wallets in one viewport.
-      const maxH = Math.max(410, Math.min(570, window.innerHeight - 255));
+      // Fit 02 Chain + Legend + 04 Wallets cleanly from top edge to bottom edge in one viewport.
+      const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
       const s = Math.max(0.64, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
