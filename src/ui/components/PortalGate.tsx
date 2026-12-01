@@ -71,14 +71,17 @@ export function PortalGate({
   }, [open, exiting]);
 
   useEffect(() => {
-    if (!open || exiting || !revealed) return;
+    if (!open || !revealed) return;
     const onDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "Enter") {
+      if (e.code === "Space") {
+        // Always prevent Space (including OS key-repeat & during exit) from scrolling the page.
+        e.preventDefault();
+        if (!exiting && !e.repeat) {
+          setSpaceHeld(true);
+        }
+      } else if (!exiting && (e.key === "Escape" || e.key === "Enter")) {
         e.preventDefault();
         triggerEnter();
-      } else if (e.code === "Space" && !e.repeat) {
-        e.preventDefault();
-        setSpaceHeld(true);
       }
     };
     const onUp = (e: KeyboardEvent) => {

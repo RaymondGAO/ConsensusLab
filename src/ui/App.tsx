@@ -84,9 +84,10 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // Lock background scroll with overflow: clip while Gate is active (zero scrollbar width shift).
+  // Keep background scroll locked across the ENTIRE Gate + exit fade so neither Space repeat
+  // nor focus transitions can ever scroll the Portal down before it settles at y = 0.
   useEffect(() => {
-    const lock = gateOpen && !gateExiting && route === "portal";
+    const lock = gateOpen && route === "portal";
     if (lock) {
       window.scrollTo({ top: 0, behavior: "auto" });
       document.documentElement.style.overflow = "clip";
@@ -94,12 +95,13 @@ export default function App() {
     } else {
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
     return () => {
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
     };
-  }, [gateOpen, gateExiting, route]);
+  }, [gateOpen, route]);
 
   const toggleTheme = useCallback(() => {
     setTheme((t) => (t === "light" ? "dark" : "light"));
@@ -114,8 +116,7 @@ export default function App() {
   }, []);
 
   const handleGateEnter = useCallback(() => {
-    document.documentElement.style.overflow = "";
-    document.body.style.overflow = "";
+    (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo({ top: 0, behavior: "auto" });
     setGateExiting(true);
     triggerFlightWindow(1100);
