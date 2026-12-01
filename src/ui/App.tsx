@@ -162,16 +162,16 @@ export default function App() {
     sim.running = starting;
     refresh();
     if (starting && stageRef.current) {
-      // Scroll so 02 Chain clears the top floating mini-bar AND 04 Wallets is 100% visible at the bottom.
+      // Pin 02 Chain near the top (its left-aligned meta clears the centered mini-bar)
+      // while ensuring 04 Wallets stays 100% visible at the bottom.
       const stageTop = window.scrollY + stageRef.current.getBoundingClientRect().top;
       const walletsEl = document.querySelector<HTMLElement>('[data-tour="wallets"]');
       const walletsBottom = walletsEl
         ? window.scrollY + walletsEl.getBoundingClientRect().bottom
         : stageTop + window.innerHeight;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const showWalletsY = walletsBottom - window.innerHeight + 16;
-      const clearMiniBarY = stageTop - 52;
-      const targetY = Math.max(0, Math.min(maxScroll, Math.max(clearMiniBarY, showWalletsY)));
+      const showWalletsY = walletsBottom - window.innerHeight + 14;
+      const targetY = Math.max(0, Math.min(maxScroll, Math.max(stageTop - 10, showWalletsY)));
       window.scrollTo({ top: targetY, behavior: "smooth" });
     }
   };
@@ -314,7 +314,7 @@ export default function App() {
 
         <main ref={stageRef} className="stage">
           <section className="panel col-chain" aria-labelledby="chain-title" data-tour="chain">
-            <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" />
+            <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" metaAlign="left" />
             <ChainCanvas sim={sim} />
           </section>
           <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">

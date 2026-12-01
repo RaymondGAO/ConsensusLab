@@ -13,7 +13,7 @@ import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
 import { buildFrame, type Frame } from "./frame";
 import type { BlockKind } from "./layout";
 
-const DESIGN_H = 620;
+const DESIGN_H = 640;
 
 interface Pick {
   id: string;
@@ -63,9 +63,9 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
     const resize = () => {
       cssW = wrap.clientWidth;
-      // Fit 02 Chain + Legend + 04 Wallets cleanly in one viewport below the floating mini-bar.
-      const maxH = Math.max(380, Math.min(500, window.innerHeight - 320));
-      const s = Math.max(0.62, Math.min(1, cssW / 900, maxH / DESIGN_H));
+      // Generous main-stage height while keeping 02 Chain + Legend + 04 Wallets in one viewport.
+      const maxH = Math.max(410, Math.min(570, window.innerHeight - 255));
+      const s = Math.max(0.64, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;

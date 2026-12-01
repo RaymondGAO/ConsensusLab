@@ -145,9 +145,9 @@ h3 {
 .app {
   position: relative;
   z-index: 1;
-  max-width: 1480px;
+  max-width: 1640px;
   margin: 0 auto;
-  padding: 20px 26px 40px;
+  padding: 14px 16px 32px;
   transition: opacity 0.45s var(--ease);
 }
 .app.intro-hidden {
@@ -239,7 +239,7 @@ h3 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--panel-highlight), var(--shadow);
-  padding: 14px 18px 16px;
+  padding: 12px 15px 14px;
   transition: background 0.32s var(--ease), border-color 0.32s var(--ease), box-shadow 0.32s var(--ease);
 }
 .panel p {
@@ -256,9 +256,15 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 10px;
-  margin-bottom: 12px;
+  padding-bottom: 9px;
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--border);
+}
+.shead-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 .shead h2 {
   font-family: var(--display);
@@ -591,8 +597,8 @@ h3 {
 
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 356px);
-  gap: 12px 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 344px);
+  gap: 10px 14px;
   align-items: stretch;
 }
 .col-chain,

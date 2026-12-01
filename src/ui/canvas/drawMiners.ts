@@ -48,12 +48,12 @@ function randomGuess(len: number): string {
 }
 
 export function minerCardRects(n: number, W: number, H: number) {
-  const top = H - MINER_STRIP_H + 34;
+  const top = H - MINER_STRIP_H + 30;
   const gap = 14;
-  const w = Math.min(244, (W - 28 - gap * (n - 1)) / n);
+  const w = Math.min(256, (W - 28 - gap * (n - 1)) / n);
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 142 }));
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 124 }));
 }
 
 export function drawMiners(
@@ -83,7 +83,7 @@ export function drawMiners(
   fg.fillText(
     W > 760 ? "■ Miners — racing to find a SHA-256 hash starting with 00…" : "■ Miners",
     12,
-    stripTop + 22,
+    stripTop + 20,
   );
 
   const rects = minerCardRects(f.miners.length, W, H);
@@ -143,20 +143,20 @@ export function drawMiners(
     // header
     if (found && !found.secret) {
       fg.fillStyle = theme.paper;
-      fg.fillRect(Lx, r.y + 14, 10, 10);
+      fg.fillRect(Lx, r.y + 12, 10, 10);
     } else {
-      drawMark(fg, m.id, Lx + 5, r.y + 19, 10, theme);
+      drawMark(fg, m.id, Lx + 5, r.y + 17, 10, theme);
     }
     fg.fillStyle = ink;
     fg.font = `700 16px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 25);
+    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 23);
 
-    const cubeSize = 20;
+    const cubeSize = 19;
     anim.cubes.push({
       id: m.id,
       x: R - cubeSize / 2,
-      y: r.y + 19,
+      y: r.y + 17,
       size: cubeSize,
       share: m.share,
       secret,
@@ -165,7 +165,7 @@ export function drawMiners(
     });
     if (!L.gl) {
       bg.save();
-      bg.translate(R - cubeSize / 2, r.y + 19);
+      bg.translate(R - cubeSize / 2, r.y + 17);
       bg.rotate(offline ? 0 : (realNow / 1000) * (0.6 + m.share * 6));
       bg.strokeStyle = secret ? theme.red : ink;
       bg.lineWidth = 1.5;
@@ -177,7 +177,7 @@ export function drawMiners(
     fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
     const role = secret ? "◆ Hiding" : m.share > 0.5 ? "▲ Majority" : "Honest";
-    fg.fillText(role, Lx, r.y + 46);
+    fg.fillText(role, Lx, r.y + 42);
 
     // hashpower bar (20 cells = 100%)
     const cells = 20;
@@ -188,17 +188,17 @@ export function drawMiners(
       if (i < filled) {
         fg.fillStyle = secret ? theme.red : themeMiner(theme, m.id) === theme.ink ? ink : themeMiner(theme, m.id);
         if (foundPublic && !theme.dark) fg.fillStyle = theme.paper;
-        fg.fillRect(cx, r.y + 56, cw, 8);
+        fg.fillRect(cx, r.y + 51, cw, 8);
       } else {
         fg.strokeStyle = sub;
         fg.lineWidth = 1;
-        fg.strokeRect(cx + 0.5, r.y + 56.5, cw - 1, 7);
+        fg.strokeRect(cx + 0.5, r.y + 51.5, cw - 1, 7);
       }
     }
     fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = sub;
     fg.textAlign = "right";
-    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 46);
+    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 42);
     fg.textAlign = "left";
 
     // target block height
@@ -206,7 +206,7 @@ export function drawMiners(
     void zeros;
     fg.font = `600 13.5px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 88);
+    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 79);
 
     // live hash guess
     let h = anim.hash.get(m.id);
@@ -217,16 +217,16 @@ export function drawMiners(
     fg.font = `600 13.5px ${MONO}`;
     if (found) {
       fg.fillStyle = found.secret ? theme.red : theme.green;
-      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 112);
-      fg.font = `500 13px ${MONO}`;
+      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 100);
+      fg.font = `500 12.5px ${MONO}`;
       fg.fillStyle = sub;
-      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 132);
+      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 117);
     } else if (offline) {
       fg.fillStyle = sub;
-      fg.fillText("Offline", Lx, r.y + 112);
+      fg.fillText("Offline", Lx, r.y + 100);
     } else {
       fg.fillStyle = ink;
-      fg.fillText(`${h.text}… ✕`, Lx, r.y + 112);
+      fg.fillText(`${h.text}… ✕`, Lx, r.y + 100);
     }
   }
 

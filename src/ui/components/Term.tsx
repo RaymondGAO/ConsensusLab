@@ -104,23 +104,28 @@ export function TermMeter(props: {
   );
 }
 
-/** Section header: numbered index + clean Title Case heading + optional right meta. */
+/** Section header: numbered index + clean Title Case heading + optional meta. */
 export function SectionHead(props: {
   n: string;
   title: string;
   filled?: boolean;
   meta?: ReactNode;
+  metaAlign?: "right" | "left";
   id?: string;
 }) {
+  const metaLeft = props.metaAlign === "left";
   return (
     <div className="shead">
-      <h2 id={props.id}>
-        <span className={`shead-badge mono ${props.filled === false ? "hollow" : ""}`} aria-hidden>
-          {props.n}
-        </span>
-        <span>{props.title}</span>
-      </h2>
-      {props.meta && <span className="shead-meta mono">{props.meta}</span>}
+      <div className="shead-left">
+        <h2 id={props.id}>
+          <span className={`shead-badge mono ${props.filled === false ? "hollow" : ""}`} aria-hidden>
+            {props.n}
+          </span>
+          <span>{props.title}</span>
+        </h2>
+        {metaLeft && props.meta && <span className="shead-meta mono">{props.meta}</span>}
+      </div>
+      {!metaLeft && props.meta && <span className="shead-meta mono">{props.meta}</span>}
     </div>
   );
 }
