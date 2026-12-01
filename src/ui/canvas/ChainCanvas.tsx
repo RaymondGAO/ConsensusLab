@@ -3,7 +3,7 @@
  * Redraws every animation frame straight from the engine; hovering or
  * clicking a block opens an HTML detail card.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Block } from "../../engine/kernel/types";
 import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
 import type { SimController } from "../sim/controller";
@@ -13,7 +13,7 @@ import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
 import { buildFrame, type Frame } from "./frame";
 import type { BlockKind } from "./layout";
 
-const DESIGN_H = 620;
+const DESIGN_H = 640;
 
 interface Pick {
   id: string;
@@ -63,7 +63,9 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
     const resize = () => {
       cssW = wrap.clientWidth;
-      const s = Math.max(0.62, Math.min(1, cssW / 900));
+      // Fit 02 Chain + Legend + 04 Wallets cleanly from top edge to bottom edge in one viewport.
+      const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
+      const s = Math.max(0.64, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;
@@ -112,8 +114,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const dpr = window.devicePixelRatio || 1;
       const W = cssW / s;
       for (const c of [ctx, bgCtx]) c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
-      bgCtx.fillStyle = theme.paper;
-      bgCtx.fillRect(0, 0, W, DESIGN_H);
+      bgCtx.clearRect(0, 0, W, DESIGN_H);
       ctx.clearRect(0, 0, W, DESIGN_H);
 
       const layers: Layers = { bg: bgCtx, fg: ctx, gl: !!gl };
@@ -169,6 +170,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
           kind={kind}
           sim={sim}
           wrapW={wrapRef.current?.clientWidth ?? 800}
+          wrapH={wrapRef.current?.clientHeight ?? 520}
           x={shown.x}
           y={shown.y}
           pinned={!!pinned}
@@ -182,28 +184,25 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: Theme, W: number, realNow: number) {
   let y = 40; // under the ruler
   for (const e of sim.fx) {
-    if (e.kind !== "reorg" && e.kind !== "reversed") continue;
+    // Full-screen ReversalOverlay handles "reversed"; canvas keeps routine 2+ block reorg notices.
+    if (e.kind !== "reorg" || e.depth < 2) continue;
     const age = realNow - e.realT;
-    const life = e.kind === "reversed" ? 4000 : 2200;
+    const life = 2200;
     if (age > life) continue;
-    if (e.kind === "reorg" && e.depth < 2) continue; // 1-block reorgs are routine
-    const alpha = age < 120 ? age / 120 : age > life - 400 ? (life - age) / 400 : 1;
-    const text =
-      e.kind === "reversed"
-        ? "■ PAYMENT REVERSED — THE ATTACKER'S LONGER CHAIN REPLACED HISTORY"
-        : `□ CHAIN SWITCHED — ${e.depth} BLOCKS THROWN AWAY`;
+    const alpha = age < 160 ? age / 160 : age > life - 480 ? (life - age) / 480 : 1;
+    const text = `□ Chain switched — ${e.depth} blocks thrown away`;
     ctx.font = `700 12px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = theme.ink;
     ctx.fillRect(x + 5, y + 5, w, 30);
-    ctx.fillStyle = e.kind === "reversed" ? theme.red : theme.paper;
+    ctx.fillStyle = theme.paper;
     ctx.fillRect(x, y, w, 30);
     ctx.strokeStyle = theme.ink;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, 28);
-    ctx.fillStyle = e.kind === "reversed" ? "#ffffff" : theme.ink;
+    ctx.fillStyle = theme.ink;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, W / 2, y + 15);
@@ -214,10 +213,10 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
 }
 
 function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
-  ctx.font = `700 11px ${MONO}`;
+  ctx.font = `600 11px ${MONO}`;
   ctx.textAlign = "right";
-  ctx.fillStyle = theme.ink;
-  ctx.fillText("‖ PAUSED", W - 14, 48);
+  ctx.fillStyle = theme.ink2;
+  ctx.fillText("‖ Paused", W - 14, 48);
 }
 
 const KIND_TEXT: Record<BlockKind, string> = {
@@ -233,12 +232,21 @@ function BlockCard(props: {
   kind: BlockKind | undefined;
   sim: SimController;
   wrapW: number;
+  wrapH: number;
   x: number;
   y: number;
   pinned: boolean;
   onClose: () => void;
 }) {
   const { block: b, kind, sim } = props;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(260);
+
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && Math.abs(h - cardH) > 2) setCardH(h);
+  }, [b.id, b.txs.length, props.pinned, cardH]);
+
   const valid = sim.engine.verifyBlock(b);
   const nonce = b.extra.nonce as number | undefined;
   const root = b.extra.merkleRoot as string | undefined;
@@ -248,17 +256,20 @@ function BlockCard(props: {
   const cardW = Math.min(320, props.wrapW - 16);
   const preferred = props.x > 360 ? props.x - cardW - 10 : props.x + 16;
   const left = Math.max(8, Math.min(preferred, props.wrapW - cardW - 8));
+  const maxTop = Math.max(8, props.wrapH - cardH - 8);
+  const top = Math.max(8, Math.min(props.y - 40, maxTop));
 
   return (
     <div
+      ref={cardRef}
       className={`block-card ${props.pinned ? "pinned" : ""}`}
-      style={{ left, width: cardW, top: Math.max(8, props.y - 40) }}
+      style={{ left, width: cardW, top }}
     >
       <div className="block-card-head">
-        <strong>{b.parent === null ? "GENESIS" : `BLOCK #${String(b.height).padStart(3, "0")}`}</strong>
+        <strong>{b.parent === null ? "Genesis" : `Block #${String(b.height).padStart(3, "0")}`}</strong>
         {creatorId !== null && (
           <span className={`chip m${creatorId}`}>
-            {minerMark(creatorId)} {b.creator.toUpperCase()}
+            {minerMark(creatorId)} Miner {creatorId}
           </span>
         )}
         {props.pinned && (
@@ -300,7 +311,7 @@ function BlockCard(props: {
           <div key={t.id} className="tx-row">
             {t.from === "COINBASE" ? (
               <>
-                <span>NEW COINS</span>
+                <span>New coins</span>
                 <span>→ {t.to}</span>
                 <strong>+{t.amount}</strong>
               </>

@@ -60,7 +60,7 @@ export class ChainScene {
     packets: Packet[],
     realNow: number,
   ): void {
-    const tk = `${theme.ink}|${theme.paper}|${theme.red}|${theme.ink3}`;
+    const tk = `${theme.ink}|${theme.paper}|${theme.card}|${theme.cardFinal}|${theme.green}|${theme.red}|${theme.shadow}`;
     if (tk !== this.themeKey) {
       this.themeKey = tk;
       this.clearAll();
@@ -170,7 +170,7 @@ export class ChainScene {
     const look = blockLook(b, theme);
     const g = new THREE.Group();
     const lw = look.lineWidth;
-    if (look.shadow) g.add(this.rect(theme.ink, b.w, b.h, 5, -5, 0));
+    if (look.shadow) g.add(this.rect(theme.shadow, b.w, b.h, 4, -4, 0));
     if (look.dashed) {
       if (look.fill) g.add(this.rect(look.fill, b.w, b.h, 0, 0, 2));
       g.add(this.dashedOutline(look.stroke, b.w - 1, b.h - 1));
@@ -194,12 +194,12 @@ export class ChainScene {
         this.scene.add(obj.group);
         this.blocks.set(b.id, obj);
       }
-      // drop-in: the card flips down onto the lane and settles
-      const t = this.reduced ? 1 : Math.min(1, b.age / 420);
-      const e = 1 - Math.pow(1 - t, 3);
-      obj.group.position.set(b.x, -b.y + (1 - e) * 26, 0);
-      obj.group.rotation.x = (1 - e) * (-Math.PI / 2.2);
-      obj.group.scale.setScalar(0.85 + 0.15 * e);
+      // drop-in: gentle quartic ease-out onto the lane
+      const t = this.reduced ? 1 : Math.min(1, b.age / 520);
+      const e = 1 - Math.pow(1 - t, 4);
+      obj.group.position.set(b.x, -b.y + (1 - e) * 24, 0);
+      obj.group.rotation.x = (1 - e) * (-Math.PI / 2.4);
+      obj.group.scale.setScalar(0.88 + 0.12 * e);
     }
     for (const [id, obj] of this.blocks) {
       if (!seen.has(id)) {

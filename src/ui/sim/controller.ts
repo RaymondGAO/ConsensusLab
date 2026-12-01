@@ -22,7 +22,8 @@ export class SimController {
   engine: PowEngine;
   /** Virtual ms advanced per real ms. */
   speed = 0.03;
-  running = true;
+  /** Starts paused so first-time visitors can orient themselves or follow the tour. */
+  running = false;
   /** Display time (virtual ms); never behind the engine clock. */
   simNow = 0;
   story: StoryLine[] = [];
@@ -42,6 +43,18 @@ export class SimController {
   ) {
     this.engine = new PowEngine(config);
     this.attach();
+    this.primeBlocks(3);
+  }
+
+  /**
+   * Silently mine `count` initial blocks so the paused canvas already
+   * shows a live chain for the onboarding tour without stale flash effects.
+   */
+  primeBlocks(count: number): void {
+    for (let i = 0; i < count; i++) {
+      this.stepBlock();
+    }
+    this.fx = [];
   }
 
   // ------------------------------------------------------------ lifecycle

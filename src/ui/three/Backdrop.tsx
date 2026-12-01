@@ -25,18 +25,18 @@ const VERT = /* glsl */ `
     // pull gently toward the pointer
     vec2 d = p.xy - uMouse;
     float pull = exp(-dot(d, d) / 26000.0);
-    // ripple ring expanding from the last event
+    // crisp high-speed ripple ring sweeping across the grid when a block is mined
     float age = uTime - uRipple.z;
     float ring = 0.0;
-    if (age > 0.0 && age < 2.4) {
-      float r = age * 520.0;
+    if (age > 0.0 && age < 4.2) {
+      float r = age * 560.0;
       float dist = length(p.xy - uRipple.xy);
-      ring = exp(-pow((dist - r) / 26.0, 2.0)) * (1.0 - age / 2.4);
+      ring = exp(-pow((dist - r) / 24.0, 2.0)) * (1.0 - age / 4.2);
     }
-    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring, 0.0, 1.0);
+    vLift = clamp(abs(wave) * 0.5 + pull * 0.8 + ring * 1.45, 0.0, 1.0);
     p.xy -= d * pull * 0.08;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (1.4 + vLift * 2.6 + ring * 2.0) * uPx;
+    gl_PointSize = (1.5 + vLift * 2.8 + ring * 3.8) * uPx;
   }
 `;
 
@@ -84,7 +84,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
       uInk: { value: new THREE.Color(css("--ink", "#0b0b0b")) },
       uRed: { value: new THREE.Color(css("--red", "#e10600")) },
       uRedAmt: { value: 0 },
-      uAlpha: { value: 0.55 },
+      uAlpha: { value: 0.78 },
     };
     const material = new THREE.ShaderMaterial({
       vertexShader: VERT,
@@ -130,7 +130,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
         const size = 40 + ((i * 53) % 120);
         s.scale.set(size, size, 1);
         s.position.set(((i * 0.618 + 0.11) % 1) * W, -((i * 0.382 + 0.27) % 1) * H, 0);
-        s.userData = { vx: ((i % 3) - 1) * 6, vy: (((i + 1) % 3) - 1) * 4, spin: (i % 2 ? 1 : -1) * (0.05 + i * 0.01) };
+        s.userData = { vx: ((i % 3) - 1) * 3.2, vy: (((i + 1) % 3) - 1) * 2.2, spin: (i % 2 ? 1 : -1) * (0.025 + i * 0.005) };
         squares.push(s);
         scene.add(s);
       }
@@ -160,10 +160,10 @@ export function Backdrop({ sim }: { sim: SimController }) {
           uniforms.uRipple.value.set(W * 0.42 + Math.random() * W * 0.2, -H * 0.4, t);
         } else if (e.kind === "reversed" || (e.kind === "reorg" && e.depth >= 2)) {
           uniforms.uRipple.value.set(W / 2, -H / 2, t);
-          redUntil = t + 2.2;
+          redUntil = t + 4.2;
         }
       }
-      uniforms.uRedAmt.value = t < redUntil ? (redUntil - t) / 2.2 : 0;
+      uniforms.uRedAmt.value = t < redUntil ? (redUntil - t) / 4.2 : 0;
 
       if (!reduced) {
         for (const s of squares) {
