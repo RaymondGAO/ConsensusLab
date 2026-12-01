@@ -67,6 +67,14 @@
   --mslider-fill: #0b0b0b;
   --mslider-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mslider-snap-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  /* transitions.dev — Streaming text & Card resize tokens */
+  --stream-gap: 60ms;
+  --stream-fade: 350ms;
+  --stream-blur: 1px;
+  --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --resize-dur: 300ms;
+  --resize-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root[data-theme="dark"] {
@@ -1370,6 +1378,43 @@ h3 {
   }
 }
 
+.t-stream-w {
+  display: inline;
+  opacity: 0;
+  filter: blur(var(--stream-blur));
+  transition:
+    opacity var(--stream-fade) var(--stream-ease),
+    filter var(--stream-fade) var(--stream-ease);
+}
+.t-stream-w.is-in {
+  opacity: 1;
+  filter: blur(0);
+}
+.t-stream.instant .t-stream-w {
+  transition: none;
+  opacity: 1;
+  filter: blur(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-stream-w {
+    transition: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+}
+
+.t-resize {
+  transition:
+    width var(--resize-dur) var(--resize-ease),
+    height var(--resize-dur) var(--resize-ease);
+  will-change: width, height;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-resize {
+    transition: none !important;
+  }
+}
+
 .tour-card {
   position: absolute;
   background: var(--surface-solid);
@@ -1379,20 +1424,27 @@ h3 {
   box-shadow:
     0 4px 14px rgba(11, 11, 11, 0.10),
     4px 4px 0 rgba(11, 11, 11, 0.14);
-  padding: 18px 20px 16px;
+  padding: 0;
+  overflow: hidden;
+  --resize-dur: 0.62s;
+  --resize-ease: var(--ease-glide);
   transition:
     left 0.88s var(--ease-glide),
     top 0.88s var(--ease-glide),
-    width 0.88s var(--ease-glide),
+    width var(--resize-dur) var(--resize-ease),
+    height var(--resize-dur) var(--resize-ease),
     opacity 0.42s var(--ease-glide),
     transform 0.42s var(--ease-glide),
     border-color 0.45s var(--ease);
   animation: cardEnter 0.78s var(--ease-glide) 0.12s both;
 }
+.tour-card-inner {
+  padding: 18px 20px 16px;
+}
 .tour-card.red {
   border-color: var(--red);
 }
-.tour-card.centered {
+.tour-card.centered .tour-card-inner {
   padding: 22px 24px 18px;
 }
 
@@ -2320,6 +2372,21 @@ h3 {
 .portal-wordmark:hover {
   opacity: 0.78;
 }
+.gate-title-flight {
+  position: fixed;
+  z-index: 1360;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  transform-origin: top left;
+  will-change: transform;
+  pointer-events: none;
+}
 .portal-gate-bottom {
   display: flex;
   flex-direction: column;
@@ -2402,6 +2469,22 @@ h3 {
   line-height: 1.68;
   color: var(--ink-2);
   max-width: 58ch;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.75s var(--ease-glide) 0.48s,
+    transform 0.75s var(--ease-glide) 0.48s;
+}
+.portal-lede.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-lede {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 .portal-hero-pills {
   display: flex;
@@ -2577,6 +2660,7 @@ h3 {
 
 /* Full-width 04 Evaluation card */
 .portal-eval-card {
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);
   gap: 24px;

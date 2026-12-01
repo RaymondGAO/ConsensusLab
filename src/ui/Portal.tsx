@@ -10,6 +10,7 @@
  *       Bottom row (full-width): 04 Cross-Protocol Evaluation (Electric Violet).
  */
 import AnimatedContent from "./components/AnimatedContent";
+import { StreamingText } from "./components/StreamingText";
 import { TermButton } from "./components/Term";
 import type { PortalMode } from "./three/PortalHeroScene";
 
@@ -18,6 +19,7 @@ export type RouteId = "portal" | "pow" | "pos" | "pbft" | "eval";
 interface Props {
   theme: "light" | "dark";
   revealed: boolean;
+  hideWordmark?: boolean;
   hoveredMode: PortalMode;
   onHoverMode: (mode: PortalMode) => void;
   onStageRef: (el: HTMLElement | null) => void;
@@ -90,6 +92,7 @@ const PROTOCOLS: ModuleCard[] = [
 export function Portal({
   theme,
   revealed,
+  hideWordmark = false,
   onHoverMode,
   onStageRef,
   onToggleTheme,
@@ -102,6 +105,8 @@ export function Portal({
         <button
           type="button"
           className="portal-wordmark"
+          data-portal-target="wordmark"
+          style={hideWordmark ? { opacity: 0 } : undefined}
           onClick={() => onHoverMode("idle")}
           title="ConsensusLab Portal"
         >
@@ -121,9 +126,14 @@ export function Portal({
       <section className="portal-hero">
         <div className="portal-hero-copy">
           <h1 className="portal-headline">
-            Watch consensus break, fork, and converge in real time.
+            <StreamingText
+              text="Watch consensus break, fork, and converge in real time."
+              active={revealed}
+              delayMs={180}
+              gapMs={60}
+            />
           </h1>
-          <p className="portal-lede">
+          <p className={`portal-lede ${revealed ? "is-revealed" : ""}`}>
             Explore three foundational consensus engines under identical network conditions, adversarial attacks, and deterministic seeds — then compare their finality, communication cost, and fault thresholds side by side.
           </p>
         </div>

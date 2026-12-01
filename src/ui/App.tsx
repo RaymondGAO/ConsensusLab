@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Portal, type RouteId } from "./Portal";
 import { PowLab } from "./PowLab";
 import { ColdIntro } from "./components/ColdIntro";
+import { GateTitleFlight, type TitleFlightBox } from "./components/GateTitleFlight";
 import { PortalGate } from "./components/PortalGate";
 import { PlaceholderLab } from "./panels/PlaceholderLab";
 import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
@@ -44,6 +45,8 @@ export default function App() {
   const [gateOpen, setGateOpen] = useState(startsOnPortal);
   const [gateExiting, setGateExiting] = useState(false);
   const [flightActive, setFlightActive] = useState(false);
+  const [titleFlightBox, setTitleFlightBox] = useState<TitleFlightBox | null>(null);
+  const [hidePortalWordmark, setHidePortalWordmark] = useState(false);
 
   const [gateCharge, setGateCharge] = useState(0);
   const [hoveredMode, setHoveredMode] = useState<PortalMode>("idle");
@@ -118,6 +121,20 @@ export default function App() {
   const handleGateEnter = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo({ top: 0, behavior: "auto" });
+    const srcEl = document.querySelector<HTMLElement>('[data-gate-wordmark="true"]');
+    const dstEl = document.querySelector<HTMLElement>('[data-portal-target="wordmark"]');
+    if (srcEl && dstEl) {
+      const srcR = srcEl.getBoundingClientRect();
+      const dstR = dstEl.getBoundingClientRect();
+      if (srcR.width > 0 && dstR.width > 0) {
+        const scale0 = srcR.width / dstR.width;
+        const dx0 = srcR.left - dstR.left;
+        const dy0 = srcR.top + srcR.height / 2 - (dstR.top + (dstR.height * scale0) / 2);
+        const fontPx = parseFloat(getComputedStyle(dstEl).fontSize) || 30;
+        setHidePortalWordmark(true);
+        setTitleFlightBox({ endLeft: dstR.left, endTop: dstR.top, fontPx, dx0, dy0, scale0 });
+      }
+    }
     setGateExiting(true);
     triggerFlightWindow(1100);
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
@@ -130,6 +147,8 @@ export default function App() {
 
   const returnToGate = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
+    setTitleFlightBox(null);
+    setHidePortalWordmark(false);
     setHoveredMode("idle");
     setGateCharge(0);
     setGateExiting(false);
@@ -164,6 +183,7 @@ export default function App() {
           <Portal
             theme={theme}
             revealed={!gateOpen || gateExiting}
+            hideWordmark={hidePortalWordmark}
             hoveredMode={hoveredMode}
             onHoverMode={setHoveredMode}
             onStageRef={setPortalStageEl}
@@ -204,12 +224,19 @@ export default function App() {
         open={gateOpen && onPortalRoute}
         exiting={gateExiting}
         revealed={gateRevealed}
+        hideTitle={titleFlightBox !== null}
         replayKey={replayKey}
         theme={theme}
         onToggleTheme={toggleTheme}
         onChargeChange={setGateCharge}
         onCubeSlotRef={setGateCubeEl}
         onEnter={handleGateEnter}
+      />
+
+      <GateTitleFlight
+        box={titleFlightBox}
+        onLanded={() => setHidePortalWordmark(false)}
+        onComplete={() => setTitleFlightBox(null)}
       />
 
       <ColdIntro
