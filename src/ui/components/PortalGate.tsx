@@ -1,9 +1,11 @@
 /**
  * Full-screen opening gate for ConsensusLab (strict 3-band non-overlapping layout):
- *   - Top band: GENESIS tag, intro-style switcher (Curtain vs. Veil for direct
- *     comparison), theme toggle, and Skip button.
+ *   - Backdrop: React Bits <ShapeGrid /> drifting square grid with rainbow
+ *     spotlight, click cascades, theme-adaptive line contrast, radial intro
+ *     synced with ColdIntro, and live drift/glow boost while HoldButton charges.
+ *   - Top band: GENESIS tag, intro-style switcher (Curtain vs. Veil), theme toggle, Skip.
  *   - Header band: StrokeText "Consensus■Lab" (#A78BFA stroke -> left wipe fill)
- *     + clean normal subtitle (draws in sync as the cold-load intro reveals).
+ *     + clean normal subtitle.
  *   - Center band: dedicated spacious anchor slot (`.portal-gate-cube`) tracked
  *     by the persistent 8,400-particle 3D WebGL stage — zero overlap with text
  *     or HoldButton.
@@ -13,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IntroVariant } from "./ColdIntro";
 import { HoldButton } from "./HoldButton";
+import { ShapeGrid } from "./ShapeGrid";
 import { StrokeText } from "./StrokeText";
 import { TermButton } from "./Term";
 
@@ -42,12 +45,22 @@ export function PortalGate({
   onEnter,
 }: Props) {
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [localCharge, setLocalCharge] = useState(0);
   const enteredRef = useRef(false);
+
+  const handleProgress = useCallback(
+    (p: number) => {
+      setLocalCharge(p);
+      onChargeChange(p);
+    },
+    [onChargeChange],
+  );
 
   const triggerEnter = useCallback(() => {
     if (enteredRef.current) return;
     enteredRef.current = true;
     setSpaceHeld(false);
+    setLocalCharge(0);
     onChargeChange(0);
     onEnter();
   }, [onChargeChange, onEnter]);
@@ -56,6 +69,7 @@ export function PortalGate({
     if (open && !exiting) {
       enteredRef.current = false;
       setSpaceHeld(false);
+      setLocalCharge(0);
     }
   }, [open, exiting]);
 
@@ -86,6 +100,8 @@ export function PortalGate({
 
   if (!open) return null;
 
+  const isDark = theme === "dark";
+
   return (
     <div
       className={`portal-gate ${revealed ? "is-revealed" : ""} ${exiting ? "is-exiting" : ""}`}
@@ -93,6 +109,32 @@ export function PortalGate({
       aria-modal="true"
       aria-label="Enter ConsensusLab"
     >
+      {/* Interactive drifting ShapeGrid backdrop synced with ColdIntro & HoldButton charge */}
+      <div className="portal-gate-grid" aria-hidden>
+        {revealed && (
+          <ShapeGrid
+            key={`gate-grid-${introVariant}`}
+            shape="square"
+            direction="diagonal"
+            lineColor={isDark ? "#2a2734" : "rgba(29, 29, 31, 0.075)"}
+            hoverColor={isDark ? "#ffffff" : "#7c5cff"}
+            hoverFillColor={isDark ? "#ffffff" : "#a78bfa"}
+            fillOpacity={0.1}
+            cellSize={40}
+            speed={0.5 + localCharge * 1.3}
+            tiltX={0}
+            tiltY={0}
+            rainbow
+            trail={0.5}
+            glow={0.2 + localCharge * 0.32}
+            fade={0.7}
+            clickCascade
+            intro
+            opacity={isDark ? 0.92 : 0.82}
+          />
+        )}
+      </div>
+
       {/* Subtle atmospheric lighting backdrop */}
       <div className="portal-gate-glow" aria-hidden />
 
@@ -157,7 +199,7 @@ export function PortalGate({
       <footer className="portal-gate-bottom">
         <HoldButton
           doneLabel="Entered"
-          backgroundColor={theme === "dark" ? "#27272a" : "#1d1d1f"}
+          backgroundColor={isDark ? "#27272a" : "#1d1d1f"}
           fillColor="#5227FF"
           textColor="#f5f5f5"
           fillTextColor="#ffffff"
@@ -172,7 +214,7 @@ export function PortalGate({
           glow
           resetAfter={0}
           externalHolding={spaceHeld}
-          onProgress={onChargeChange}
+          onProgress={handleProgress}
           onQuickClick={triggerEnter}
           onHold={triggerEnter}
         >
