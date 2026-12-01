@@ -85,11 +85,19 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
     prev.current.clear();
   }
   const now = performance.now();
-  const order = [...balances.keys()].sort((a, b) => {
-    const rank = (x: string) => (x.startsWith("miner-") ? 1 : 0);
-    return rank(a) - rank(b) || a.localeCompare(b);
+  const allAddrs = new Set<string>(balances.keys());
+  for (const m of sim.engine.minerInfo()) allAddrs.add(m.address);
+  // Fixed order: Alice, Bob, Carol, Attacker (Miner 3), then honest miners (Miner 0, 1, 2).
+  const order = [...allAddrs].sort((a, b) => {
+    const rank = (x: string) => (!x.startsWith("miner-") ? 0 : x === attacker ? 1 : 2);
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    const ia = minerIdOf(a);
+    const ib = minerIdOf(b);
+    if (ia !== null && ib !== null) return ia - ib;
+    return a.localeCompare(b);
   });
-  for (const m of sim.engine.minerInfo()) if (!balances.has(m.address)) order.push(m.address);
 
   return (
     <section className="panel wallets-panel" aria-labelledby="wallets-title" data-tour="wallets">

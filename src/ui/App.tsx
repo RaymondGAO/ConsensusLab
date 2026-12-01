@@ -162,9 +162,16 @@ export default function App() {
     sim.running = starting;
     refresh();
     if (starting && stageRef.current) {
-      // Scroll 01 Controls completely out of the top so the mini-bar appears
-      // immediately and 02 Chain, 03 51% Attack, and 04 Wallets fill the screen.
-      const targetY = Math.max(0, window.scrollY + stageRef.current.getBoundingClientRect().top - 12);
+      // Scroll so 02 Chain clears the top floating mini-bar AND 04 Wallets is 100% visible at the bottom.
+      const stageTop = window.scrollY + stageRef.current.getBoundingClientRect().top;
+      const walletsEl = document.querySelector<HTMLElement>('[data-tour="wallets"]');
+      const walletsBottom = walletsEl
+        ? window.scrollY + walletsEl.getBoundingClientRect().bottom
+        : stageTop + window.innerHeight;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const showWalletsY = walletsBottom - window.innerHeight + 16;
+      const clearMiniBarY = stageTop - 52;
+      const targetY = Math.max(0, Math.min(maxScroll, Math.max(clearMiniBarY, showWalletsY)));
       window.scrollTo({ top: targetY, behavior: "smooth" });
     }
   };
