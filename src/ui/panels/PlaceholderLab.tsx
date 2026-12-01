@@ -135,7 +135,7 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
             </div>
           </div>
 
-          <div className="placeholder-visual" aria-hidden>
+          <div className={`placeholder-visual is-${moduleId}`} aria-hidden>
             <PortalHeroScene mode={sceneMode} />
           </div>
         </div>

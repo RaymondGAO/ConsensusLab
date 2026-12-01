@@ -1,22 +1,26 @@
 /**
  * ConsensusLab Portal — editorial "3 + 1" landing hub:
  *   - Top bar: StrokeText wordmark (hoverRedraw), CSCI2730 tag, Replay Intro, Theme.
- *   - Upper Hero: clean editorial headline & subtitle on the left; translucent
- *     3,000-particle 3D consensus cube on the right that morphs smoothly as you
- *     hover over any of the four module cards below.
+ *   - Upper Hero: clean editorial headline & subtitle on the left; dedicated
+ *     upper-right anchor stage where the persistent 8,400-particle 3D cube docks
+ *     seamlessly after gliding from the opening Gate.
  *   - Lower "3 + 1" Grid:
- *       Top row (3 equal cards): 01 Proof of Work (Live), 02 Proof of Stake, 03 PBFT.
- *       Bottom row (full-width): 04 Cross-Protocol Evaluation.
+ *       Top row (3 equal cards): 01 Proof of Work (Red), 02 Proof of Stake (Green),
+ *       03 PBFT (Cyan-Teal).
+ *       Bottom row (full-width): 04 Cross-Protocol Evaluation (Electric Violet).
  */
-import { useState } from "react";
 import { StrokeText } from "./components/StrokeText";
 import { TermButton } from "./components/Term";
-import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
+import type { PortalMode } from "./three/PortalHeroScene";
 
 export type RouteId = "portal" | "pow" | "pos" | "pbft" | "eval";
 
 interface Props {
   theme: "light" | "dark";
+  revealed: boolean;
+  hoveredMode: PortalMode;
+  onHoverMode: (mode: PortalMode) => void;
+  onStageRef: (el: HTMLElement | null) => void;
   onToggleTheme: () => void;
   onReplayGate: () => void;
   onNavigate: (route: RouteId) => void;
@@ -28,7 +32,7 @@ interface ModuleCard {
   title: string;
   badge: string;
   live?: boolean;
-  accent?: "red" | "green" | "violet";
+  accent?: "red" | "green" | "cyan";
   summary: string;
   specs: { k: string; v: string }[];
   cta: string;
@@ -71,7 +75,7 @@ const PROTOCOLS: ModuleCard[] = [
     n: "03",
     title: "PBFT",
     badge: "Partner Module",
-    accent: "violet",
+    accent: "cyan",
     summary:
       "Three-phase Byzantine agreement (Pre-Prepare, Prepare, Commit) with deterministic instant finality and leader view changes.",
     specs: [
@@ -83,13 +87,20 @@ const PROTOCOLS: ModuleCard[] = [
   },
 ];
 
-export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props) {
-  const [hovered, setHovered] = useState<PortalMode>("idle");
-
+export function Portal({
+  theme,
+  revealed,
+  hoveredMode,
+  onHoverMode,
+  onStageRef,
+  onToggleTheme,
+  onReplayGate,
+  onNavigate,
+}: Props) {
   return (
-    <div className="portal-shell">
+    <div className={`portal-shell ${revealed ? "is-revealed" : "is-masked"}`}>
       <header className="portal-header">
-        <div className="portal-brand" onClick={() => setHovered("idle")}>
+        <div className="portal-brand" onClick={() => onHoverMode("idle")}>
           <StrokeText
             size="nav"
             strokeColor="#A78BFA"
@@ -114,7 +125,7 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
         </div>
       </header>
 
-      {/* Upper Hero: clean editorial typography + translucent 3D particle cube */}
+      {/* Upper Hero: editorial typography + persistent 3D particle cube landing dock */}
       <section className="portal-hero">
         <div className="portal-hero-copy">
           <span className="portal-eyebrow mono">GENESIS 0x00A4-CL · INTERACTIVE CONSENSUS LAB</span>
@@ -132,18 +143,17 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
           </div>
         </div>
 
-        <div className="portal-hero-stage" aria-hidden>
-          <PortalHeroScene mode={hovered} />
+        <div className="portal-hero-stage" ref={onStageRef} aria-hidden>
           <span className="portal-stage-caption mono">
-            {hovered === "pow"
+            {hoveredMode === "pow"
               ? "MODE 01 · POW LONGEST-CHAIN & SECRET FORK"
-              : hovered === "pos"
+              : hoveredMode === "pos"
                 ? "MODE 02 · POS VALIDATOR RING & CHECKPOINT"
-                : hovered === "pbft"
+                : hoveredMode === "pbft"
                   ? "MODE 03 · PBFT O(N²) ALL-TO-ALL MESH"
-                  : hovered === "eval"
+                  : hoveredMode === "eval"
                     ? "MODE 04 · CROSS-PROTOCOL BENCHMARK TRIAD"
-                    : "INTERACTIVE PARTICLE CUBE · HOVER ANY MODULE BELOW"}
+                    : "INTERACTIVE PARTICLE CUBE · MOVE CURSOR OR HOVER A MODULE"}
           </span>
         </div>
       </section>
@@ -156,10 +166,10 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
               key={m.id}
               type="button"
               className={`panel portal-card ${m.accent ? `accent-${m.accent}` : ""}`}
-              onMouseEnter={() => setHovered(m.id)}
-              onMouseLeave={() => setHovered("idle")}
-              onFocus={() => setHovered(m.id)}
-              onBlur={() => setHovered("idle")}
+              onMouseEnter={() => onHoverMode(m.id)}
+              onMouseLeave={() => onHoverMode("idle")}
+              onFocus={() => onHoverMode(m.id)}
+              onBlur={() => onHoverMode("idle")}
               onClick={() => onNavigate(m.id)}
             >
               <div className="portal-card-head">
@@ -193,10 +203,10 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
         <button
           type="button"
           className="panel portal-eval-card"
-          onMouseEnter={() => setHovered("eval")}
-          onMouseLeave={() => setHovered("idle")}
-          onFocus={() => setHovered("eval")}
-          onBlur={() => setHovered("idle")}
+          onMouseEnter={() => onHoverMode("eval")}
+          onMouseLeave={() => onHoverMode("idle")}
+          onFocus={() => onHoverMode("eval")}
+          onBlur={() => onHoverMode("idle")}
           onClick={() => onNavigate("eval")}
         >
           <div className="portal-eval-left">
@@ -228,7 +238,7 @@ export function Portal({ theme, onToggleTheme, onReplayGate, onNavigate }: Props
             <div className="eval-bar-row">
               <span className="mono">PBFT</span>
               <span className="eval-track">
-                <i className="eval-fill is-violet" style={{ width: "16%" }} />
+                <i className="eval-fill is-cyan" style={{ width: "16%" }} />
               </span>
               <span className="mono eval-val">1 rnd</span>
             </div>
