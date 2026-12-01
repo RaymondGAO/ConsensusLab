@@ -1840,11 +1840,10 @@ h3 {
 /* --------------------------------------------------------- route stage & brand home button */
 
 .route-stage {
-  transition: opacity 0.24s var(--ease), transform 0.28s var(--ease);
+  transition: opacity 0.22s var(--ease);
 }
 .route-stage.is-switching {
   opacity: 0;
-  transform: translateY(6px);
 }
 
 .wordmark-home-btn {

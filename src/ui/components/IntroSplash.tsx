@@ -261,6 +261,18 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
         } else {
           if (!flyTriggered) {
             flyTriggered = true;
+            // Re-measure the settled <h1> rect right before takeoff for guaranteed 0px landing error.
+            const liveBox = measureFlip(W, H);
+            if (liveBox) {
+              const curCenterLeft = box.h1Left + box.dx0;
+              const curCenterTop = box.h1Top + box.dy0;
+              box.h1Left = liveBox.h1Left;
+              box.h1Top = liveBox.h1Top;
+              box.dx0 = curCenterLeft - liveBox.h1Left;
+              box.dy0 = curCenterTop - liveBox.h1Top;
+              domEl.style.left = `${box.h1Left}px`;
+              domEl.style.top = `${box.h1Top}px`;
+            }
             setPhase("fly");
             onFlyStart?.();
           }
