@@ -190,7 +190,7 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
     const life = 2200;
     if (age > life) continue;
     const alpha = age < 160 ? age / 160 : age > life - 480 ? (life - age) / 480 : 1;
-    const text = `□ Chain switched — ${e.depth} blocks thrown away`;
+    const text = `□ CHAIN SWITCHED — ${e.depth} BLOCKS THROWN AWAY`;
     ctx.font = `700 12px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
@@ -216,7 +216,8 @@ function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
   ctx.font = `600 11px ${MONO}`;
   ctx.textAlign = "right";
   ctx.fillStyle = theme.ink2;
-  ctx.fillText("‖ Paused", W - 14, 48);
+  ctx.fillText("‖ PAUSED", W - 14, 48);
+
 }
 
 const KIND_TEXT: Record<BlockKind, string> = {

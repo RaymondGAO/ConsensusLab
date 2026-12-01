@@ -15,8 +15,8 @@ export const BIG = { w: 162, h: 116 };
 export const SMALL = { w: 132, h: 74 };
 export const MINER_STRIP_H = 164;
 export const MAX_SIDE_LANES = 2;
-export const MONO = "'SF Mono', ui-monospace, 'IBM Plex Mono', Menlo, monospace";
-export const DISPLAY = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Archivo', system-ui, sans-serif";
+export const MONO = "'IBM Plex Mono', ui-monospace, Consolas, monospace";
+export const DISPLAY = "'Archivo', 'IBM Plex Mono', system-ui, sans-serif";
 
 export function laneY(lane: number): number {
   if (lane < 0) return 98;
@@ -201,7 +201,7 @@ export function drawChain(
     fg.fillStyle = theme.ink2;
     fg.font = `12px ${MONO}`;
     fg.textAlign = "right";
-    fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
+    fg.fillText("+ MORE FORKS OFF-CANVAS", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
 }
 
@@ -289,7 +289,7 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
     fg.font = `600 12px ${MONO}`;
     fg.textAlign = "left";
     fg.textBaseline = "middle";
-    const t = `${mark} ${text}`;
+    const t = `${mark} ${text.toUpperCase()}`;
     const w = fg.measureText(t).width + 14;
     fg.fillStyle = theme.paper;
     fg.fillRect(8, y - 9, w, 18);
@@ -339,7 +339,7 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
   fg.fillStyle = color;
   fg.textAlign = "center";
   fg.font = `600 12px ${MONO}`;
-  fg.fillText(`Mining #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
+  fg.fillText(`MINING #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
   const n = g.miners.length;
   g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
 }
@@ -355,7 +355,7 @@ export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: 
   ctx.globalAlpha = look.alpha;
   if (look.shadow) {
     ctx.fillStyle = theme.shadow;
-    ctx.fillRect(x + 4, y + 4, b.w, b.h);
+    ctx.fillRect(x + 5, y + 5, b.w, b.h);
   }
   if (look.fill) {
     ctx.fillStyle = look.fill;
@@ -380,18 +380,17 @@ export interface BlockLook {
   text: string;
 }
 
-/** Shared style table for 2D and WebGL bodies (macOS Graphite light & dark). */
+/** Shared style table for 2D and WebGL bodies: paper cards, ink finality, red secrets. */
 export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
-  const lw = b.selected ? 3 : theme.dark ? 2.5 : 2;
-  const finalText = theme.dark ? theme.ink : theme.paper;
-  const darkBorder = "#787882";
+  const lw = b.selected ? 3 : 2;
+  const finalText = theme.paper;
   switch (b.kind) {
     case "genesis":
-      return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
+      return { fill: theme.cardFinal, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
     case "main":
       return b.final
-        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
-        : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+        ? { fill: theme.cardFinal, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
+        : { fill: theme.card, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
     case "private":
       return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
     case "competing":
@@ -440,12 +439,12 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
 
   if (b.parent === null) {
     fg.fillStyle = look.text;
-    fg.font = `700 18px ${DISPLAY}`;
+    fg.font = `800 18px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText("Genesis", left, y + 34);
+    fg.fillText("GENESIS", left, y + 34);
     fg.font = `14px ${MONO}`;
-    fg.fillText("#000 · Start", left, y + 64);
-    fg.fillText("Alice · Bob", left, y + 90);
+    fg.fillText("#000 · START", left, y + 64);
+    fg.fillText("ALICE · BOB", left, y + 90);
     fg.restore();
     return;
   }
@@ -461,7 +460,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   }
   fg.fillStyle = look.text;
   fg.textAlign = "left";
-  fg.font = `700 ${small ? 14.5 : 18}px ${DISPLAY}`;
+  fg.font = `800 ${small ? 14.5 : 18}px ${DISPLAY}`;
   fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 17, y + (small ? 24 : 30));
 
   // confirmation / state badge
@@ -469,20 +468,18 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const badge =
     p.kind === "main"
       ? sb.final
-        ? "Final"
+        ? "FINAL"
         : `✓${conf}`
       : p.kind === "private"
-        ? "Hidden"
+        ? "HIDDEN"
         : p.kind === "orphan"
-          ? "Orphan"
+          ? "ORPHAN"
           : p.kind === "competing"
-            ? "Fork"
+            ? "FORK"
             : "";
   fg.font = `700 ${small ? 13 : 14}px ${MONO}`;
   fg.textAlign = "right";
-  if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
   fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 30));
-  fg.fillStyle = look.text;
   fg.textAlign = "left";
 
   // hash: bold leading PoW zeros
@@ -497,7 +494,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
-  const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
+  const victimName = st.stage !== "idle" ? st.victim.toUpperCase() : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
       fg.font = `700 13px ${MONO}`;
@@ -513,12 +510,13 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
     fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 94);
   } else if (sb.secretTx && st.stage !== "idle") {
     fg.font = `700 14px ${MONO}`;
-    fg.fillStyle = sb.final ? theme.green : theme.red;
+    fg.fillStyle = sb.final ? theme.paper : theme.red;
     fg.fillText(`↩ ${st.amount} → M${st.attacker}`, left, y + 94);
   } else {
     fg.font = `500 14px ${MONO}`;
     fg.globalAlpha = alpha * 0.82;
-    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 94);
+    fg.fillText(userTxs === 0 ? "EMPTY" : `${userTxs} TX`, left, y + 94);
+
   }
   fg.restore();
 }
