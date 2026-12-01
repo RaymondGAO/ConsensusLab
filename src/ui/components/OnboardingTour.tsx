@@ -402,7 +402,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
     window.setTimeout(() => {
       setClosing(false);
       onFinish();
-    }, reduced ? 0 : 340);
+    }, reduced ? 0 : 420);
   }, [closing, onFinish, reduced]);
 
   const advance = useCallback(() => {

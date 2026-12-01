@@ -1265,12 +1265,16 @@ h3 {
   z-index: 1000;
   cursor: pointer;
   user-select: none;
-  animation: tourFadeIn 0.24s var(--ease) both;
+  animation: tourFadeIn 0.62s var(--ease-glide) both;
+  transition: opacity 0.42s var(--ease-glide);
+}
+.tour-overlay.exiting {
+  opacity: 0;
 }
 .tour-overlay.exiting .tour-card,
 .tour-overlay.exiting .tour-leader {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(10px) scale(0.985);
 }
 
 @keyframes tourFadeIn {
@@ -1380,10 +1384,10 @@ h3 {
     left 0.88s var(--ease-glide),
     top 0.88s var(--ease-glide),
     width 0.88s var(--ease-glide),
-    opacity 0.36s var(--ease),
-    transform 0.36s var(--ease),
+    opacity 0.42s var(--ease-glide),
+    transform 0.42s var(--ease-glide),
     border-color 0.45s var(--ease);
-  animation: cardEnter 0.42s var(--ease) both;
+  animation: cardEnter 0.78s var(--ease-glide) 0.12s both;
 }
 .tour-card.red {
   border-color: var(--red);
@@ -1395,11 +1399,11 @@ h3 {
 @keyframes cardEnter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(14px) scale(0.975);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -1449,7 +1453,7 @@ h3 {
   font-weight: 700;
   letter-spacing: -0.024em;
   margin: 0 0 10px;
-  animation: tourFadeIn 0.42s var(--ease) both;
+  animation: tourFadeIn 0.6s var(--ease-glide) both;
 }
 
 .tour-body {
