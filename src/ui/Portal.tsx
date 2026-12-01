@@ -106,7 +106,7 @@ export function Portal({
           type="button"
           className="portal-wordmark"
           data-portal-target="wordmark"
-          style={hideWordmark ? { opacity: 0 } : undefined}
+          style={hideWordmark ? { visibility: "hidden" } : undefined}
           onClick={() => onHoverMode("idle")}
           title="ConsensusLab Portal"
         >
@@ -122,6 +122,7 @@ export function Portal({
         </div>
       </header>
 
+      <div className="portal-body">
       {/* Upper Hero: editorial typography + persistent 3D particle cube landing dock */}
       <section className="portal-hero">
         <div className="portal-hero-copy">
@@ -255,6 +256,7 @@ export function Portal({
         </button>
         </AnimatedContent>
       </section>
+      </div>
 
       <footer className="colophon portal-colophon">
         <span>ConsensusLab</span>

@@ -132,7 +132,6 @@ export function PortalGate({
             glow={0.2 + localCharge * 0.32}
             fade={0.7}
             clickCascade
-            pulseCharge={localCharge}
             intro
             opacity={isDark ? 0.92 : 0.82}
           />
@@ -156,7 +155,7 @@ export function PortalGate({
       {/* Band 1: Clean vector StrokeText title & normal subtitle */}
       <section className="portal-gate-header">
         {revealed ? (
-          <div data-gate-wordmark="true" style={hideTitle ? { opacity: 0 } : undefined}>
+          <div data-gate-wordmark="true" style={hideTitle ? { visibility: "hidden" } : undefined}>
             <StrokeText
               key={`gate-st-${replayKey}`}
               size="hero"

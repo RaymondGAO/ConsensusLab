@@ -121,7 +121,9 @@ export default function App() {
   const handleGateEnter = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo({ top: 0, behavior: "auto" });
-    const srcEl = document.querySelector<HTMLElement>('[data-gate-wordmark="true"]');
+    const srcEl =
+      document.querySelector<HTMLElement | SVGElement>('[data-gate-wordmark="true"] .stroke-fill-group') ??
+      document.querySelector<HTMLElement>('[data-gate-wordmark="true"]');
     const dstEl = document.querySelector<HTMLElement>('[data-portal-target="wordmark"]');
     if (srcEl && dstEl) {
       const srcR = srcEl.getBoundingClientRect();
