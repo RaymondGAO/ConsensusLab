@@ -340,7 +340,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
         <DevDrawer sim={sim} />
 
         <footer className="colophon">
-          <span>ConsensusLab — CSCI2730</span>
+          <span>ConsensusLab</span>
           <span>Simulated coins · No real currency</span>
         </footer>
       </div>

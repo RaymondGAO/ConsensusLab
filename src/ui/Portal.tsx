@@ -107,7 +107,6 @@ export function Portal({
           Consensus<span className="wm-dot" aria-hidden />Lab
         </button>
         <div className="portal-nav-right">
-          <span className="portal-course mono">CSCI2730 · Blockchain</span>
           <TermButton variant="ghost" onClick={onReplayGate}>
             ← Gate
           </TermButton>
@@ -221,7 +220,7 @@ export function Portal({
       </section>
 
       <footer className="colophon portal-colophon">
-        <span>ConsensusLab — CSCI2730 Introduction to Blockchain</span>
+        <span>ConsensusLab</span>
         <span>PoW · PoS · PBFT · Cross-Protocol Evaluation</span>
       </footer>
     </div>

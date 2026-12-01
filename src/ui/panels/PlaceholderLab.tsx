@@ -138,7 +138,7 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
       </section>
 
       <footer className="colophon">
-        <span>ConsensusLab — CSCI2730</span>
+        <span>ConsensusLab</span>
         <span>Ready for UI integration · Shared deterministic engine verified</span>
       </footer>
     </div>

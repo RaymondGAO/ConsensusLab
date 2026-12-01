@@ -51,7 +51,7 @@ const GATHER_MS = 1500;
 const REVEAL_MS = 1350;
 const FLY_AT_MS = 2100;
 const FLY_DURATION_MS = 1000;
-const LANDED_PAUSE_MS = 300;
+const LANDED_PAUSE_MS = 900;
 const TOTAL_MS = FLY_AT_MS + FLY_DURATION_MS + LANDED_PAUSE_MS;
 
 /** Quasirandom R2 sequence distributes particle origins uniformly across the entire viewport. */
