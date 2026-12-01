@@ -3,6 +3,7 @@
  */
 import { useRef } from "react";
 import { minerIdOf, minerMark } from "../colors";
+import { NumberPopIn } from "../components/NumberPopIn";
 import { SectionHead } from "../components/Term";
 import type { SimController } from "../sim/controller";
 
@@ -32,7 +33,11 @@ export function Mempool({ sim }: { sim: SimController }) {
         n="05"
         title="Waiting Room"
         id="mempool-title"
-        meta={`${pending.length} pending`}
+        meta={
+          <>
+            <NumberPopIn value={pending.length} /> pending
+          </>
+        }
       />
       <ul className="txlist">
         {showSecret && (
@@ -122,7 +127,7 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
                     {delta}
                   </span>
                 )}
-                {value}
+                <NumberPopIn value={value} direction={delta < 0 ? "down" : "up"} />
               </span>
             </li>
           );

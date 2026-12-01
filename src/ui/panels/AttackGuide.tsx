@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import type { AttackStatus } from "../../engine/protocols/pow";
+import { NumberPopIn } from "../components/NumberPopIn";
 import { TermButton } from "../components/Term";
 import type { SimController } from "../sim/controller";
 
@@ -187,12 +188,16 @@ function RaceMeter({ st, attacker }: { st: Extract<AttackStatus, { stage: "racin
       <div className="race-row">
         <span>Public</span>
         <span className="race-cells">{cells(st.publicHeight - base, span)}</span>
-        <span>#{String(st.publicHeight).padStart(3, "0")}</span>
+        <span>
+          <NumberPopIn value={`#${String(st.publicHeight).padStart(3, "0")}`} />
+        </span>
       </div>
       <div className="race-row secret">
         <span>Secret</span>
         <span className="race-cells">{cells(st.privateHeight - base, span)}</span>
-        <span>#{String(st.privateHeight).padStart(3, "0")}</span>
+        <span>
+          <NumberPopIn value={`#${String(st.privateHeight).padStart(3, "0")}`} />
+        </span>
       </div>
       <p className="race-note">
         {gap < 0

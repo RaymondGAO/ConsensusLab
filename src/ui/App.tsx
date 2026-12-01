@@ -13,6 +13,7 @@ import type { PoWConfig } from "../engine/protocols/pow";
 import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
 import { IntroSplash } from "./components/IntroSplash";
+import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour } from "./components/OnboardingTour";
 import { ReversalOverlay } from "./components/ReversalOverlay";
 import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
@@ -207,7 +208,9 @@ export default function App() {
           ↺ Reset
         </TermButton>
         <span className="mini-divider" aria-hidden />
-        <span className="mini-stat mono">#{String(height).padStart(3, "0")}</span>
+        <span className="mini-stat mono">
+          <NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
+        </span>
         <TermButton variant="ghost" onClick={scrollToControls}>
           ↑ Controls
         </TermButton>
@@ -231,7 +234,9 @@ export default function App() {
               </div>
               <div>
                 <dt>Height</dt>
-                <dd>#{String(height).padStart(3, "0")}</dd>
+                <dd>
+                  <NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
+                </dd>
               </div>
               <div>
                 <dt>Time</dt>
