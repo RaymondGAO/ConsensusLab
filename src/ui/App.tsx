@@ -59,9 +59,9 @@ function makeConfig(share: number, txOn: boolean): PoWConfig {
 }
 
 const SPEED_STOPS = [
-  { value: 0.5, label: "0.5 BLK/S" },
-  { value: 1.0, label: "1.0 BLK/S" },
-  { value: 1.5, label: "1.5 BLK/S" },
+  { value: 0.5, label: "0.5" },
+  { value: 1.0, label: "1.0" },
+  { value: 1.5, label: "1.5" },
 ];
 const speedFor = (bps: number, cfg: PoWConfig) =>
   (bps * Math.pow(2, cfg.difficultyBits)) / (1000 * cfg.miners.reduce((s, m) => s + m.hashrate, 0));
@@ -284,6 +284,7 @@ export default function App() {
               <MagneticSlider
                 label="Speed"
                 stops={SPEED_STOPS}
+                unit="BLK/S"
                 valueIndex={speedIdx}
                 onChange={setSpeedIdx}
                 tourId="ctrl-speed"

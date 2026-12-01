@@ -1,11 +1,11 @@
 /**
  * "Magnetic slider" from transitions.dev adapted for discrete stops:
- *   - While held (.is-grabbed): zero transitions, thumb & clip-path fill track
- *     the pointer 1:1.
- *   - On release or keyboard step (.is-snapping): one overshoot spring takes
- *     both thumb (--x) and clip-path fill (--cut) to the nearest stop together.
- *   - At the first stop (.is-min): collapses the fill cleanly so no rounded
- *     cap peeks out to the left of the thumb.
+ *   - Click on track/stop: smoothly glides with overshoot spring (.is-snapping)
+ *     from the previous stop to the clicked stop.
+ *   - Drag (>= 3px): switches to .is-grabbed (zero transitions) so thumb &
+ *     clip-path fill track the pointer 1:1, then snaps magnetically on release.
+ *   - First stop (.is-min): collapses the fill cleanly so no rounded cap peeks
+ *     out to the left of the thumb.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { NumberPopIn } from "./NumberPopIn";
@@ -13,6 +13,7 @@ import { NumberPopIn } from "./NumberPopIn";
 interface Props {
   label: string;
   stops: { value: number; label: string }[];
+  unit?: string;
   valueIndex: number;
   onChange: (index: number) => void;
   tourId?: string;
@@ -20,13 +21,19 @@ interface Props {
 
 const THUMB_PX = 22;
 const INSET_PX = 2;
+const DRAG_THRESHOLD_PX = 3;
 
-export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: Props) {
+export function MagneticSlider({ label, stops, unit, valueIndex, onChange, tourId }: Props) {
   const sliderRef = useRef<HTMLDivElement>(null);
-  const [trackW, setTrackW] = useState(112);
+  const [trackW, setTrackW] = useState(116);
   const [grabbed, setGrabbed] = useState(false);
   const [snapping, setSnapping] = useState(false);
   const [dragP, setDragP] = useState<number | null>(null);
+  const pointerDownRef = useRef<{ active: boolean; startX: number; dragging: boolean }>({
+    active: false,
+    startX: 0,
+    dragging: false,
+  });
   const snapTimer = useRef<number | null>(null);
 
   const maxIdx = Math.max(1, stops.length - 1);
@@ -54,7 +61,7 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
   const triggerSnap = useCallback(() => {
     setSnapping(true);
     if (snapTimer.current !== null) window.clearTimeout(snapTimer.current);
-    snapTimer.current = window.setTimeout(() => setSnapping(false), 420);
+    snapTimer.current = window.setTimeout(() => setSnapping(false), 460);
   }, []);
 
   const pointerToP = useCallback((clientX: number) => {
@@ -68,23 +75,36 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (snapTimer.current !== null) window.clearTimeout(snapTimer.current);
-    setSnapping(false);
-    setGrabbed(true);
-    setDragP(pointerToP(e.clientX));
+    pointerDownRef.current = { active: true, startX: e.clientX, dragging: false };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!grabbed) return;
-    setDragP(pointerToP(e.clientX));
+    const st = pointerDownRef.current;
+    if (!st.active) return;
+    if (!st.dragging && Math.abs(e.clientX - st.startX) >= DRAG_THRESHOLD_PX) {
+      st.dragging = true;
+      if (snapTimer.current !== null) window.clearTimeout(snapTimer.current);
+      setSnapping(false);
+      setGrabbed(true);
+    }
+    if (st.dragging) {
+      setDragP(pointerToP(e.clientX));
+    }
   };
 
-  const finishDrag = (clientX?: number) => {
-    if (!grabbed) return;
+  const finishPointer = (clientX?: number) => {
+    const st = pointerDownRef.current;
+    if (!st.active) return;
+    const wasDragging = st.dragging;
+    pointerDownRef.current = { active: false, startX: 0, dragging: false };
+
     const finalP = clientX !== undefined ? pointerToP(clientX) : (dragP ?? committedP);
     const nearest = Math.max(0, Math.min(maxIdx, Math.round(finalP * maxIdx)));
-    setGrabbed(false);
-    setDragP(null);
+
+    if (wasDragging) {
+      setGrabbed(false);
+      setDragP(null);
+    }
     triggerSnap();
     if (nearest !== valueIndex) onChange(nearest);
   };
@@ -111,6 +131,7 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
 
   const stopCenters = stops.map((_, i) => INSET_PX + THUMB_PX / 2 + (i / maxIdx) * travel);
   const previewIdx = Math.max(0, Math.min(maxIdx, Math.round(activeP * maxIdx)));
+  const activeStop = stops[previewIdx];
 
   return (
     <div className="tmeter tmeter-magnetic" data-tour={tourId}>
@@ -124,7 +145,7 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
         aria-valuemin={0}
         aria-valuemax={maxIdx}
         aria-valuenow={valueIndex}
-        aria-valuetext={stops[valueIndex]?.label}
+        aria-valuetext={`${stops[valueIndex]?.label}${unit ? ` ${unit}` : ""}`}
         style={
           {
             "--x": `${xPx.toFixed(2)}px`,
@@ -133,8 +154,8 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
         }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={(e) => finishDrag(e.clientX)}
-        onPointerCancel={() => finishDrag()}
+        onPointerUp={(e) => finishPointer(e.clientX)}
+        onPointerCancel={() => finishPointer()}
         onKeyDown={onKeyDown}
       >
         <div className="t-mslider-track">
@@ -153,7 +174,8 @@ export function MagneticSlider({ label, stops, valueIndex, onChange, tourId }: P
         <span className="t-mslider-thumb" aria-hidden />
       </div>
       <span className="tmeter-readout mono">
-        <NumberPopIn value={stops[previewIdx]?.label ?? ""} />
+        <NumberPopIn value={activeStop?.label ?? ""} />
+        {unit && <span className="tmeter-unit">{unit}</span>}
       </span>
     </div>
   );
