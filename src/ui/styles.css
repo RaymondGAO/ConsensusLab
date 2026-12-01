@@ -15,8 +15,11 @@
   --ink: #0b0b0b;
   --ink-2: #5c5a56;
   --ink-3: #a6a29a;
-  --border: rgba(11, 11, 11, 0.14);
-  --border-strong: rgba(11, 11, 11, 0.28);
+  --border: rgba(11, 11, 11, 0.22);
+  --border-mid: rgba(11, 11, 11, 0.52);
+  --border-strong: rgba(11, 11, 11, 0.88);
+  --rule: 2px solid var(--border-strong);
+  --rule-ctrl: 1.5px solid var(--border-mid);
   --green: #2d6a4f;
   --green-soft: rgba(45, 106, 79, 0.11);
   --cyan: #0e7490;
@@ -78,8 +81,9 @@
   --ink: #f1efea;
   --ink-2: #9b978f;
   --ink-3: #57544f;
-  --border: rgba(241, 239, 234, 0.14);
-  --border-strong: rgba(241, 239, 234, 0.28);
+  --border: rgba(241, 239, 234, 0.20);
+  --border-mid: rgba(241, 239, 234, 0.44);
+  --border-strong: rgba(241, 239, 234, 0.72);
   --green: #40916c;
   --green-soft: rgba(64, 145, 108, 0.16);
   --cyan: #22d3ee;
@@ -192,7 +196,7 @@ h3 {
   gap: 16px 28px;
   padding-bottom: 16px;
   margin-bottom: 18px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--rule);
 }
 .wordmark h1 {
   font-family: var(--display);
@@ -258,7 +262,7 @@ h3 {
   background: var(--surface);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: var(--radius);
   box-shadow: var(--panel-highlight), var(--shadow);
   padding: 12px 15px 14px;
@@ -330,7 +334,7 @@ h3 {
   gap: 6px;
   min-height: 32px;
   padding: 0 13px;
-  border: 1px solid var(--border-strong);
+  border: var(--rule-ctrl);
   border-radius: var(--radius-sm);
   background: var(--surface-solid);
   color: var(--ink);
@@ -470,7 +474,7 @@ h3 {
   height: var(--mslider-h);
   border-radius: 0;
   background: var(--mslider-track);
-  border: 1px solid var(--border-strong);
+  border: var(--rule-ctrl);
   transition: background var(--mslider-snap) var(--mslider-ease), border-color var(--mslider-snap) var(--mslider-ease);
   flex-shrink: 0;
 }
@@ -530,7 +534,7 @@ h3 {
   background: var(--mslider-track);
   padding: 2px;
   border-radius: 0;
-  border: 1px solid var(--border-strong);
+  border: var(--rule-ctrl);
 }
 .tselect-pill {
   position: absolute;
@@ -693,7 +697,7 @@ h3 {
 
 .canvas-wrap {
   position: relative;
-  border: 1px solid var(--border-strong);
+  border: var(--rule);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   background: var(--surface-canvas);
@@ -709,7 +713,7 @@ h3 {
   list-style: none;
   padding: 8px 14px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: var(--radius-sm);
   display: flex;
   flex-wrap: wrap;
@@ -767,7 +771,7 @@ h3 {
   max-height: calc(100% - 16px);
   overflow-y: auto;
   background: var(--surface-solid);
-  border: 1px solid var(--border-strong);
+  border: var(--rule);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lift);
   padding: 14px 16px;
@@ -809,7 +813,7 @@ h3 {
   padding: 2px 7px;
   border-radius: var(--radius-xs);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
 }
 .chip.m3 {
   background: var(--red-soft);
@@ -890,7 +894,7 @@ h3 {
   padding: 9px 11px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   color: var(--ink-2);
 }
 .hint.warn {
@@ -1022,7 +1026,7 @@ h3 {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   min-width: 0;
   transition: background 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease);
 }
@@ -1234,7 +1238,7 @@ h3 {
 }
 .dev pre.log {
   max-height: 320px;
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   border-radius: var(--radius-sm);
   padding: 10px;
   background: var(--surface-2);
@@ -1247,7 +1251,7 @@ h3 {
   gap: 8px;
   margin-top: 24px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: var(--rule);
   font-size: 12px;
   color: var(--ink-2);
 }
@@ -1366,7 +1370,7 @@ h3 {
   position: absolute;
   background: var(--surface-solid);
   color: var(--ink);
-  border: 1px solid var(--border-strong);
+  border: var(--rule);
   border-radius: 0;
   box-shadow:
     0 4px 14px rgba(11, 11, 11, 0.10),
@@ -1428,7 +1432,7 @@ h3 {
   font: 500 12.5px var(--sans);
   background: var(--surface-2);
   color: var(--ink-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   border-radius: var(--radius-xs);
   padding: 3px 10px;
   cursor: pointer;
@@ -1472,7 +1476,7 @@ h3 {
   padding: 12px 16px 12px 32px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   font-size: 15px;
   line-height: 1.62;
   opacity: 0;
@@ -1587,7 +1591,7 @@ h3 {
   background: var(--surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border-strong);
+  border: var(--rule);
   box-shadow: var(--shadow-lift);
   opacity: 0;
   pointer-events: none;
@@ -1792,7 +1796,7 @@ h3 {
   inset: 0;
   border-radius: 0;
   background: var(--mslider-track);
-  border: 1px solid var(--border-strong);
+  border: var(--rule-ctrl);
   overflow: hidden;
 }
 .t-mslider-dots {
@@ -1973,7 +1977,7 @@ h3 {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
+  border: var(--rule-ctrl);
   border-radius: var(--hb-radius, 0px);
   background: var(--hb-bg, var(--surface-solid));
   color: var(--hb-text, var(--ink));
@@ -2345,7 +2349,7 @@ h3 {
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--rule);
 }
 .portal-nav-right {
   display: flex;
@@ -2410,7 +2414,7 @@ h3 {
   position: relative;
   height: 320px;
   border-radius: 0;
-  border: 1px solid var(--border);
+  border: var(--rule);
   background:
     radial-gradient(circle at 50% 48%, rgba(167, 139, 250, 0.13) 0%, transparent 68%),
     var(--surface-canvas);
@@ -2649,7 +2653,7 @@ h3 {
   padding: 14px 16px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: var(--rule-ctrl);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -2672,7 +2676,7 @@ h3 {
 .placeholder-visual {
   height: 300px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: var(--rule);
   background:
     radial-gradient(circle at 50% 50%, rgba(167, 139, 250, 0.13) 0%, transparent 72%),
     var(--surface-canvas);

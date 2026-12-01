@@ -164,8 +164,8 @@ export function drawMiners(
       bg.restore();
     }
 
-    bg.strokeStyle = foundAttacker || secret ? theme.red : foundHonest ? theme.green : theme.dark ? "#787882" : theme.ink;
-    bg.lineWidth = foundAttacker ? 3 : foundHonest || secret ? 2.5 : theme.dark ? 2.2 : 1.8;
+    bg.strokeStyle = foundAttacker || secret ? theme.red : foundHonest ? theme.green : theme.dark ? "#a6a29a" : theme.ink;
+    bg.lineWidth = foundAttacker ? 3 : foundHonest || secret ? 2.5 : 2;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
     const ink = foundHonest && !theme.dark ? theme.paper : theme.ink;
     const sub = foundHonest && !theme.dark ? theme.paper : theme.ink2;

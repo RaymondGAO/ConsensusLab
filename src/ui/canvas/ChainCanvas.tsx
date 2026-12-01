@@ -53,7 +53,10 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       glCanvas.style.display = "none";
     }
     let theme: Theme = readTheme(wrap);
-    let frameNo = 0;
+    const mo = new MutationObserver(() => {
+      theme = readTheme(wrap);
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     let generation = sim.generation;
     let anim: MinerAnim = newMinerAnim();
     let candidates = new Map<number, number>();
@@ -88,7 +91,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const realNow = performance.now();
       const dt = Math.min(100, realNow - lastReal);
       lastReal = realNow;
-      if (frameNo++ % 30 === 0) theme = readTheme(wrap);
+
       if (generation !== sim.generation) {
         generation = sim.generation;
         viewRef.current = newViewState();
@@ -128,6 +131,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
     const off = sim.onFrame(draw);
     return () => {
       off();
+      mo.disconnect();
       ro.disconnect();
       gl?.dispose();
       glCanvas.remove();

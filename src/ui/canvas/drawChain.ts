@@ -384,7 +384,7 @@ export interface BlockLook {
 export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
   const lw = b.selected ? 3 : theme.dark ? 2.5 : 2;
   const finalText = theme.dark ? theme.ink : theme.paper;
-  const darkBorder = "#787882";
+  const darkBorder = "#a6a29a";
   switch (b.kind) {
     case "genesis":
       return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
