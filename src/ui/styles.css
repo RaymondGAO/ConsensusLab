@@ -2358,7 +2358,7 @@ h3 {
   z-index: 1;
   max-width: 1420px;
   margin: 0 auto;
-  padding: 18px 24px 40px;
+  padding: 12px 24px 36px;
   transition: opacity 0.52s var(--ease), transform 0.62s var(--ease-glide);
 }
 .portal-shell.is-masked {
@@ -2395,7 +2395,7 @@ h3 {
   grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
   gap: 28px;
   align-items: center;
-  padding: 34px 0 30px;
+  padding: 18px 0 22px;
 }
 .portal-eyebrow {
   display: inline-block;

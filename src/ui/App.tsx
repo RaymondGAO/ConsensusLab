@@ -96,13 +96,34 @@ export default function App() {
     }, ms);
   }, []);
 
+  // Lock background scroll while the opening Gate is active so the Portal never drifts mid-page.
+  useEffect(() => {
+    const lock = gateOpen && !gateExiting && route === "portal";
+    if (lock) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+    } else {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+    };
+  }, [gateOpen, gateExiting, route]);
+
   const handleGateEnter = useCallback(() => {
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
+    window.scrollTo({ top: 0, behavior: "auto" });
     setGateExiting(true);
     triggerFlightWindow(1100);
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     exitTimerRef.current = window.setTimeout(() => {
       setGateOpen(false);
       setGateExiting(false);
+      window.scrollTo({ top: 0, behavior: "auto" });
     }, 440);
   }, [triggerFlightWindow]);
 

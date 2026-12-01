@@ -121,7 +121,6 @@ export function Portal({
       {/* Upper Hero: editorial typography + persistent 3D particle cube landing dock */}
       <section className="portal-hero">
         <div className="portal-hero-copy">
-          <span className="portal-eyebrow mono">GENESIS 0x00A4-CL · INTERACTIVE CONSENSUS LAB</span>
           <h1 className="portal-headline">
             Watch consensus break, fork, and converge in real time.
           </h1>
