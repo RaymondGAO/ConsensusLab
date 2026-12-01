@@ -8,8 +8,9 @@
   color-scheme: light;
   --paper: #f3f1ec;
   --paper-2: #e8e5de;
-  --surface: rgba(243, 241, 236, 0.4);
-  --surface-canvas: rgba(243, 241, 236, 0.24);
+  --surface: rgba(243, 241, 236, 0.3);
+  --glass-blur: 1.5px;
+  --surface-canvas: rgba(243, 241, 236, 0.18);
   --surface-solid: var(--paper);
   --surface-2: var(--paper-2);
   --ink: #0b0b0b;
@@ -51,8 +52,8 @@
   color-scheme: dark;
   --paper: #0c0c0c;
   --paper-2: #171717;
-  --surface: rgba(12, 12, 12, 0.42);
-  --surface-canvas: rgba(12, 12, 12, 0.26);
+  --surface: rgba(12, 12, 12, 0.32);
+  --surface-canvas: rgba(12, 12, 12, 0.2);
   --ink: #f1efea;
   --ink-2: #9b978f;
   --ink-3: #3d3b38;
@@ -222,8 +223,8 @@ h3 {
 .panel {
   position: relative;
   background: var(--surface);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: var(--rule);
   box-shadow: var(--shadow);
   padding: 12px 15px 14px;
@@ -604,8 +605,8 @@ h3 {
   list-style: none;
   padding: 8px 14px;
   background: var(--surface);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: var(--rule);
   display: flex;
   flex-wrap: wrap;
