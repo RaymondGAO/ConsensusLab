@@ -28,6 +28,7 @@ export interface ShapeGridProps {
   hoverFillColor?: string;
   fillOpacity?: number;
   rainbow?: boolean;
+  excludePurple?: boolean;
   tiltX?: number;
   tiltY?: number;
   radius?: number;
@@ -115,8 +116,17 @@ const lightnessOf = (color: string): number => {
   return (Math.max(...channels) + Math.min(...channels)) / 510;
 };
 
-const tint = (hue: number, lightness: number) =>
-  `hsl(${(((hue % 360) + 360) % 360).toFixed(1)}, 90%, ${(lightness * 100).toFixed(1)}%)`;
+const tint = (hue: number, lightness: number, excludePurple = false) => {
+  let h: number;
+  if (excludePurple) {
+    const phase = ((hue % 360) + 360) % 360;
+    const t = 0.5 - 0.5 * Math.cos((phase * Math.PI) / 180);
+    h = (-10 + t * 220 + 360) % 360;
+  } else {
+    h = ((hue % 360) + 360) % 360;
+  }
+  return `hsl(${h.toFixed(1)}, 90%, ${(lightness * 100).toFixed(1)}%)`;
+};
 
 const multiply = (a: number[], b: number[]): number[] =>
   [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => {
@@ -385,6 +395,7 @@ interface ResolvedSettings {
   hoverFillColor: string;
   fillOpacity: number;
   rainbow: boolean;
+  excludePurple: boolean;
   tone: number;
   tiltX: number;
   tiltY: number;
@@ -418,6 +429,7 @@ export function ShapeGrid({
   hoverFillColor,
   fillOpacity = 0.15,
   rainbow = false,
+  excludePurple = false,
   tiltX = 0,
   tiltY = 0,
   radius = 1.5,
@@ -448,6 +460,7 @@ export function ShapeGrid({
     hoverFillColor: "#ffffff",
     fillOpacity: 0.15,
     rainbow: false,
+    excludePurple: false,
     tone: 0.6,
     tiltX: 0,
     tiltY: 0,
@@ -471,6 +484,7 @@ export function ShapeGrid({
     hoverFillColor: hoverFillColor ?? hoverColor,
     fillOpacity: clamp(fillOpacity, 0, 1),
     rainbow,
+    excludePurple,
     tone: clamp(lightnessOf(hoverColor), 0.45, 0.68),
     tiltX: clamp(tiltX, -70, 70),
     tiltY: clamp(tiltY, -70, 70),
@@ -744,7 +758,7 @@ export function ShapeGrid({
             }
           }
           if (value <= 0.01) continue;
-          const color = s.rainbow ? tint(hue, s.tone) : s.hoverColor;
+          const color = s.rainbow ? tint(hue, s.tone, s.excludePurple) : s.hoverColor;
           const x = cx - state.offsetX;
           const y = cy - state.offsetY;
           ctx.beginPath();

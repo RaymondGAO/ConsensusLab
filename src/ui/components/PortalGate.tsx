@@ -125,6 +125,7 @@ export function PortalGate({
             tiltX={0}
             tiltY={0}
             rainbow
+            excludePurple
             trail={0.5}
             glow={0.2 + localCharge * 0.32}
             fade={0.7}
@@ -182,7 +183,7 @@ export function PortalGate({
             fontSize={128}
             fontWeight={800}
             letterSpacing={-4}
-            hoverRedraw
+            hoverRedraw={false}
           />
         ) : (
           <div className="stroke-wordmark-placeholder" aria-hidden />

@@ -111,7 +111,7 @@ export function Portal({
             fontSize={72}
             fontWeight={800}
             letterSpacing={-2}
-            hoverRedraw
+            hoverRedraw={false}
           />
         </div>
         <div className="portal-nav-right">
