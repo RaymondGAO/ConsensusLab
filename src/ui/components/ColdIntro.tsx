@@ -1,25 +1,22 @@
 /**
  * Loopsii-inspired two-act architectural opening loader adapted for ConsensusLab:
  *
- *   Act 1 (Box Assembly, 0.0s -> 2.15s):
+ *   Act 1 (Box Assembly, 0.0s -> 1.98s):
  *     - Full-viewport Electric Violet curtain (#C4B5FD light / #5227FF dark).
  *     - All 4 corner dots fly in simultaneously from viewport corners (0.10s -> 1.10s, power3.inOut).
  *     - 2 full-height vertical lines (0.50s) & 2 full-width horizontal lines (0.60s) grow from center.
  *     - 1px center square frame fades in (1.10s, 0.35s, power2.out).
  *     - Only AFTER the 4 corner dots lock into place, the center isometric cube emblem fades in
- *       cleanly (zero premature round-cap dots!) and draws via SVG strokeDashoffset (1.14s -> 1.88s).
- *     - Bottom monospace counter steps through 5 crisp milestones (0 -> 24 -> 58 -> 86 -> 100 %)
- *       with natural non-padded digits driven by transitions.dev NumberPopIn.
+ *       cleanly (zero premature round-cap dots) and draws via SVG strokeDashoffset (1.14s -> 1.88s).
  *
  *   Act 2 (Handoff & Curtain Reveal, 0.0s -> 1.65s):
- *     - Counter fades out (0.00s, 0.3s) & isometric cube emblem reverse-erases (0.00s, 0.47s).
+ *     - Center isometric cube emblem reverse-erases (0.00s, 0.47s).
  *     - Center box morphs (0.30s, 0.8s, power3.inOut) onto the Gate's 3D particle cube slot.
  *     - Curtain sheet slides upward y: 0 -> -100% (0.60s, 1.0s, power3.inOut).
  *     - Triggers `onRevealStart()` at 0.68s so ShapeGrid, 8,400-particle 3D cube assembly,
  *       StrokeText draw, top bar drop, and HoldButton rise unfold in exact sync.
  */
 import { useEffect, useRef, useState } from "react";
-import { NumberPopIn } from "./NumberPopIn";
 
 interface Props {
   active: boolean;
@@ -38,17 +35,8 @@ const seg = (elapsed: number, start: number, dur: number, ease: (t: number) => n
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const COUNTER_STEPS: { at: number; value: number }[] = [
-  { at: 0.30, value: 0 },
-  { at: 0.68, value: 24 },
-  { at: 1.08, value: 58 },
-  { at: 1.48, value: 86 },
-  { at: 1.88, value: 100 },
-];
-
 export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }: Props) {
   const [done, setDone] = useState(false);
-  const [displayPct, setDisplayPct] = useState(0);
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -58,7 +46,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
   const lineLeftRef = useRef<HTMLDivElement>(null);
   const lineRightRef = useRef<HTMLDivElement>(null);
   const dotRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const counterRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const svgPathsRef = useRef<(SVGPathElement | null)[]>([]);
 
@@ -88,7 +75,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     if (!active) return;
 
     setDone(false);
-    setDisplayPct(0);
     revealedRef.current = false;
     finishedRef.current = false;
 
@@ -113,19 +99,8 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     const lineBottom = lineBottomRef.current;
     const lineLeft = lineLeftRef.current;
     const lineRight = lineRightRef.current;
-    const counter = counterRef.current;
     const logo = logoRef.current;
-    if (
-      !sheet ||
-      !box ||
-      !frame ||
-      !lineTop ||
-      !lineBottom ||
-      !lineLeft ||
-      !lineRight ||
-      !counter ||
-      !logo
-    ) {
+    if (!sheet || !box || !frame || !lineTop || !lineBottom || !lineLeft || !lineRight || !logo) {
       return;
     }
 
@@ -142,7 +117,7 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     box.style.height = `${side}px`;
     box.style.visibility = "visible";
 
-    // Keep logo completely invisible until the 4 corner dots settle (prevents round-cap dots at start)
+    // Keep logo completely invisible until the 4 corner dots settle
     const logoSize = Math.round(side * 0.34);
     logo.style.left = `${sqLeft + (side - logoSize) / 2}px`;
     logo.style.top = `${sqTop + (side - logoSize) / 2}px`;
@@ -173,11 +148,10 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
       fontsDone = true;
     });
 
-    const ENTER_DUR = 2.18;
+    const ENTER_DUR = 1.98;
     const EXIT_DUR = 1.65;
     let phase: "enter" | "exit" = "enter";
     let phaseStart = performance.now();
-    let lastPctShown = 0;
     let raf = 0;
 
     let tgtLeft = sqLeft;
@@ -211,21 +185,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
         // 1px square border fades in right as dots land (1.10s, 0.35s)
         frame.style.opacity = seg(elapsed, 1.1, 0.35, power2Out).toFixed(4);
 
-        // Counter fade-in & 5-step milestone pops (0 -> 24 -> 58 -> 86 -> 100)
-        counter.style.opacity = seg(elapsed, 0.25, 0.35, power2Out).toFixed(4);
-        let nextPct = 0;
-        for (const step of COUNTER_STEPS) {
-          if (elapsed >= step.at) {
-            // Gate the final 100 milestone on fonts readiness
-            if (step.value === 100 && !fontsDone) break;
-            nextPct = step.value;
-          }
-        }
-        if (nextPct !== lastPctShown) {
-          lastPctShown = nextPct;
-          setDisplayPct(nextPct);
-        }
-
         // Isometric cube appears cleanly ONLY after the 4 corner dots settle (1.14s -> 1.88s)
         if (elapsed >= 1.14) {
           const logoFade = seg(elapsed, 1.14, 0.14, power2Out);
@@ -238,7 +197,7 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
           logo.style.opacity = "0";
         }
 
-        if (elapsed >= ENTER_DUR && fontsDone && lastPctShown === 100) {
+        if (elapsed >= ENTER_DUR && fontsDone) {
           const anchor = targetElRef.current;
           if (anchor) {
             const r = anchor.getBoundingClientRect();
@@ -255,9 +214,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
         }
       } else {
         // Act 2: Handoff & Curtain Reveal
-        counter.style.opacity = (1 - seg(elapsed, 0, 0.3, power2In)).toFixed(4);
-
-        // Reverse-erase cube emblem cleanly & fade out tail so no round-cap dots linger
         const erase = clamp01(elapsed / 0.47);
         paths.forEach((p, idx) => {
           p.style.strokeDashoffset = `${(pathLens[idx] * erase).toFixed(2)}`;
@@ -389,11 +345,6 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
             strokeLinejoin="round"
           />
         </svg>
-      </div>
-
-      <div ref={counterRef} className="cl-loader-counter mono" aria-hidden>
-        <NumberPopIn value={displayPct} />
-        <span className="cl-loader-pct"> %</span>
       </div>
     </div>
   );

@@ -105,6 +105,7 @@
 
 html {
   background: var(--paper);
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -2165,21 +2166,6 @@ h3 {
   height: 100%;
   overflow: visible;
 }
-.cl-loader-counter {
-  position: absolute;
-  left: 50%;
-  bottom: 40px;
-  transform: translateX(-50%);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  color: var(--ld-ink);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* --------------------------------------------------------- 3-Band Non-Overlapping PortalGate */
 
 .portal-gate {
@@ -2193,17 +2179,11 @@ h3 {
   background: var(--paper);
   color: var(--ink);
   overflow: hidden;
-  transition: opacity 0.46s var(--ease), background 0.44s var(--ease);
+  transition: opacity 0.38s var(--ease);
 }
 .portal-gate.is-exiting {
   opacity: 0;
   pointer-events: none;
-}
-.portal-gate.is-exiting .portal-gate-header,
-.portal-gate.is-exiting .portal-gate-bottom,
-.portal-gate.is-exiting .portal-gate-top {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 .portal-gate-grid {
   position: fixed;
@@ -2342,16 +2322,14 @@ h3 {
   max-width: 1420px;
   margin: 0 auto;
   padding: 12px 24px 36px;
-  transition: opacity 0.52s var(--ease), transform 0.62s var(--ease-glide);
+  transition: opacity 0.42s var(--ease);
 }
 .portal-shell.is-masked {
   opacity: 0;
-  transform: translateY(14px);
   pointer-events: none;
 }
 .portal-shell.is-revealed {
   opacity: 1;
-  transform: translateY(0);
 }
 .portal-header {
   display: flex;

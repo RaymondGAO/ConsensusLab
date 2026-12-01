@@ -84,13 +84,13 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // Lock background scroll while the opening Gate or Loader is active so Portal never drifts mid-page.
+  // Lock background scroll with overflow: clip while Gate is active (zero scrollbar width shift).
   useEffect(() => {
     const lock = gateOpen && !gateExiting && route === "portal";
     if (lock) {
       window.scrollTo({ top: 0, behavior: "auto" });
-      document.documentElement.style.overflow = "hidden";
-      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "clip";
+      document.body.style.overflow = "clip";
     } else {
       document.documentElement.style.overflow = "";
       document.body.style.overflow = "";
