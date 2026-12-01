@@ -119,7 +119,7 @@ export function PortalGate({
             lineColor={isDark ? "#262522" : "rgba(11, 11, 11, 0.075)"}
             hoverColor={isDark ? "#ffffff" : "#7c5cff"}
             hoverFillColor={isDark ? "#ffffff" : "#a78bfa"}
-            fillOpacity={0.055}
+            fillOpacity={0.1}
             cellSize={40}
             speed={0.5 + localCharge * 1.3}
             tiltX={0}
@@ -132,7 +132,7 @@ export function PortalGate({
             clickCascade
             pulseCharge={localCharge}
             intro
-            opacity={isDark ? 0.48 : 0.44}
+            opacity={isDark ? 0.92 : 0.82}
           />
         )}
       </div>

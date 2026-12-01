@@ -2222,11 +2222,13 @@ h3 {
   z-index: 1;
   pointer-events: none;
   background:
+    radial-gradient(300px 250px at 50% 54%, rgba(243, 241, 236, 0.72), rgba(243, 241, 236, 0.25) 58%, transparent 82%),
     radial-gradient(620px 380px at 50% 52%, rgba(167, 139, 250, 0.14), transparent 72%),
     radial-gradient(460px 320px at 50% 54%, rgba(82, 39, 255, 0.08), transparent 76%);
 }
 :root[data-theme="dark"] .portal-gate-glow {
   background:
+    radial-gradient(300px 250px at 50% 54%, rgba(12, 12, 12, 0.74), rgba(12, 12, 12, 0.28) 58%, transparent 82%),
     radial-gradient(660px 420px at 50% 52%, rgba(167, 139, 250, 0.16), transparent 70%),
     radial-gradient(500px 340px at 50% 54%, rgba(82, 39, 255, 0.16), transparent 75%);
 }

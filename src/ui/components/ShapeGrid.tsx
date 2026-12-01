@@ -856,18 +856,18 @@ export function ShapeGrid({
         state.spotY += state.spotVY * dt;
         illuminate(s, layoutFor(s.shape, s.cellSize), dt);
         if (!reduce && s.clickCascade && s.pulseCharge > 0.02) {
-          const interval = 0.24 - 0.08 * s.pulseCharge;
+          const interval = 0.46 - 0.08 * s.pulseCharge;
           if (state.lastPulseAt < 0 || state.time - state.lastPulseAt >= interval) {
             state.lastPulseAt = state.time;
             state.cascades.push({
               x: state.width / 2 + state.offsetX,
               y: state.height / 2 + state.offsetY,
               time: state.time,
-              power: 0.78 + 0.32 * s.pulseCharge,
+              power: 0.85 + 0.25 * s.pulseCharge,
               reach: Math.hypot(state.view.width, state.view.height) / s.cellSize,
               hue: state.time * 160,
             });
-            if (state.cascades.length > 8) state.cascades.shift();
+            if (state.cascades.length > 4) state.cascades.shift();
           }
         } else {
           state.lastPulseAt = -1;

@@ -47,11 +47,11 @@ interface FlipBox {
   dy0: number;
 }
 
-const GATHER_MS = 1000;
-const REVEAL_MS = 900;
-const FLY_AT_MS = 1220;
-const FLY_DURATION_MS = 740;
-const LANDED_PAUSE_MS = 120;
+const GATHER_MS = 1500;
+const REVEAL_MS = 1350;
+const FLY_AT_MS = 2100;
+const FLY_DURATION_MS = 1000;
+const LANDED_PAUSE_MS = 300;
 const TOTAL_MS = FLY_AT_MS + FLY_DURATION_MS + LANDED_PAUSE_MS;
 
 /** Quasirandom R2 sequence distributes particle origins uniformly across the entire viewport. */
@@ -163,7 +163,7 @@ function sampleParticles(W: number, H: number, box: FlipBox): Particle[] {
         ty: yMin + y,
         size: step === 2 ? 2.1 : 2.7,
         red: isRed,
-        delay: (idx % 20) * 9,
+        delay: (idx % 24) * 12,
       });
       idx++;
     }
@@ -230,12 +230,12 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
       ctx.clearRect(0, 0, W, H);
 
       const particleDissolve =
-        elapsed > REVEAL_MS ? Math.max(0, 1 - (elapsed - REVEAL_MS) / 240) : 1;
+        elapsed > REVEAL_MS ? Math.max(0, 1 - (elapsed - REVEAL_MS) / 320) : 1;
 
       if (particleDissolve > 0.01) {
         for (const p of particles) {
           const local = Math.max(0, elapsed - p.delay);
-          const t = Math.min(1, local / (GATHER_MS - 180));
+          const t = Math.min(1, local / (GATHER_MS - 220));
           const ease = 1 - Math.pow(1 - t, 3.8);
           const dx = p.tx - p.x0;
           const dy = p.ty - p.y0;
@@ -243,7 +243,7 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
           const arc = Math.sin(ease * Math.PI) * p.swirl;
           const x = p.x0 + dx * ease - (dy / len) * arc;
           const y = p.y0 + dy * ease + (dx / len) * arc;
-          const fadeIn = Math.min(1, local / 180);
+          const fadeIn = Math.min(1, local / 220);
           const a = fadeIn * particleDissolve * (p.red ? 0.98 : 0.88);
           if (a <= 0.01) continue;
           ctx.globalAlpha = a;
@@ -255,7 +255,7 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
 
       // Cross-fade into the real DOM wordmark at exact center, then FLIP-glide to (0, 0, scale 1).
       if (elapsed >= REVEAL_MS) {
-        const textAlpha = Math.min(1, (elapsed - REVEAL_MS) / 220);
+        const textAlpha = Math.min(1, (elapsed - REVEAL_MS) / 300);
         if (elapsed < FLY_AT_MS) {
           domEl.style.opacity = textAlpha.toFixed(3);
         } else {
