@@ -9,6 +9,7 @@
  *       03 PBFT (Cyan-Teal).
  *       Bottom row (full-width): 04 Cross-Protocol Evaluation (Electric Violet).
  */
+import AnimatedContent from "./components/AnimatedContent";
 import { TermButton } from "./components/Term";
 import type { PortalMode } from "./three/PortalHeroScene";
 
@@ -132,7 +133,20 @@ export function Portal({
 
       {/* Lower "3 + 1" Navigation Grid */}
       <section className="portal-grid-section" aria-label="Consensus modules">
-        <div className="portal-triad">
+        <AnimatedContent
+          className="portal-triad"
+          active={revealed}
+          trigger="mount"
+          distance={48}
+          direction="vertical"
+          duration={0.78}
+          ease="power3.out"
+          initialOpacity={0}
+          scale={0.985}
+          blur={4}
+          delay={0.14}
+          stagger={0.09}
+        >
           {PROTOCOLS.map((m) => (
             <button
               key={m.id}
@@ -169,9 +183,21 @@ export function Portal({
               </div>
             </button>
           ))}
-        </div>
+        </AnimatedContent>
 
         {/* Full-width 04 Cross-Protocol Evaluation banner */}
+        <AnimatedContent
+          active={revealed}
+          trigger="mount"
+          distance={48}
+          direction="vertical"
+          duration={0.78}
+          ease="power3.out"
+          initialOpacity={0}
+          scale={0.985}
+          blur={4}
+          delay={0.41}
+        >
         <button
           type="button"
           className="panel portal-eval-card"
@@ -217,6 +243,7 @@ export function Portal({
             <span className="portal-cta eval-cta">Open Evaluation Preview →</span>
           </div>
         </button>
+        </AnimatedContent>
       </section>
 
       <footer className="colophon portal-colophon">
