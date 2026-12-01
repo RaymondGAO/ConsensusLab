@@ -191,17 +191,17 @@ h3 {
 
 .masthead {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px 28px;
-  padding-bottom: 16px;
+  padding-bottom: 14px;
   margin-bottom: 18px;
   border-bottom: var(--rule);
 }
 .wordmark h1 {
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(26px, 3vw, 36px);
+  font-size: clamp(26px, 2.6vw, 32px);
   letter-spacing: 0;
   line-height: 1;
   display: inline-flex;
@@ -2241,7 +2241,7 @@ h3 {
 .portal-gate-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
 }
 .portal-gate-tag {
@@ -2305,8 +2305,8 @@ h3 {
   color: var(--ink);
   font-family: var(--display);
   font-weight: 700;
-  font-size: 24px;
-  letter-spacing: -0.02em;
+  font-size: clamp(26px, 2.6vw, 32px);
+  letter-spacing: 0;
   line-height: 1;
   cursor: pointer;
   transition: opacity 0.18s var(--ease);
@@ -2331,9 +2331,9 @@ h3 {
 .portal-shell {
   position: relative;
   z-index: 1;
-  max-width: 1420px;
+  max-width: 1640px;
   margin: 0 auto;
-  padding: 12px 24px 36px;
+  padding: 14px 16px 36px;
   transition: opacity 0.42s var(--ease);
 }
 .portal-shell.is-masked {
@@ -2349,6 +2349,7 @@ h3 {
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 14px;
+  margin-bottom: 18px;
   border-bottom: var(--rule);
 }
 .portal-nav-right {

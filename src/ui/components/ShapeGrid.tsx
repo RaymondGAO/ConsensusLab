@@ -37,6 +37,7 @@ export interface ShapeGridProps {
   twinkle?: number;
   fade?: number;
   clickCascade?: boolean;
+  pulseCharge?: number;
   intro?: boolean;
   opacity?: number;
   backgroundColor?: string;
@@ -404,6 +405,7 @@ interface ResolvedSettings {
   glow: number;
   twinkle: number;
   clickCascade: boolean;
+  pulseCharge: number;
   intro: boolean;
   paused: boolean;
   dpr?: number;
@@ -438,6 +440,7 @@ export function ShapeGrid({
   twinkle = 0,
   fade = 1,
   clickCascade = true,
+  pulseCharge = 0,
   intro = true,
   opacity = 1,
   backgroundColor = "transparent",
@@ -469,6 +472,7 @@ export function ShapeGrid({
     glow: 0.35,
     twinkle: 0,
     clickCascade: true,
+    pulseCharge: 0,
     intro: true,
     paused: false,
   });
@@ -493,6 +497,7 @@ export function ShapeGrid({
     glow: clamp(glow, 0, 1),
     twinkle: clamp(twinkle, 0, 1),
     clickCascade,
+    pulseCharge: clamp(pulseCharge, 0, 1),
     intro,
     paused,
     dpr,
@@ -532,6 +537,7 @@ export function ShapeGrid({
       hues: new Map<number, number>(),
       cascades: [] as Cascade[],
       cascadeHue: 0,
+      lastPulseAt: -1,
     };
 
     const resize = () => {
@@ -849,6 +855,23 @@ export function ShapeGrid({
         state.spotX += state.spotVX * dt;
         state.spotY += state.spotVY * dt;
         illuminate(s, layoutFor(s.shape, s.cellSize), dt);
+        if (!reduce && s.clickCascade && s.pulseCharge > 0.02) {
+          const interval = 0.24 - 0.08 * s.pulseCharge;
+          if (state.lastPulseAt < 0 || state.time - state.lastPulseAt >= interval) {
+            state.lastPulseAt = state.time;
+            state.cascades.push({
+              x: state.width / 2 + state.offsetX,
+              y: state.height / 2 + state.offsetY,
+              time: state.time,
+              power: 0.78 + 0.32 * s.pulseCharge,
+              reach: Math.hypot(state.view.width, state.view.height) / s.cellSize,
+              hue: state.time * 160,
+            });
+            if (state.cascades.length > 8) state.cascades.shift();
+          }
+        } else {
+          state.lastPulseAt = -1;
+        }
         state.cascades = state.cascades.filter(
           (cascade) => state.time - cascade.time < cascade.reach * 0.055 + 0.4,
         );

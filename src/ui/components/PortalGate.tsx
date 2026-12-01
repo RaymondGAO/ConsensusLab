@@ -119,7 +119,7 @@ export function PortalGate({
             lineColor={isDark ? "#262522" : "rgba(11, 11, 11, 0.075)"}
             hoverColor={isDark ? "#ffffff" : "#7c5cff"}
             hoverFillColor={isDark ? "#ffffff" : "#a78bfa"}
-            fillOpacity={0.1}
+            fillOpacity={0.055}
             cellSize={40}
             speed={0.5 + localCharge * 1.3}
             tiltX={0}
@@ -130,8 +130,9 @@ export function PortalGate({
             glow={0.2 + localCharge * 0.32}
             fade={0.7}
             clickCascade
+            pulseCharge={localCharge}
             intro
-            opacity={isDark ? 0.92 : 0.82}
+            opacity={isDark ? 0.48 : 0.44}
           />
         )}
       </div>
@@ -140,7 +141,6 @@ export function PortalGate({
       <div className="portal-gate-glow" aria-hidden />
 
       <header className="portal-gate-top">
-        <span className="portal-gate-tag mono">GENESIS 0x00A4-CL · CSCI2730</span>
         <div className="portal-gate-actions">
           <TermButton variant="ghost" onClick={onToggleTheme}>
             {theme === "light" ? "◐ Dark" : "◑ Light"}
@@ -170,9 +170,6 @@ export function PortalGate({
         ) : (
           <div className="stroke-wordmark-placeholder" aria-hidden />
         )}
-        <p className="portal-gate-sub">
-          Three consensus engines. One deterministic simulator.
-        </p>
       </section>
 
       {/* Band 2: Anchor slot tracked by the persistent 3D particle cube */}

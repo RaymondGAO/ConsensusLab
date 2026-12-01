@@ -89,7 +89,6 @@ const PROTOCOLS: ModuleCard[] = [
 export function Portal({
   theme,
   revealed,
-  hoveredMode,
   onHoverMode,
   onStageRef,
   onToggleTheme,
@@ -127,27 +126,9 @@ export function Portal({
           <p className="portal-lede">
             Explore three foundational consensus engines under identical network conditions, adversarial attacks, and deterministic seeds — then compare their finality, communication cost, and fault thresholds side by side.
           </p>
-          <div className="portal-hero-pills mono">
-            <span>SHA-256 PoW</span>
-            <span>Casper-lite PoS</span>
-            <span>3-Phase PBFT</span>
-            <span>Deterministic Seed</span>
-          </div>
         </div>
 
-        <div className="portal-hero-stage" ref={onStageRef} aria-hidden>
-          <span className="portal-stage-caption mono">
-            {hoveredMode === "pow"
-              ? "MODE 01 · POW LONGEST-CHAIN & SECRET FORK"
-              : hoveredMode === "pos"
-                ? "MODE 02 · POS VALIDATOR RING & CHECKPOINT"
-                : hoveredMode === "pbft"
-                  ? "MODE 03 · PBFT O(N²) ALL-TO-ALL MESH"
-                  : hoveredMode === "eval"
-                    ? "MODE 04 · CROSS-PROTOCOL BENCHMARK TRIAD"
-                    : "INTERACTIVE PARTICLE CUBE · MOVE CURSOR OR HOVER A MODULE"}
-          </span>
-        </div>
+        <div className="portal-hero-stage" ref={onStageRef} aria-hidden />
       </section>
 
       {/* Lower "3 + 1" Navigation Grid */}

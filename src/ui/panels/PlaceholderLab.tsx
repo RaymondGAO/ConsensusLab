@@ -89,7 +89,6 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
               Consensus<span className="wm-dot" aria-hidden />Lab
             </h1>
           </button>
-          <p>{info.title}</p>
         </div>
         <div className="mast-meta">
           <TermSelect
@@ -113,9 +112,6 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
         <SectionHead n={info.n} title={info.title} meta={info.status} />
         <div className="placeholder-grid">
           <div className="placeholder-copy">
-            <span className="placeholder-engine mono">
-              {`ENGINE READY · ${info.enginePath}`}
-            </span>
             <p className="placeholder-lede">{info.lede}</p>
             <dl className="placeholder-specs">
               {info.highlights.map((h) => (

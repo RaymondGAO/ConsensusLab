@@ -223,9 +223,6 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
                 Consensus<span className="wm-dot" aria-hidden />Lab
               </h1>
             </button>
-            <p>
-              Proof-of-Work, live. Watch miners race, blocks chain together, and a 51% attack rewrite history.
-            </p>
           </div>
           <div className="mast-meta">
             <TermSelect
