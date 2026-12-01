@@ -126,22 +126,54 @@ export function drawMiners(
     );
     const flash = found ? 1 - (realNow - found.realT) / 1400 : 0;
 
-    // body: elevated macOS card with soft shadow, green accent on block found, red while hiding
+    // body: elevated macOS card; honest miners flash green, attacker M3 bursts with red glow & pulse
+    const foundAttacker = Boolean(found && (m.id === 3 || found.secret));
+    const foundHonest = Boolean(found && !foundAttacker);
+    const pulse = Math.pow(flash, 0.85);
+
     bg.fillStyle = theme.shadow;
     bg.fillRect(r.x + 4, r.y + 4, r.w, r.h);
-    const foundPublic = Boolean(found && !found.secret);
-    bg.fillStyle = foundPublic ? theme.cardFinal : theme.card;
+
+    bg.save();
+    if (foundAttacker && flash > 0.01) {
+      bg.shadowColor = theme.red;
+      bg.shadowBlur = (found?.secret ? 24 : 18) * pulse;
+    } else if (foundHonest && flash > 0.01) {
+      bg.shadowColor = theme.green;
+      bg.shadowBlur = 12 * pulse;
+    }
+    bg.fillStyle = foundHonest ? theme.cardFinal : theme.card;
     bg.fillRect(r.x, r.y, r.w, r.h);
-    bg.strokeStyle = secret ? theme.red : foundPublic ? theme.green : theme.dark ? "#787882" : theme.ink;
-    bg.lineWidth = foundPublic || secret ? 2.5 : theme.dark ? 2.2 : 1.8;
+    bg.restore();
+
+    // Translucent red inner highlight tint for attacker block-found flash
+    if (foundAttacker && flash > 0.01) {
+      bg.save();
+      bg.fillStyle = theme.red;
+      bg.globalAlpha = (theme.dark ? 0.26 : 0.16) * pulse;
+      bg.fillRect(r.x, r.y, r.w, r.h);
+      bg.restore();
+
+      // Expanding red pulse outline radiating cleanly outward from Miner 3's card
+      const expand = (1 - flash) * (found?.secret ? 16 : 12);
+      bg.save();
+      bg.strokeStyle = theme.red;
+      bg.globalAlpha = pulse * (found?.secret ? 0.7 : 0.55);
+      bg.lineWidth = 2 * pulse + 0.6;
+      bg.strokeRect(r.x - expand, r.y - expand, r.w + expand * 2, r.h + expand * 2);
+      bg.restore();
+    }
+
+    bg.strokeStyle = foundAttacker || secret ? theme.red : foundHonest ? theme.green : theme.dark ? "#787882" : theme.ink;
+    bg.lineWidth = foundAttacker ? 3 : foundHonest || secret ? 2.5 : theme.dark ? 2.2 : 1.8;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-    const ink = foundPublic && !theme.dark ? theme.paper : theme.ink;
-    const sub = foundPublic && !theme.dark ? theme.paper : theme.ink2;
+    const ink = foundHonest && !theme.dark ? theme.paper : theme.ink;
+    const sub = foundHonest && !theme.dark ? theme.paper : theme.ink2;
 
     const Lx = r.x + 12;
     const R = r.x + r.w - 12;
     // header
-    if (found && !found.secret) {
+    if (foundHonest) {
       fg.fillStyle = theme.paper;
       fg.fillRect(Lx, r.y + 12, 10, 10);
     } else {
@@ -187,7 +219,7 @@ export function drawMiners(
       const cx = Lx + i * (cw + 2);
       if (i < filled) {
         fg.fillStyle = secret ? theme.red : themeMiner(theme, m.id) === theme.ink ? ink : themeMiner(theme, m.id);
-        if (foundPublic && !theme.dark) fg.fillStyle = theme.paper;
+        if (foundHonest && !theme.dark) fg.fillStyle = theme.paper;
         fg.fillRect(cx, r.y + 51, cw, 8);
       } else {
         fg.strokeStyle = sub;
@@ -216,7 +248,7 @@ export function drawMiners(
     }
     fg.font = `600 13.5px ${MONO}`;
     if (found) {
-      fg.fillStyle = found.secret ? theme.red : theme.green;
+      fg.fillStyle = foundAttacker ? theme.red : theme.green;
       fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 100);
       fg.font = `500 12.5px ${MONO}`;
       fg.fillStyle = sub;

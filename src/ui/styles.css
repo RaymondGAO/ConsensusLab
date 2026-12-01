@@ -726,6 +726,8 @@ h3 {
 .block-card {
   position: absolute;
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -827,6 +829,24 @@ h3 {
 
 /* --------------------------------------------------------- attack guide */
 
+.hint-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 0.38s var(--ease),
+    opacity 0.32s var(--ease),
+    transform 0.36s var(--ease);
+}
+.hint-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+.hint-collapse-inner {
+  overflow: hidden;
+}
 .hint {
   font-size: 12.5px;
   padding: 9px 11px;

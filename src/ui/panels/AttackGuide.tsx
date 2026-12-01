@@ -47,20 +47,24 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
     refresh();
   };
 
+  const showTip = txOn && st.stage === "idle";
+
   return (
     <>
       <p className="lede">
         {attacker} pays {victimLabel}, then secretly builds a longer chain where that payment never happened.
       </p>
 
-      {txOn && st.stage === "idle" && (
-        <p className="hint">
-          Tip: turn background trading off so only the attack moves {victimLabel}&apos;s balance.{" "}
-          <button className="link" onClick={onTurnOffTx}>
-            Turn off
-          </button>
-        </p>
-      )}
+      <div className={`hint-collapse ${showTip ? "open" : ""}`} aria-hidden={!showTip}>
+        <div className="hint-collapse-inner">
+          <p className="hint">
+            Tip: turn background trading off so only the attack moves {victimLabel}&apos;s balance.{" "}
+            <button className="link" onClick={onTurnOffTx} tabIndex={showTip ? 0 : -1}>
+              Turn off
+            </button>
+          </p>
+        </div>
+      </div>
 
       <ol className="steps">
         <Step

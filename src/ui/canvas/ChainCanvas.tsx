@@ -3,7 +3,7 @@
  * Redraws every animation frame straight from the engine; hovering or
  * clicking a block opens an HTML detail card.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Block } from "../../engine/kernel/types";
 import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
 import type { SimController } from "../sim/controller";
@@ -170,6 +170,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
           kind={kind}
           sim={sim}
           wrapW={wrapRef.current?.clientWidth ?? 800}
+          wrapH={wrapRef.current?.clientHeight ?? 520}
           x={shown.x}
           y={shown.y}
           pinned={!!pinned}
@@ -231,12 +232,21 @@ function BlockCard(props: {
   kind: BlockKind | undefined;
   sim: SimController;
   wrapW: number;
+  wrapH: number;
   x: number;
   y: number;
   pinned: boolean;
   onClose: () => void;
 }) {
   const { block: b, kind, sim } = props;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(260);
+
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && Math.abs(h - cardH) > 2) setCardH(h);
+  }, [b.id, b.txs.length, props.pinned, cardH]);
+
   const valid = sim.engine.verifyBlock(b);
   const nonce = b.extra.nonce as number | undefined;
   const root = b.extra.merkleRoot as string | undefined;
@@ -246,11 +256,14 @@ function BlockCard(props: {
   const cardW = Math.min(320, props.wrapW - 16);
   const preferred = props.x > 360 ? props.x - cardW - 10 : props.x + 16;
   const left = Math.max(8, Math.min(preferred, props.wrapW - cardW - 8));
+  const maxTop = Math.max(8, props.wrapH - cardH - 8);
+  const top = Math.max(8, Math.min(props.y - 40, maxTop));
 
   return (
     <div
+      ref={cardRef}
       className={`block-card ${props.pinned ? "pinned" : ""}`}
-      style={{ left, width: cardW, top: Math.max(8, props.y - 40) }}
+      style={{ left, width: cardW, top }}
     >
       <div className="block-card-head">
         <strong>{b.parent === null ? "Genesis" : `Block #${String(b.height).padStart(3, "0")}`}</strong>
