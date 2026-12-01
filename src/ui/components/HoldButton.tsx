@@ -41,7 +41,7 @@ export function HoldButton({
   textColor = "#f5f5f5",
   fillTextColor = "#ffffff",
   size = "md",
-  radius = 14,
+  radius = 0,
   fillDirection = "right",
   holdTime = 1300,
   releaseTime = 200,

@@ -459,8 +459,8 @@ export function OnboardingTour({ open, onFinish }: Props) {
                 y={cutout.top}
                 width={cutout.width}
                 height={cutout.height}
-                rx={12}
-                ry={12}
+                rx={0}
+                ry={0}
                 fill="black"
               />
             )}
@@ -488,7 +488,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
               y={placement.leader.y1 - 4}
               width={8}
               height={8}
-              rx={1.5}
+              rx={0}
               className="tour-anchor"
             />
             <circle cx={placement.leader.x2} cy={placement.leader.y2} r={3.5} className="tour-anchor" />

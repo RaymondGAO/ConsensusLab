@@ -1,39 +1,40 @@
-/* ConsensusLab — monochrome macOS simplism.
-   Paper and ink, restrained signal red reserved for the attacker / secret chain /
-   reversal, SF Pro + SF Mono typography, crisp hairline borders, soft layered
-   elevation, and gentle macOS geometry. */
+/* ConsensusLab — sharp modern tech.
+   Warm paper and deep ink, restrained low-saturation honest green, signal red
+   reserved for the attacker / secret chain / reversal, square corners, crisp
+   hairline borders, refined elevation, and smooth micro-interactions. */
 
 :root {
   color-scheme: light;
-  --paper: #f2f2f7;
-  --paper-2: #e5e5ea;
-  --surface: rgba(255, 255, 255, 0.54);
-  --surface-canvas: rgba(242, 242, 247, 0.34);
-  --surface-solid: #ffffff;
-  --surface-2: rgba(229, 229, 234, 0.66);
-  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  --ink: #1d1d1f;
-  --ink-2: #6e6e73;
-  --ink-3: #aeaeb2;
-  --border: rgba(29, 29, 31, 0.11);
-  --border-strong: rgba(29, 29, 31, 0.22);
-  --green: #248a3d;
-  --green-soft: rgba(36, 138, 61, 0.12);
-  --cyan: #0891b2;
-  --cyan-soft: rgba(8, 145, 178, 0.12);
-  --red: #ff3b30;
-  --red-soft: rgba(255, 59, 48, 0.10);
-  --m0: #1d1d1f;
-  --m1: #1d1d1f;
-  --m2: #58585e;
-  --m3: #ff3b30;
+  --paper: #f3f1ec;
+  --paper-2: #e8e5de;
+  --surface: rgba(247, 245, 240, 0.58);
+  --surface-canvas: rgba(243, 241, 236, 0.34);
+  --surface-solid: #faf8f4;
+  --surface-2: rgba(232, 229, 222, 0.68);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --ink: #0b0b0b;
+  --ink-2: #5c5a56;
+  --ink-3: #a6a29a;
+  --border: rgba(11, 11, 11, 0.14);
+  --border-strong: rgba(11, 11, 11, 0.28);
+  --green: #2d6a4f;
+  --green-soft: rgba(45, 106, 79, 0.11);
+  --cyan: #0e7490;
+  --cyan-soft: rgba(14, 116, 144, 0.11);
+  --red: #e10600;
+  --red-soft: rgba(225, 6, 0, 0.09);
+  --m0: #0b0b0b;
+  --m1: #0b0b0b;
+  --m2: #4a4845;
+  --m3: #e10600;
   --is-dark: 0;
 
-  --radius: 12px;
-  --radius-sm: 8px;
-  --radius-xs: 6px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.045);
-  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 28px rgba(0, 0, 0, 0.08);
+  --radius: 0px;
+  --radius-sm: 0px;
+  --radius-xs: 0px;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 14px rgba(11, 11, 11, 0.04);
+  --shadow-lift: 0 2px 6px rgba(11, 11, 11, 0.08), 3px 3px 0 rgba(11, 11, 11, 0.14);
+  --shadow-btn: 2px 2px 0 rgba(11, 11, 11, 0.12);
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, "IBM Plex Mono", Menlo, monospace;
@@ -59,48 +60,50 @@
   --mslider-h: 26px;
   --mslider-thumb: 22px;
   --mslider-inset: 2px;
-  --mslider-track: #e5e5ea;
-  --mslider-fill: #1d1d1f;
+  --mslider-track: #e8e5de;
+  --mslider-fill: #0b0b0b;
   --mslider-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mslider-snap-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1c1c1e;
-  --paper-2: #242426;
-  --surface: rgba(44, 44, 46, 0.58);
-  --surface-canvas: rgba(28, 28, 30, 0.36);
-  --surface-solid: #2c2c2e;
-  --surface-2: rgba(58, 58, 60, 0.68);
-  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --ink: #f5f5f7;
-  --ink-2: #a1a1a6;
-  --ink-3: #636366;
-  --border: rgba(255, 255, 255, 0.13);
-  --border-strong: rgba(255, 255, 255, 0.24);
-  --green: #30d158;
-  --green-soft: rgba(48, 209, 88, 0.16);
+  --paper: #0c0c0c;
+  --paper-2: #171717;
+  --surface: rgba(22, 22, 22, 0.62);
+  --surface-canvas: rgba(12, 12, 12, 0.36);
+  --surface-solid: #1a1a1a;
+  --surface-2: rgba(34, 34, 34, 0.72);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ink: #f1efea;
+  --ink-2: #9b978f;
+  --ink-3: #57544f;
+  --border: rgba(241, 239, 234, 0.14);
+  --border-strong: rgba(241, 239, 234, 0.28);
+  --green: #40916c;
+  --green-soft: rgba(64, 145, 108, 0.16);
   --cyan: #22d3ee;
-  --cyan-soft: rgba(34, 211, 238, 0.16);
-  --red: #ff453a;
-  --red-soft: rgba(255, 69, 58, 0.16);
-  --m0: #f5f5f7;
-  --m1: #f5f5f7;
-  --m2: #a1a1a6;
-  --m3: #ff453a;
+  --cyan-soft: rgba(34, 211, 238, 0.14);
+  --red: #ff3b30;
+  --red-soft: rgba(255, 59, 48, 0.14);
+  --m0: #f1efea;
+  --m1: #f1efea;
+  --m2: #9b978f;
+  --m3: #ff3b30;
   --is-dark: 1;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px rgba(0, 0, 0, 0.30);
-  --shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.44), 0 16px 36px rgba(0, 0, 0, 0.40);
-  --mslider-track: #3a3a3c;
-  --mslider-fill: #f5f5f7;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px rgba(0, 0, 0, 0.28);
+  --shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.38), 3px 3px 0 rgba(241, 239, 234, 0.12);
+  --shadow-btn: 2px 2px 0 rgba(241, 239, 234, 0.12);
+  --mslider-track: #262626;
+  --mslider-fill: #f1efea;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  border-radius: 0;
 }
 
 html {
@@ -206,7 +209,7 @@ h3 {
   width: 0.19em;
   height: 0.19em;
   margin: 0 0.06em 0 0.045em;
-  border-radius: 1px;
+  border-radius: 0;
   background: var(--red);
   flex-shrink: 0;
 }
@@ -331,7 +334,7 @@ h3 {
   border-radius: var(--radius-sm);
   background: var(--surface-solid);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-btn);
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -465,9 +468,9 @@ h3 {
   position: relative;
   width: 48px;
   height: var(--mslider-h);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--mslider-track);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   transition: background var(--mslider-snap) var(--mslider-ease), border-color var(--mslider-snap) var(--mslider-ease);
   flex-shrink: 0;
 }
@@ -481,9 +484,10 @@ h3 {
   left: 1px;
   width: var(--mslider-thumb);
   height: var(--mslider-thumb);
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 3px 8px rgba(0, 0, 0, 0.15);
+  border-radius: 0;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
   transform: translateX(0) scale(1);
   transition: transform var(--mslider-snap) var(--mslider-snap-ease);
 }
@@ -501,7 +505,7 @@ h3 {
   outline-offset: 2px;
 }
 
-/* macOS segmented control */
+/* sharp segmented control with elastic sliding block */
 .tselect {
   border: none;
   margin: 0;
@@ -509,7 +513,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
 }
 .tselect legend {
   float: left;
@@ -525,17 +529,18 @@ h3 {
   display: inline-flex;
   background: var(--mslider-track);
   padding: 2px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border-radius: 0;
+  border: 1px solid var(--border-strong);
 }
 .tselect-pill {
   position: absolute;
   top: 2px;
   bottom: 2px;
   left: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--surface-solid);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.10);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   pointer-events: none;
   will-change: transform, width;
 }
@@ -559,7 +564,7 @@ h3 {
   font-weight: 500;
   font-family: var(--mono);
   color: var(--ink-2);
-  border-radius: 6px;
+  border-radius: 0;
   transition: color 0.24s var(--ease);
 }
 .tselect-opt:hover .tselect-face {
@@ -607,7 +612,7 @@ h3 {
   position: relative;
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
@@ -616,7 +621,7 @@ h3 {
   left: 0;
   top: -1px;
   bottom: -1px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--ink);
 }
 .tmeter-thumb {
@@ -624,7 +629,7 @@ h3 {
   top: 50%;
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--surface-solid);
   border: 1.5px solid var(--ink);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
@@ -734,7 +739,7 @@ h3 {
   display: inline-block;
   width: 15px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .sw.solid {
   background: var(--ink);
@@ -835,7 +840,7 @@ h3 {
   background: var(--ink);
   color: var(--paper);
   padding: 0 3px;
-  border-radius: 3px;
+  border-radius: 0;
 }
 .block-card p.good {
   background: none;
@@ -1039,10 +1044,11 @@ h3 {
 }
 .wallets .tag {
   font-style: normal;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 0;
+  border: 1px solid var(--border);
   background: var(--surface-solid);
   color: var(--ink-2);
   white-space: nowrap;
@@ -1292,7 +1298,7 @@ h3 {
 .tour-leader line {
   stroke: var(--ink);
   stroke-width: 1.8;
-  stroke-linecap: round;
+  stroke-linecap: butt;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: lineDraw 0.65s var(--ease-glide) 0.22s forwards;
@@ -1320,11 +1326,11 @@ h3 {
 .tour-ring {
   position: absolute;
   pointer-events: none;
-  border-radius: 12px;
+  border-radius: 0;
   border: 2px solid var(--ink);
   box-shadow:
-    0 0 0 4px rgba(29, 29, 31, 0.12),
-    0 10px 32px rgba(0, 0, 0, 0.18);
+    0 0 0 4px rgba(11, 11, 11, 0.10),
+    0 10px 28px rgba(0, 0, 0, 0.14);
   transition:
     opacity 0.4s var(--ease),
     border-color 0.45s var(--ease),
@@ -1337,14 +1343,14 @@ h3 {
 }
 :root[data-theme="dark"] .tour-ring {
   box-shadow:
-    0 0 0 4px rgba(245, 245, 247, 0.16),
-    0 10px 36px rgba(0, 0, 0, 0.5);
+    0 0 0 4px rgba(241, 239, 234, 0.14),
+    0 10px 32px rgba(0, 0, 0, 0.45);
 }
 .tour-ring.red {
   border-color: var(--red);
   box-shadow:
-    0 0 0 4px rgba(255, 59, 48, 0.18),
-    0 12px 34px rgba(255, 59, 48, 0.22);
+    0 0 0 4px rgba(225, 6, 0, 0.16),
+    0 12px 30px rgba(225, 6, 0, 0.20);
 }
 @keyframes ringPulse {
   0%,
@@ -1361,10 +1367,10 @@ h3 {
   background: var(--surface-solid);
   color: var(--ink);
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 0;
   box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.1),
-    0 20px 50px rgba(0, 0, 0, 0.18);
+    0 4px 14px rgba(11, 11, 11, 0.10),
+    4px 4px 0 rgba(11, 11, 11, 0.14);
   padding: 18px 20px 16px;
   transition:
     left 0.88s var(--ease-glide),
@@ -1501,7 +1507,7 @@ h3 {
   display: block;
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--border-strong);
   transition: width 0.6s var(--ease-glide), background 0.5s var(--ease);
 }
@@ -1576,8 +1582,8 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
+  padding: 5px 8px;
+  border-radius: 0;
   background: var(--surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -1596,7 +1602,7 @@ h3 {
   min-height: 28px;
   padding: 0 11px;
   font-size: 12.5px;
-  border-radius: 999px;
+  border-radius: 0;
 }
 .mini-divider {
   width: 1px;
@@ -1779,14 +1785,14 @@ h3 {
 .t-mslider:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
-  border-radius: 999px;
+  border-radius: 0;
 }
 .t-mslider-track {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--mslider-track);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   overflow: hidden;
 }
 .t-mslider-dots {
@@ -1799,7 +1805,7 @@ h3 {
   top: 50%;
   width: 4px;
   height: 4px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--ink-3);
   transform: translate(-50%, -50%);
 }
@@ -1811,7 +1817,7 @@ h3 {
 .t-mslider-dots--on {
   position: absolute;
   inset: 0;
-  clip-path: inset(0 var(--cut, 50%) 0 0 round 999px 0 0 999px);
+  clip-path: inset(0 var(--cut, 50%) 0 0);
 }
 .t-mslider-fill {
   background: var(--mslider-fill);
@@ -1822,16 +1828,18 @@ h3 {
   left: var(--mslider-inset);
   width: var(--mslider-thumb);
   height: var(--mslider-thumb);
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 3px 8px rgba(0, 0, 0, 0.15);
+  border-radius: 0;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   transform: translate(var(--x, 0px), -50%) scale(1);
   transition: transform var(--mslider-grab) var(--mslider-ease);
   pointer-events: none;
 }
 :root[data-theme="dark"] .t-mslider-thumb {
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.36);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.44);
 }
 .t-mslider.is-grabbed .t-mslider-thumb {
   transform: translate(var(--x, 0px), -50%) scale(var(--mslider-grab-scale));
@@ -1850,7 +1858,7 @@ h3 {
 }
 .t-mslider.is-min .t-mslider-fill,
 .t-mslider.is-min .t-mslider-dots--on {
-  clip-path: inset(0 100% 0 0 round 999px 0 0 999px);
+  clip-path: inset(0 100% 0 0);
 }
 @media (prefers-reduced-motion: reduce) {
   .t-mslider-thumb,
@@ -1965,10 +1973,10 @@ h3 {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid rgba(29, 29, 31, 0.14);
-  border-radius: var(--hb-radius, 14px);
-  background: var(--hb-bg, #ffffff);
-  color: var(--hb-text, #1d1d1f);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--hb-radius, 0px);
+  background: var(--hb-bg, var(--surface-solid));
+  color: var(--hb-text, var(--ink));
   font-family: var(--sans);
   font-weight: 600;
   cursor: pointer;
@@ -2392,7 +2400,7 @@ h3 {
 .portal-hero-pills span {
   font-size: 12.5px;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink-2);
@@ -2401,7 +2409,7 @@ h3 {
 .portal-hero-stage {
   position: relative;
   height: 320px;
-  border-radius: 16px;
+  border-radius: 0;
   border: 1px solid var(--border);
   background:
     radial-gradient(circle at 50% 48%, rgba(167, 139, 250, 0.13) 0%, transparent 68%),
@@ -2472,7 +2480,7 @@ h3 {
   gap: 6px;
   font-size: 12px;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--ink-2);
@@ -2486,7 +2494,7 @@ h3 {
 .portal-live-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--green);
 }
 .portal-card-title {
@@ -2582,7 +2590,7 @@ h3 {
 }
 .eval-track {
   height: 7px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-2);
   overflow: hidden;
   display: block;
@@ -2590,7 +2598,7 @@ h3 {
 .eval-fill {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--ink);
 }
 .eval-fill.is-red {

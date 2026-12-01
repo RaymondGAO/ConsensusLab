@@ -116,7 +116,7 @@ export function PortalGate({
             key={`gate-grid-${replayKey}`}
             shape="square"
             direction="diagonal"
-            lineColor={isDark ? "#2a2734" : "rgba(29, 29, 31, 0.075)"}
+            lineColor={isDark ? "#262522" : "rgba(11, 11, 11, 0.075)"}
             hoverColor={isDark ? "#ffffff" : "#7c5cff"}
             hoverFillColor={isDark ? "#ffffff" : "#a78bfa"}
             fillOpacity={0.1}
@@ -182,12 +182,12 @@ export function PortalGate({
       <footer className="portal-gate-bottom">
         <HoldButton
           doneLabel="Entered"
-          backgroundColor={isDark ? "#27272a" : "#ffffff"}
+          backgroundColor={isDark ? "#1a1a1a" : "#faf8f4"}
           fillColor="#5227FF"
-          textColor={isDark ? "#f5f5f5" : "#1d1d1f"}
+          textColor={isDark ? "#f1efea" : "#0b0b0b"}
           fillTextColor="#ffffff"
           size="md"
-          radius={14}
+          radius={0}
           fillDirection="right"
           holdTime={1300}
           releaseTime={200}

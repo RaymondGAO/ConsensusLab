@@ -47,19 +47,19 @@ export function readTheme(el: Element): Theme {
   const s = getComputedStyle(el);
   const v = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
   const dark = v("--is-dark", "0") === "1";
-  const paper = v("--paper", dark ? "#1c1c1e" : "#f2f2f7");
+  const paper = v("--paper", dark ? "#0c0c0c" : "#f3f1ec");
   return {
     paper,
-    paper2: v("--paper-2", dark ? "#242426" : "#e5e5ea"),
-    card: v("--surface-solid", dark ? "#2c2c2e" : "#ffffff"),
-    cardFinal: dark ? "#3a3a3c" : "#1d1d1f",
-    shadow: dark ? "#0c0c0e" : "#d1d1d6",
-    ink: v("--ink", dark ? "#f5f5f7" : "#1d1d1f"),
-    ink2: v("--ink-2", dark ? "#a1a1a6" : "#6e6e73"),
-    ink3: v("--ink-3", dark ? "#636366" : "#aeaeb2"),
-    green: v("--green", dark ? "#30d158" : "#248a3d"),
-    red: v("--red", dark ? "#ff453a" : "#ff3b30"),
-    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, dark ? "#f5f5f7" : "#1d1d1f")),
+    paper2: v("--paper-2", dark ? "#171717" : "#e8e5de"),
+    card: v("--surface-solid", dark ? "#1a1a1a" : "#faf8f4"),
+    cardFinal: dark ? "#242422" : "#0b0b0b",
+    shadow: dark ? "#050505" : "#d8d4cb",
+    ink: v("--ink", dark ? "#f1efea" : "#0b0b0b"),
+    ink2: v("--ink-2", dark ? "#9b978f" : "#5c5a56"),
+    ink3: v("--ink-3", dark ? "#57544f" : "#a6a29a"),
+    green: v("--green", dark ? "#40916c" : "#2d6a4f"),
+    red: v("--red", dark ? "#ff3b30" : "#e10600"),
+    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, dark ? "#f1efea" : "#0b0b0b")),
     dark,
   };
 }

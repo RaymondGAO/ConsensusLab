@@ -214,8 +214,8 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
     domEl.style.transform = `translate3d(${box.dx0}px, ${box.dy0}px, 0) scale(${box.centerScale})`;
 
     const style = getComputedStyle(document.documentElement);
-    const ink = style.getPropertyValue("--ink").trim() || "#1d1d1f";
-    const red = style.getPropertyValue("--red").trim() || "#ff3b30";
+    const ink = style.getPropertyValue("--ink").trim() || "#0b0b0b";
+    const red = style.getPropertyValue("--red").trim() || "#e10600";
 
     const particles = sampleParticles(W, H, box);
 

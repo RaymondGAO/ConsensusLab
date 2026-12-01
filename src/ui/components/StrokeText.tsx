@@ -170,7 +170,7 @@ export function StrokeText({
                   y={layout.baselineY - layout.dotSize}
                   width={layout.dotSize}
                   height={layout.dotSize}
-                  rx={Math.max(1.5, layout.dotSize * 0.1)}
+                  rx={0}
                   className="stroke-dot stroke-dot--outline"
                   style={{ animationDelay: delay }}
                 />
@@ -201,7 +201,7 @@ export function StrokeText({
                   y={layout.baselineY - layout.dotSize}
                   width={layout.dotSize}
                   height={layout.dotSize}
-                  rx={Math.max(1.5, layout.dotSize * 0.1)}
+                  rx={0}
                   className="stroke-dot stroke-dot--fill"
                 />
               );
