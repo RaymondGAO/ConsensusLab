@@ -90,6 +90,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
   const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">(skipIntro ? "done" : "hidden");
   const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
+  const [suppressMiniBar, setSuppressMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLElement>(null);
@@ -117,7 +118,10 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
-      ([entry]) => setShowMiniBar(!entry.isIntersecting),
+      ([entry]) => {
+        setShowMiniBar(!entry.isIntersecting);
+        if (entry.isIntersecting) setSuppressMiniBar(false);
+      },
       { threshold: 0.05 },
     );
     io.observe(el);
@@ -134,6 +138,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
   }, []);
 
   const finishTour = useCallback(() => {
+    if (window.scrollY > 20) setSuppressMiniBar(true);
     setTourOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     refresh();
@@ -148,6 +153,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
 
   const togglePlay = () => {
     const starting = !sim.running;
+    if (starting) setSuppressMiniBar(false);
     sim.running = starting;
     refresh();
     if (starting && stageRef.current) {
@@ -180,7 +186,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
     <>
       <Backdrop sim={sim} />
 
-      <div className={`mini-bar ${showMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
+      <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
         <TermButton variant="primary" onClick={togglePlay}>
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>

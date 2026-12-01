@@ -199,7 +199,7 @@ export function drawChain(
   const hiddenLanes = f.placed.some((p) => p.lane > MAX_SIDE_LANES && p.col >= minCol && p.col <= maxCol);
   if (hiddenLanes) {
     fg.fillStyle = theme.ink2;
-    fg.font = `12px ${MONO}`;
+    fg.font = `13.5px ${MONO}`;
     fg.textAlign = "right";
     fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
@@ -223,7 +223,7 @@ function drawRuler(
   bg.moveTo(0, 22.5);
   bg.lineTo(W, 22.5);
   bg.stroke();
-  fg.font = `12px ${MONO}`;
+  fg.font = `13px ${MONO}`;
   fg.textAlign = "center";
   for (let c = Math.max(0, minCol); c <= maxCol; c++) {
     const x = Math.round(sx(c)) + 0.5;
@@ -286,13 +286,13 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
   rule(laneY(1) - SMALL.h / 2 - 14, true, theme.ink3);
 
   const label = (mark: string, text: string, y: number, color: string) => {
-    fg.font = `600 12px ${MONO}`;
+    fg.font = `600 13px ${MONO}`;
     fg.textAlign = "left";
     fg.textBaseline = "middle";
     const t = `${mark} ${text}`;
     const w = fg.measureText(t).width + 14;
     fg.fillStyle = theme.paper;
-    fg.fillRect(8, y - 9, w, 18);
+    fg.fillRect(8, y - 10, w, 20);
     fg.fillStyle = color;
     fg.fillText(t, 14, y);
     fg.textBaseline = "alphabetic";
@@ -338,7 +338,7 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
   }
   fg.fillStyle = color;
   fg.textAlign = "center";
-  fg.font = `600 12px ${MONO}`;
+  fg.font = `600 13.5px ${MONO}`;
   fg.fillText(`Mining #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
   const n = g.miners.length;
   g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
@@ -478,7 +478,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
           : p.kind === "competing"
             ? "Fork"
             : "";
-  fg.font = `700 ${small ? 13 : 14}px ${MONO}`;
+  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
   fg.textAlign = "right";
   if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
   fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 30));
@@ -487,11 +487,11 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
 
   // hash: bold leading PoW zeros
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  fg.font = `700 ${small ? 13 : 14.5}px ${MONO}`;
+  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
   const head = b.id.slice(0, zeros);
   fg.fillText(head, left, y + (small ? 47 : 61));
   const hw = fg.measureText(head).width;
-  fg.font = `${small ? 13 : 14.5}px ${MONO}`;
+  fg.font = `${small ? 13.5 : 14.5}px ${MONO}`;
   fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.78);
   fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 47 : 61));
   fg.globalAlpha = alpha;
@@ -500,7 +500,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
-      fg.font = `700 13px ${MONO}`;
+      fg.font = `700 13.5px ${MONO}`;
       fg.fillStyle = theme.ink;
       fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 66);
     }

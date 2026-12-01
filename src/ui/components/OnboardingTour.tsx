@@ -97,8 +97,8 @@ export const TOUR_STEPS: TourStep[] = [
     id: "event-log",
     target: "event-log",
     section: "06 · Event Log",
-    title: "Plain-English Narration",
-    body: "Every mined block, fork, chain reorganization, and payment reversal is translated here into clear English. For raw counters and JSON logs, expand Developer View at the bottom.",
+    title: "Live Event Narration",
+    body: "Every mined block, fork, chain reorganization, and payment reversal is summarized here as clear, readable events. For raw counters and JSON logs, expand Developer View at the bottom.",
   },
   {
     id: "ready",

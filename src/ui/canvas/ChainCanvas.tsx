@@ -195,7 +195,7 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
     if (age > life) continue;
     const alpha = age < 160 ? age / 160 : age > life - 480 ? (life - age) / 480 : 1;
     const text = `□ Chain switched — ${e.depth} blocks thrown away`;
-    ctx.font = `700 12px ${MONO}`;
+    ctx.font = `700 13.5px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
     ctx.globalAlpha = alpha;
@@ -217,7 +217,7 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
 }
 
 function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
-  ctx.font = `600 11px ${MONO}`;
+  ctx.font = `600 13.5px ${MONO}`;
   ctx.textAlign = "right";
   ctx.fillStyle = theme.ink2;
   ctx.fillText("‖ Paused", W - 14, 48);
