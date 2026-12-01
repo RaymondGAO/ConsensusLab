@@ -13,10 +13,11 @@ import type { PoWConfig } from "../engine/protocols/pow";
 import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
 import { IntroSplash } from "./components/IntroSplash";
+import { MagneticSlider } from "./components/MagneticSlider";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour } from "./components/OnboardingTour";
 import { ReversalOverlay } from "./components/ReversalOverlay";
-import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
+import { SectionHead, TermButton, TermSelect, TermToggle } from "./components/Term";
 import { AttackGuide } from "./panels/AttackGuide";
 import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
 import { useSimulation } from "./sim/useSimulation";
@@ -57,11 +58,11 @@ function makeConfig(share: number, txOn: boolean): PoWConfig {
   };
 }
 
-const BPS_MIN = 0.2;
-const BPS_MAX = 5;
-const BPS_DEFAULT = 1;
-const toBps = (v: number) => BPS_MIN * Math.pow(BPS_MAX / BPS_MIN, v / 100);
-const fromBps = (b: number) => (Math.log(b / BPS_MIN) / Math.log(BPS_MAX / BPS_MIN)) * 100;
+const SPEED_STOPS = [
+  { value: 0.5, label: "0.5 BLK/S" },
+  { value: 1.0, label: "1.0 BLK/S" },
+  { value: 1.5, label: "1.5 BLK/S" },
+];
 const speedFor = (bps: number, cfg: PoWConfig) =>
   (bps * Math.pow(2, cfg.difficultyBits)) / (1000 * cfg.miners.reduce((s, m) => s + m.hashrate, 0));
 
@@ -90,8 +91,8 @@ export default function App() {
   const stageRef = useRef<HTMLElement>(null);
 
   const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
-  const [speedV, setSpeedV] = useState(() => fromBps(BPS_DEFAULT));
-  const bps = toBps(speedV);
+  const [speedIdx, setSpeedIdx] = useState(1); // default 1.0 BLK/S
+  const bps = SPEED_STOPS[speedIdx].value;
 
   // Always start pinned to the very top of the page on initial load.
   useEffect(() => {
@@ -280,11 +281,11 @@ export default function App() {
             <div className="controls-divider" aria-hidden />
 
             <div className="controls-settings">
-              <TermMeter
+              <MagneticSlider
                 label="Speed"
-                value={speedV}
-                onChange={setSpeedV}
-                readout={bps < 1 ? `1 blk/${(1 / bps).toFixed(1)}s` : `${bps.toFixed(1)} BLK/S`}
+                stops={SPEED_STOPS}
+                valueIndex={speedIdx}
+                onChange={setSpeedIdx}
                 tourId="ctrl-speed"
               />
               <TermToggle

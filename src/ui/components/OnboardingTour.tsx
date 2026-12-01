@@ -47,7 +47,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "ctrl-speed",
     section: "01 · Controls",
     title: "Block Speed",
-    body: "Drag this slider to control how many blocks appear per second on screen, from 0.2 up to 5 blocks per second — slow it down to inspect forks or speed it up to watch races unfold.",
+    body: "Drag or click this magnetic slider to snap between 0.5, 1.0, and 1.5 blocks per second — slow down to inspect forks or speed up to watch races unfold.",
   },
   {
     id: "trading",

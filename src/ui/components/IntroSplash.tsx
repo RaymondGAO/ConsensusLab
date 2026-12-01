@@ -279,8 +279,12 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
 
           if (ft >= 1 && !landedTriggered) {
             landedTriggered = true;
-            setPhase("landed");
+            // Reveal the identical real <h1> at opacity 1 first, then drop the clone
+            // on the next composited frame so combined opacity stays strictly 1.000 (zero flash).
             onLanded?.();
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => setPhase("landed"));
+            });
           }
         }
       }
