@@ -100,7 +100,8 @@ keyboard and screen readers work. They live in
 | `TermSelect` | `> LABEL` + ruled boxes, checked = ink fill with `▸` | Mark options with `danger: true` to fill red when chosen (attacker ≥51%). |
 | `TermMeter` | `> LABEL ▮▮▮▯▯▯ READOUT` | Range drawn as cells; the readout is tabular mono. |
 | `SectionHead` | Ink number badge + Archivo 900 uppercase title + meta | `filled={false}` gives a hollow badge for inactive sections. |
-| Chip / tag | 1.5px ruled, uppercase 10.5px | Red fill for attacker tags. |
+| Chip | 1.5px ruled, uppercase 10.5px | Red fill for the attacker. |
+| Wallet role tag | Tab pinned to the card's top-right corner | Ink tab (paper on the ink victim card), red tab for the attacker. |
 | Hint | Dashed ruled box on `--paper-2` | `.warn` is a solid red rule on `--red-soft`. |
 | Block card | Solid paper, `--rule`, `--shadow-lift` | Hover preview; click pins. Clamped inside the canvas. |
 | Mini-bar | Glass ruled bar, fixed top centre | Appears when the controls scroll out of view. |
@@ -123,8 +124,10 @@ WebGL renderers:
 
 - Lanes top to bottom: secret (−1) · public (0) · forks (+1, +2). Lane labels
   are uppercase mono on a paper chip.
-- Miner cards: paper with an ink shadow. An honest find flips to solid ink;
-  Miner 3 gets a red glow and an expanding red outline.
+- Miner cards: paper with an ink shadow. A miner that finds a block flips its
+  card while the find is fresh: honest miners to solid ink, Miner 3 to solid red.
+- Mining placeholders size their spinning cube with `ghostCube()` so it never
+  overlaps the `MINING #` label, in either lane height.
 - Canvas text is uppercase except hashes. Use `MONO`/`DISPLAY` from
   `drawChain.ts`, never a hard-coded font string.
 

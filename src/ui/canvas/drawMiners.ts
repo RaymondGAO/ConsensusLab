@@ -20,6 +20,8 @@ export interface MinerCube {
   offline: boolean;
   /** 0..1 flash after finding a block. */
   flash: number;
+  /** Colour the card flipped to while flashing (paper on ink, white on red). */
+  flashInk: string | null;
 }
 
 export interface Packet {
@@ -126,53 +128,33 @@ export function drawMiners(
     );
     const flash = found ? 1 - (realNow - found.realT) / 1400 : 0;
 
-    // body: paper card with a hard ink shadow; honest finds flip to solid ink,
-    // attacker M3 bursts with a red glow & pulse
+    // body: paper card with a hard ink shadow. A miner that finds a block flips
+    // its card while the find is fresh: honest miners to solid ink, the
+    // attacker (M3) to solid red. Same effect, the attacker keeps its colour.
     const foundAttacker = Boolean(found && (m.id === 3 || found.secret));
-    const foundHonest = Boolean(found && !foundAttacker);
-    const pulse = Math.pow(flash, 0.85);
+    const flipped = Boolean(found);
+    const flipFill = foundAttacker ? theme.red : theme.cardFinal;
+    // text drawn on a flipped card: paper on ink, white on red
+    const onFlip = foundAttacker ? "#ffffff" : theme.paper;
 
     bg.fillStyle = theme.shadow;
     bg.fillRect(r.x + 5, r.y + 5, r.w, r.h);
-
-    bg.save();
-    if (foundAttacker && flash > 0.01) {
-      bg.shadowColor = theme.red;
-      bg.shadowBlur = (found?.secret ? 24 : 18) * pulse;
-    }
-    bg.fillStyle = foundHonest ? theme.cardFinal : theme.card;
+    bg.fillStyle = flipped ? flipFill : theme.card;
     bg.fillRect(r.x, r.y, r.w, r.h);
-    bg.restore();
-
-    // Translucent red inner highlight tint for attacker block-found flash
-    if (foundAttacker && flash > 0.01) {
-      bg.save();
-      bg.fillStyle = theme.red;
-      bg.globalAlpha = (theme.dark ? 0.26 : 0.16) * pulse;
-      bg.fillRect(r.x, r.y, r.w, r.h);
-      bg.restore();
-
-      // Expanding red pulse outline radiating cleanly outward from Miner 3's card
-      const expand = (1 - flash) * (found?.secret ? 16 : 12);
-      bg.save();
-      bg.strokeStyle = theme.red;
-      bg.globalAlpha = pulse * (found?.secret ? 0.7 : 0.55);
-      bg.lineWidth = 2 * pulse + 0.6;
-      bg.strokeRect(r.x - expand, r.y - expand, r.w + expand * 2, r.h + expand * 2);
-      bg.restore();
-    }
 
     bg.strokeStyle = foundAttacker || secret ? theme.red : theme.ink;
-    bg.lineWidth = foundAttacker ? 3 : 2;
+    bg.lineWidth = 2;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-    const ink = foundHonest ? theme.paper : theme.ink;
-    const sub = foundHonest ? theme.paper : theme.ink2;
+    const ink = flipped ? onFlip : theme.ink;
+    const sub = flipped ? onFlip : theme.ink2;
+    // red accents (secret mining) turn into the flip text colour on a red card
+    const accent = secret && !flipped ? theme.red : ink;
 
     const Lx = r.x + 12;
     const R = r.x + r.w - 12;
     // header
-    if (foundHonest) {
-      fg.fillStyle = theme.paper;
+    if (flipped) {
+      fg.fillStyle = onFlip;
       fg.fillRect(Lx, r.y + 12, 10, 10);
     } else {
       drawMark(fg, m.id, Lx + 5, r.y + 17, 10, theme);
@@ -192,12 +174,13 @@ export function drawMiners(
       secret,
       offline,
       flash,
+      flashInk: flipped ? onFlip : null,
     });
     if (!L.gl) {
       bg.save();
       bg.translate(R - cubeSize / 2, r.y + 17);
       bg.rotate(offline ? 0 : (realNow / 1000) * (0.6 + m.share * 6));
-      bg.strokeStyle = secret ? theme.red : ink;
+      bg.strokeStyle = accent;
       bg.lineWidth = 1.5;
       bg.strokeRect(-7, -7, 14, 14);
       bg.restore();
@@ -205,7 +188,7 @@ export function drawMiners(
 
     // role & hashpower percentage (13.5px+)
     fg.font = `600 13.5px ${MONO}`;
-    fg.fillStyle = secret ? theme.red : ink;
+    fg.fillStyle = accent;
     const role = secret ? "◆ HIDING" : m.share > 0.5 ? "▲ MAJORITY" : "HONEST";
     fg.fillText(role, Lx, r.y + 42);
 
@@ -217,7 +200,7 @@ export function drawMiners(
       const cx = Lx + i * (cw + 2);
       if (i < filled) {
         fg.fillStyle = secret ? theme.red : themeMiner(theme, m.id) === theme.ink ? ink : themeMiner(theme, m.id);
-        if (foundHonest) fg.fillStyle = theme.paper;
+        if (flipped) fg.fillStyle = onFlip;
         fg.fillRect(cx, r.y + 51, cw, 8);
       } else {
         fg.strokeStyle = sub;
@@ -235,7 +218,7 @@ export function drawMiners(
     void candidates;
     void zeros;
     fg.font = `600 13.5px ${MONO}`;
-    fg.fillStyle = secret ? theme.red : ink;
+    fg.fillStyle = accent;
     fg.fillText(`MINING #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · SECRET" : ""}`, Lx, r.y + 79);
 
     // live hash guess
@@ -246,7 +229,8 @@ export function drawMiners(
     }
     fg.font = `600 13.5px ${MONO}`;
     if (found) {
-      fg.fillStyle = foundAttacker ? theme.red : theme.paper;
+      fg.fillStyle = onFlip;
+
       fg.fillText(`> FOUND ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 100);
       fg.font = `500 12.5px ${MONO}`;
       fg.fillStyle = sub;

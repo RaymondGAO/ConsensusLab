@@ -36,6 +36,17 @@ export interface Hit {
   h: number;
 }
 
+/**
+ * Where the spinning "mining" cube sits inside a ghost slot: centred in the
+ * space above the label and marks, and small enough that its rotating
+ * outline (about 1.7x its edge) never reaches the text.
+ */
+export function ghostCube(g: Pick<Ghost, "y" | "h">): { cy: number; size: number } {
+  const top = g.y - g.h / 2 + 4;
+  const textTop = g.y + g.h / 2 - 36;
+  return { cy: (top + textTop) / 2, size: Math.min(34, (textTop - top) / 1.75) };
+}
+
 export interface Ghost {
   key: string;
   x: number;
@@ -321,9 +332,12 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
     bg.lineDashOffset = -realNow / 60;
     bg.strokeRect(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h);
     bg.setLineDash([]);
-    bg.translate(g.x, g.y - 8);
+    const cube = ghostCube(g);
+    const half = Math.min(12, cube.size / 2.4);
+    bg.translate(g.x, cube.cy);
     bg.rotate(realNow / 900);
-    bg.strokeRect(-12, -12, 24, 24);
+    bg.strokeRect(-half, -half, half * 2, half * 2);
+
     bg.restore();
   } else {
     // the cube itself is WebGL; keep the slot outline here
