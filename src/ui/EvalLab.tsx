@@ -56,61 +56,61 @@ const EVAL_TOUR_STEPS: TourStep[] = [
   {
     id: "eval-welcome",
     section: "Welcome",
-    title: "Cross-Protocol Evaluation Lab",
-    body: "Compare Proof of Work, Casper-lite Proof of Stake, and PBFT side by side on the exact same deterministic simulation kernel. Every chart here is computed live in a background Web Worker and matches the CLI CSV output bit for bit.",
+    title: "Cross-Protocol Evaluation",
+    body: "Benchmark PoW, Casper-lite PoS, and PBFT under identical network conditions. Runs off-thread in a Web Worker and produces bit-identical CSVs to pnpm bench.",
   },
   {
     id: "eval-controls",
     target: "eval-controls",
     section: "01 · Controls",
-    title: "Benchmark Controls & Seeds",
-    body: "Click Run All to execute the shared-environment comparison plus all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT). Choose 3 Seeds for a quick check or raise to 20 / 50 Seeds; raw CSVs and a full ZIP export live in Reproducibility & Raw CSV Data at the bottom.",
+    title: "Run All & Seeds",
+    body: "Run All executes the shared comparison plus 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a fast check or 20 / 50 for report curves. CSV and ZIP exports sit in the bottom drawer.",
   },
   {
     id: "eval-env",
     target: "eval-env",
-    section: "02 · Shared Environment",
-    title: "Cross-Protocol Sandbox",
-    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). After picking your parameters, click Run Compare to re-run only the comparison and inspect percentage deltas against Baseline.",
+    section: "02 · Environment",
+    title: "Shared Network Parameters",
+    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click Run Compare to re-run only the comparison and see deltas vs Baseline.",
   },
   {
     id: "eval-compare",
     target: "eval-compare",
     section: "02 · Comparison",
-    title: "Side-by-Side Protocol Metrics",
-    body: "Inspect finality latency, message overhead per block, SHA-256 hash work, and competing forks together. Watch PBFT finalize in one round while its messages grow with N, PoS finalize by 2-epoch checkpoints, and PoW spend real hashpower.",
+    title: "Protocol Trade-Offs",
+    body: "Compare finality latency, messages per block, SHA-256 hash work, and forks: PBFT finalizes in one round with O(N²) messages, PoS in 2 epochs, and PoW spends real hashpower.",
   },
   {
     id: "eval-pow",
     target: "eval-pow",
     section: "03 · PoW Sweep",
-    title: "51% Phase Transition & Latency Forks",
+    title: "51% Attack & Latency Forks",
     accent: "red",
-    body: "Measures PoW double-spend success across the exact same 25%, 40%, 51%, and 67% attacker shares used in PoW Lab, alongside 10ms vs 120ms propagation delay to reproduce latency-driven fork amplification.",
+    body: "Double-spend success across 25%, 40%, 51%, and 67% attacker hashpower, paired with 10ms vs 120ms propagation delay to show fork amplification.",
   },
   {
     id: "eval-pos",
     target: "eval-pos",
     section: "04 · PoS Sweep",
     title: "1/3 Liveness Cliff & Slashing",
-    body: "Tests Casper-lite FFG finality as offline stake crosses the 33.3% threshold (25% offline still finalizes; 50% offline stalls safely), and contrasts automatic slashing burn against unpunished nothing-at-stake multi-branch voting.",
+    body: "Checks Casper-lite finality across the 33.3% offline bound (25% finalizes; 50% halts safely) and contrasts slashing burn against nothing-at-stake voting.",
   },
   {
     id: "eval-pbft",
     target: "eval-pbft",
     section: "05 · PBFT Sweep",
-    title: "O(N²) Scaling & 3f + 1 Fault Bound",
-    body: "Plots measured messages per block across N = 4, 7, 10, and 13 against the quadratic O(N²) theoretical fit, and verifies automatic view-change recovery up to f faults vs safe halting at f + 1 faults with zero safety errors.",
+    title: "O(N²) Scaling & 3f + 1 Bound",
+    body: "Measured messages per block for N = 4, 7, 10, 13 against an O(N²) fit, plus view-change recovery up to f faults vs safe halting at f + 1.",
   },
   {
     id: "eval-ready",
-    section: "Try It Yourself",
-    title: "Ready to Run Your First Benchmark",
-    body: "The lab starts in standby so you can explore at your own pace. Here is the best sequence to inspect the full evaluation suite:",
+    section: "Ready",
+    title: "Start Benchmarking",
+    body: "Starts in standby. Quick sequence:",
     checklist: [
-      "Click Run All in 01 Controls to compute the comparison and all 20 scenarios (7 PoW + 6 PoS + 7 PBFT).",
-      "In 02 Comparison, adjust Latency, Nodes, or Tx Rate, then click Run Compare to inspect deltas vs Baseline.",
-      "Switch to 20 Seeds and click Run All for report-grade curves, then open Reproducibility & Raw CSV Data to download CSVs or the full ZIP.",
+      "Click Run All in 01 Controls to compute the comparison and all 20 scenarios.",
+      "In 02 Comparison, change Latency, Nodes, or Tx Rate and click Run Compare.",
+      "Switch to 20 Seeds for report curves; export CSVs or the full ZIP from the bottom drawer.",
     ],
   },
 ];
@@ -580,7 +580,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat eval-mini-stat mono">
-          {running ? "Running…" : `${seeds} seeds`}
+          <NumberPopIn value={running ? "Running…" : `${seeds} seeds`} />
         </span>
         <TermButton variant="ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
           ↑ Controls
@@ -629,7 +629,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <div>
                 <dt>Env</dt>
                 <dd>
-                  {latencyMs}ms · N={nodeCount}
+                  <NumberPopIn value={`${latencyMs}ms`} /> · N=<NumberPopIn value={nodeCount} mode="char" />
                 </dd>
               </div>
             </dl>
@@ -720,11 +720,15 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               title="Cross-Protocol Comparison"
               id="eval-compare-title"
               meta={
-                compareUpdating
-                  ? "Updating comparison…"
-                  : isBaseline
-                    ? `Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
-                    : `Custom · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                <NumberPopIn
+                  value={
+                    compareUpdating
+                      ? "Updating comparison…"
+                      : isBaseline
+                        ? `Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                        : `Custom · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                  }
+                />
               }
             />
 
@@ -752,7 +756,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               </div>
               <div className="eval-env-actions">
                 <span className={`eval-mode-badge mono ${isBaseline ? "" : "is-custom"}`}>
-                  {compareUpdating ? "Updating…" : compareDirty ? "Pending Run" : isBaseline ? "Baseline" : "vs Baseline"}
+                  <NumberPopIn
+                    value={
+                      compareUpdating ? "Updating…" : compareDirty ? "Pending Run" : isBaseline ? "Baseline" : "vs Baseline"
+                    }
+                  />
                 </span>
                 <TermButton
                   variant="primary"
@@ -901,11 +909,15 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               title="PoW · 51% Double-Spend & Latency Forks"
               id="eval-pow-title"
               meta={
-                hasSweeps
-                  ? `7 scenarios · ${completedSeeds} seeds`
-                  : running
-                    ? "Running PoW sweep…"
-                    : "Standby · 25 / 40 / 51 / 67% & 120ms latency"
+                <NumberPopIn
+                  value={
+                    hasSweeps
+                      ? `7 scenarios · ${completedSeeds} seeds`
+                      : running
+                        ? "Running PoW sweep…"
+                        : "Standby · 25 / 40 / 51 / 67% & 120ms latency"
+                  }
+                />
               }
             />
             {powRows.length > 0 ? (
@@ -946,11 +958,15 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               title="PoS · 1/3 Liveness Cliff & Slashing"
               id="eval-pos-title"
               meta={
-                hasSweeps
-                  ? `6 scenarios · ${completedSeeds} seeds`
-                  : running
-                    ? "Running PoS sweep…"
-                    : "Standby · 1/3 offline cliff & slashing"
+                <NumberPopIn
+                  value={
+                    hasSweeps
+                      ? `6 scenarios · ${completedSeeds} seeds`
+                      : running
+                        ? "Running PoS sweep…"
+                        : "Standby · 1/3 offline cliff & slashing"
+                  }
+                />
               }
             />
             {posRows.length > 0 ? (
@@ -991,12 +1007,16 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               title="PBFT · O(N²) Scaling & 3f+1 Bound"
               id="eval-pbft-title"
               meta={
-                hasSweeps
-                  ? `7 scenarios · ${completedSeeds} seeds`
-                  : running
-                    ? "Running PBFT sweep…"
-                    : "Standby · N = 4..13 scaling & fault recovery"
-                }
+                <NumberPopIn
+                  value={
+                    hasSweeps
+                      ? `7 scenarios · ${completedSeeds} seeds`
+                      : running
+                        ? "Running PBFT sweep…"
+                        : "Standby · N = 4..13 scaling & fault recovery"
+                  }
+                />
+              }
             />
             {pbftRows.length > 0 ? (
               <div className="eval-charts-2col">
@@ -1021,13 +1041,18 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           title={
             <>
               Reproducibility &amp; Raw CSV Data — CLI parity ·{" "}
-              {lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "standby"}
+              <NumberPopIn
+                value={lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "standby"}
+              />
             </>
           }
         >
           <div className="eval-repro-bar">
             <div className="eval-repro-cmd mono">
-              <span className="muted">CLI Parity:</span> <code>{cliCmd}</code>
+              <span className="muted">CLI Parity:</span>{" "}
+              <code>
+                pnpm bench -- --seeds <NumberPopIn value={seeds} mode="char" />
+              </code>
             </div>
             <div className="eval-repro-actions">
               <TermButton
@@ -1053,7 +1078,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 disabled={!activeCsv}
               >
                 ↓ Download&nbsp;
-                <NumberPopIn value={rawTab} />
+                <NumberPopIn value={rawTab} mode="char" />
                 .csv
               </TermButton>
               <TermButton onClick={exportAllZip} disabled={!compareRows.length}>
@@ -1063,11 +1088,21 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           </div>
 
           <div className="eval-repro-seeds mono">
-            <span>Seed ranges ({completedSeeds || seeds} seeds):</span>
-            <span>Compare 4000–{4000 + (completedSeeds || seeds) - 1}</span>
-            <span>PoW 1000–{1000 + (completedSeeds || seeds) - 1}</span>
-            <span>PoS 2000–{2000 + (completedSeeds || seeds) - 1}</span>
-            <span>PBFT 3000–{3000 + (completedSeeds || seeds) - 1}</span>
+            <span>
+              Seed ranges (<NumberPopIn value={completedSeeds || seeds} mode="char" /> seeds):
+            </span>
+            <span>
+              Compare 4000–<NumberPopIn value={4000 + (completedSeeds || seeds) - 1} mode="char" />
+            </span>
+            <span>
+              PoW 1000–<NumberPopIn value={1000 + (completedSeeds || seeds) - 1} mode="char" />
+            </span>
+            <span>
+              PoS 2000–<NumberPopIn value={2000 + (completedSeeds || seeds) - 1} mode="char" />
+            </span>
+            <span>
+              PBFT 3000–<NumberPopIn value={3000 + (completedSeeds || seeds) - 1} mode="char" />
+            </span>
           </div>
 
           <div className="eval-raw-tabs">

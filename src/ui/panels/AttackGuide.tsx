@@ -81,7 +81,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
             <>In the waiting room. Watch for a block framed with corner brackets.</>
           ) : st.stage === "payment-confirmed" ? (
             <>
-              Confirmed in #{String(st.paymentHeight).padStart(3, "0")} ({st.confirmations} confirmation
+              Confirmed in #{String(st.paymentHeight).padStart(3, "0")} (<NumberPopIn value={st.confirmations} mode="char" /> confirmation
               {st.confirmations === 1 ? "" : "s"}). {victimLabel} thinks they&apos;ve been paid.
             </>
           ) : (

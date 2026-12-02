@@ -259,7 +259,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
         </header>
 
         <section ref={controlsRef} className="panel controls" aria-labelledby="controls-title" data-tour="controls">
-          <SectionHead n="01" title="Controls" id="controls-title" meta={sim.running ? "Running" : "Paused"} />
+          <SectionHead n="01" title="Controls" id="controls-title" meta={<NumberPopIn value={sim.running ? "Running" : "Paused"} />} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
               <TermButton variant="primary" morphWidth onClick={togglePlay}>
@@ -316,7 +316,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
             <ChainCanvas sim={sim} />
           </section>
           <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
-            <SectionHead n="03" title="51% Attack" id="guide-title" meta={attackMeta(sim)} />
+            <SectionHead n="03" title="51% Attack" id="guide-title" meta={<NumberPopIn value={attackMeta(sim)} />} />
             <AttackGuide
               sim={sim}
               attackerId={ATTACKER_ID}

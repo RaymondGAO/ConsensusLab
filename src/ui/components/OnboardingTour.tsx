@@ -5,12 +5,14 @@
  *   stay mounted across every step and glide smoothly in lockstep (0.88s) into
  *   the next target's position and shape — zero abrupt snapping.
  * - Document-space positioning guarantees physically 0ms lag when scrolling,
- *   paired with scroll clamping so neither spotlight nor card leaves the screen.
- * - First click while words are revealing snaps all words to 100% instantly;
- *   second click morphs smoothly to the next step.
+ *   paired with smart bottom-right viewport docking whenever a full-width tall
+ *   target and the explanation card cannot both fit vertically on one screen.
+ * - All in-place text/number switches (section badge, step counter, footer hint)
+ *   use <NumberPopIn /> for smooth transitions.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AnimatedContent from "./AnimatedContent";
+import { NumberPopIn } from "./NumberPopIn";
 import { StreamingText } from "./StreamingText";
 
 export interface TourStep {
@@ -27,36 +29,36 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "welcome",
     section: "Welcome",
-    title: "Welcome to ConsensusLab",
-    body: "This interactive lab lets you watch Proof-of-Work mining happen live — see how miners race to solve SHA-256 puzzles, how competing forks resolve by the longest-chain rule, and how a 51% attacker can secretly rewrite history.",
+    title: "Proof-of-Work Lab",
+    body: "Four miners race on real SHA-256 hashes. Watch forks resolve by the longest chain, then run a 51% double-spend to see a confirmed payment disappear.",
   },
   {
     id: "controls",
     target: "controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Everything that drives the simulation lives in this bar. Let's walk through each control one by one so you know what every button and setting changes.",
+    body: "Start, pause, step block by block, tune mining speed, toggle background traffic, or change the attacker's share of hashpower.",
   },
   {
     id: "playback",
     target: "ctrl-playback",
     section: "01 · Controls",
     title: "Play, Next, and Reset",
-    body: "Press Play to start or pause mining at any moment. Use Next to step forward by exactly one block in slow motion, or Reset to restart from a fresh chain.",
+    body: "Play runs mining continuously. Next advances by one mined block at a time; Reset clears the chain back to genesis.",
   },
   {
     id: "speed",
     target: "ctrl-speed",
     section: "01 · Controls",
     title: "Block Speed",
-    body: "Drag or click this magnetic slider to snap between 0.5, 1.0, and 1.5 blocks per second — slow down to inspect forks or speed up to watch races unfold.",
+    body: "Snap between 0.5, 1.0, and 1.5 blocks/sec. Slow down to inspect forks or speed up to finish an attack race.",
   },
   {
     id: "trading",
     target: "ctrl-trading",
     section: "01 · Controls",
     title: "Background Trading",
-    body: "When turned on, Alice, Bob, and Carol continuously send small random payments. Turning it off pauses normal traffic so only the double-spend attack moves Bob's balance.",
+    body: "Generates random payments among Alice, Bob, and Carol. Switch it off so only the attack moves Bob's balance.",
   },
   {
     id: "hashpower",
@@ -64,54 +66,54 @@ export const TOUR_STEPS: TourStep[] = [
     section: "01 · Controls",
     title: "Attacker Hashpower",
     accent: "red",
-    body: "This sets the share of total mining power controlled by Miner 3 (the attacker). Below 50% an attack almost always fails; at 51% or 67%, Miner 3 mines faster than the three honest miners combined and can outpace the public chain.",
+    body: "Miner 3's share of total hashpower. Under 50% the secret branch falls behind; at 51% or 67%, Miner 3 outpaces the three honest miners combined.",
   },
   {
     id: "chain",
     target: "chain",
     section: "02 · Chain",
     title: "Live Blockchain & Miners",
-    body: "Watch blocks arrive along three lanes: the public chain in the center, forks and orphans below, and the attacker's hidden chain in red above. Each block shows its leading 00 SHA-256 hash and confirmation depth, while the four miners at the bottom race to find the next nonce. Click any block to inspect it.",
+    body: "Three lanes: public chain in the center, forks and orphans below, attacker's hidden branch in red above. Click any block to inspect its SHA-256 hash, nonce, and transactions.",
   },
   {
     id: "attack",
     target: "attack",
     section: "03 · 51% Attack",
-    title: "Guided 51% Double-Spend",
+    title: "51% Double-Spend",
     accent: "red",
-    body: "Follow three interactive steps to execute a real double-spend: first pay Bob publicly, then start mining a secret fork from before that payment, and finally reveal the longer chain to erase Bob's coins.",
+    body: "Three steps: pay Bob publicly, mine a hidden fork from before that payment, then reveal the longer branch to reverse Bob's coins.",
   },
   {
     id: "wallets",
     target: "wallets",
     section: "04 · Wallets",
     title: "Live Balances",
-    body: "Track every user and miner balance in real time. Keep an eye on Bob (highlighted as Victim) and Miner 3 (Attacker) — during a successful attack, Bob's +100 payment will suddenly vanish.",
+    body: "Updates on every block. Watch Bob (Victim) and Miner 3 (Attacker) when the secret branch overtakes the main chain.",
   },
   {
     id: "waiting-room",
     target: "waiting-room",
     section: "05 · Waiting Room",
     title: "Transaction Waiting Room",
-    body: "Pending transactions wait here until a miner includes them in a block. During an attack, you can also spot Miner 3's secret conflicting transaction that spends the exact same coins back to itself.",
+    body: "Unconfirmed transactions queue here until mined. During an attack, Miner 3's conflicting self-transfer appears in dashed red.",
   },
   {
     id: "event-log",
     target: "event-log",
     section: "06 · Event Log",
-    title: "Live Event Narration",
-    body: "Every mined block, fork, chain reorganization, and payment reversal is summarized here as clear, readable events. For raw counters and JSON logs, expand Developer View at the bottom.",
+    title: "Event Log",
+    body: "Logs every block, fork, reorg, and reversal in plain English. Expand Developer View at the bottom for raw counters and JSON.",
   },
   {
     id: "ready",
-    section: "Try It Yourself",
-    title: "Ready to Run Your First Attack",
-    body: "The simulation is still paused so you can start at your own pace. Here is the best sequence to experience a full 51% double-spend:",
+    section: "Ready",
+    title: "Run Your First 51% Attack",
+    body: "Mining starts paused. Quick sequence:",
     checklist: [
-      "Toggle Background Trading off (optional, for the cleanest view of Bob's balance).",
-      "Click Play in Controls to begin mining.",
-      "In 51% Attack, click Send to pay Bob 100 coins and wait for the block to confirm.",
-      "Click Start to mine in secret — watch the red lane overtake the public chain and automatically Reveal to reverse Bob's payment.",
+      "Optional: turn Background Trading off for a clean balance view.",
+      "Click Play in 01 Controls.",
+      "In 03 51% Attack, click Send to pay Bob 100 coins and wait for 1 confirmation.",
+      "Click Start to mine in secret — the red branch auto-reveals 2 blocks ahead.",
     ],
   },
 ];
@@ -129,9 +131,9 @@ interface Props {
   steps?: readonly TourStep[];
 }
 
-const WORD_MS = 60;
+const WORD_MS = 52;
 const PAD = 10;
-const GAP = 28;
+const GAP = 24;
 const GLIDE_MS = 880;
 
 export function OnboardingTour({ open, onFinish, steps }: Props) {
@@ -147,7 +149,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
   const animRectRef = useRef<DocRect | null>(null);
   const [docSize, setDocSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight, scrollY: window.scrollY });
-  const [cardH, setCardH] = useState(260);
+  const [cardH, setCardH] = useState(220);
 
   const reduced = useMemo(
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
@@ -187,7 +189,6 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const t0 = performance.now();
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / GLIDE_MS);
-      // Matches CSS cubic-bezier(0.19, 1, 0.22, 1) gentle exponential ease-out.
       const e = 1 - Math.pow(1 - p, 4.2);
       const next: DocRect = {
         left: from.left + (docRect.left - from.left) * e,
@@ -203,7 +204,6 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [open, docRect, reduced]);
 
-  // Reset completion flag whenever advancing to a new step.
   useEffect(() => {
     if (!open) return;
     setBodyComplete(reduced || instantReveal);
@@ -238,7 +238,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     return next;
   }, [step.target]);
 
-  // Measure target & smoothly scroll to center the combined [target + card] pair.
+  // Measure target & smoothly scroll to frame [target + card] inside one viewport.
   useLayoutEffect(() => {
     if (!open) return;
     setInstantReveal(reduced);
@@ -250,28 +250,54 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
     const fitsSide =
       r.height > vh * 0.45 && (vw - (r.left + r.width) >= 310 || r.left >= 310);
-    const groupH = fitsSide ? r.height : r.height + GAP + 270;
-    const idealScrollY = Math.max(
-      0,
-      Math.min(maxScroll, r.top - Math.max(20, (vh - groupH) / 2)),
-    );
+    const tallFullWidth = !fitsSide && r.height + GAP + Math.max(cardH, 230) > vh - 32;
+
+    const idealScrollY = tallFullWidth
+      ? Math.max(0, Math.min(maxScroll, r.top - 22))
+      : Math.max(
+          0,
+          Math.min(maxScroll, r.top - Math.max(20, (vh - (fitsSide ? r.height : r.height + GAP + 250)) / 2)),
+        );
 
     if (Math.abs(idealScrollY - window.scrollY) > 12) {
       window.scrollTo({ top: idealScrollY, behavior: reduced ? "auto" : "smooth" });
     }
-  }, [open, idx, measureDoc, reduced]);
+  }, [open, idx, measureDoc, reduced, cardH]);
+
+  // Keep vp.scrollY synced during smooth scrolls so docked/centered cards stay pinned cleanly.
+  useEffect(() => {
+    if (!open) return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setVp((prev) =>
+          Math.abs(prev.scrollY - window.scrollY) > 0.5
+            ? { ...prev, scrollY: window.scrollY }
+            : prev,
+        );
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [open]);
 
   // Compute exact card placement in document coordinates.
   const placement = useMemo(() => {
     const estH = cardH;
     if (!docRect) {
-      const cardW = Math.min(560, vp.w - 32);
+      const cardW = Math.min(540, vp.w - 32);
       const cardLeft = Math.max(16, (vp.w - cardW) / 2);
       const cardTop = vp.scrollY + Math.max(24, (vp.h - estH) / 2);
       return {
         cardW,
         cardLeft,
         cardTop,
+        docked: false,
         leader: null as { x1: number; y1: number; x2: number; y2: number } | null,
         groupTop: cardTop,
         groupBottom: cardTop + estH,
@@ -284,7 +310,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const cy = docRect.top + docRect.height / 2;
 
     if (docRect.height > vp.h * 0.45 && spaceRight >= 310) {
-      const cardW = Math.min(460, spaceRight - GAP - 18);
+      const cardW = Math.min(440, spaceRight - GAP - 18);
       const cardLeft = docRect.left + docRect.width + GAP;
       const cardTop = Math.max(16, Math.min(docSize.h - estH - 16, cy - estH / 2));
       const ly = Math.max(
@@ -295,6 +321,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
         cardW,
         cardLeft,
         cardTop,
+        docked: false,
         leader: { x1: docRect.left + docRect.width, y1: ly, x2: cardLeft, y2: ly },
         groupTop: Math.min(docRect.top, cardTop),
         groupBottom: Math.max(docRect.top + docRect.height, cardTop + estH),
@@ -302,7 +329,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     }
 
     if (docRect.height > vp.h * 0.45 && spaceLeft >= 310) {
-      const cardW = Math.min(460, spaceLeft - GAP - 18);
+      const cardW = Math.min(440, spaceLeft - GAP - 18);
       const cardLeft = Math.max(16, docRect.left - cardW - GAP);
       const cardTop = Math.max(16, Math.min(docSize.h - estH - 16, cy - estH / 2));
       const ly = Math.max(
@@ -313,13 +340,34 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
         cardW,
         cardLeft,
         cardTop,
+        docked: false,
         leader: { x1: docRect.left, y1: ly, x2: cardLeft + cardW, y2: ly },
         groupTop: Math.min(docRect.top, cardTop),
         groupBottom: Math.max(docRect.top + docRect.height, cardTop + estH),
       };
     }
 
-    const cardW = Math.min(480, vp.w - 32);
+    // Smart docked mode: when a full-width target + card exceed one viewport height,
+    // float the card neatly at bottom-right so both the target and card stay visible together.
+    if (docRect.height + GAP + estH > vp.h - 32) {
+      const cardW = Math.min(440, vp.w - 32);
+      const cardLeft = Math.max(16, vp.w - cardW - 24);
+      const cardTop = Math.max(
+        16,
+        Math.min(docSize.h - estH - 16, vp.scrollY + Math.max(20, vp.h - estH - 22)),
+      );
+      return {
+        cardW,
+        cardLeft,
+        cardTop,
+        docked: true,
+        leader: null,
+        groupTop: docRect.top,
+        groupBottom: docRect.top + docRect.height,
+      };
+    }
+
+    const cardW = Math.min(460, vp.w - 32);
     const spaceBelowDoc = docSize.h - (docRect.top + docRect.height);
     const placeBelow = spaceBelowDoc >= estH + GAP + 16 || docRect.top < estH + GAP + 16;
 
@@ -340,6 +388,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
       cardW,
       cardLeft,
       cardTop,
+      docked: false,
       leader,
       groupTop: Math.min(docRect.top, cardTop),
       groupBottom: Math.max(docRect.top + docRect.height, cardTop + estH),
@@ -440,6 +489,11 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
 
   const isRed = step.accent === "red";
   const cutout = animRect ?? docRect;
+  const hintText = !isComplete
+    ? "Click anywhere to reveal all"
+    : idx + 1 === activeSteps.length
+      ? "Click anywhere to finish"
+      : "Click anywhere to continue";
 
   return (
     <div
@@ -528,7 +582,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
         ease="power3.out"
         scale={0.97}
         initialOpacity={0}
-        className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
+        className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""} ${placement.docked ? "docked" : ""}`.replace(/\s+/g, " ").trim()}
         style={{
           width: placement.cardW,
           height: cardH > 0 ? cardH : undefined,
@@ -538,10 +592,12 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
       >
         <div ref={innerRef} className="tour-card-inner">
           <div className="tour-card-top">
-            <span className="tour-section mono">{step.section}</span>
+            <span className="tour-section mono">
+              <NumberPopIn value={step.section} />
+            </span>
             <div className="tour-meta">
               <span className="tour-step mono">
-                {idx + 1} / {activeSteps.length}
+                <NumberPopIn value={idx + 1} mode="char" /> / {activeSteps.length}
               </span>
               <button
                 className="tour-skip"
@@ -585,11 +641,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
               ))}
             </div>
             <span className="tour-hint">
-              {!isComplete
-                ? "Click anywhere to reveal all"
-                : idx + 1 === activeSteps.length
-                  ? "Click anywhere to finish"
-                  : "Click anywhere to continue"}
+              <NumberPopIn value={hintText} mode="phrase" />
             </span>
           </div>
         </div>

@@ -327,12 +327,12 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   2. Inner wrapper (`.tour-card-inner`) holds padding and dynamic content.
   3. Attach a `ResizeObserver` to the inner wrapper and write its `offsetHeight` to the outer container's inline `height` so step switches morph smoothly without snapping.
 
-### 7.8 Transitions.dev `Number pop-in` (`src/ui/components/NumberPopIn.tsx`)
-- **When to use**: Live numeric readouts (block heights `#004`, wallet balances, pending counts, speed slider readouts).
-- **Tokens**: `--digit-dur: 600ms`, `--digit-exit-dur: 155ms`, `--digit-enter-delay: 50ms`, `--digit-stagger: 40ms`, `--digit-distance: 0.52em`, `--digit-blur: max(0.067em, 0.171em - 2.1px)`, `--digit-start-scale: 0.7`, `--digit-peak: 1.03`.
-- **DOM Contract**:
-  - Unchanged leading characters get `data-same` (stay still).
-  - Changed characters render inside `.t-digit-slot` containing `.t-digit-old` (exits upward in `155ms`) and `.t-digit` (springs in with `1.03` overshoot over `600ms`).
+### 7.8 Transitions.dev `Number pop-in` & Global In-Place Text/Number Switching (`src/ui/components/NumberPopIn.tsx`)
+- **Mandatory Global Standard**: **Every UI slot where text or numbers switch in place** (step counters `1 / 8 → 2 / 8`, tour section badges & footer hints `Click anywhere to …`, panel status badges `Running / Paused` / `Baseline / Pending Run`, dynamic button labels, live block heights `#004`, wallet balances, pending counts, seed/env readouts) MUST use `<NumberPopIn />`.
+  - **Sole exemption**: Continuous 60fps timers (`Time: 12.34s`, `CallChip` millisecond ticker) stay crisp `tabular-nums` so they do not jitter every frame.
+- **Dual-Mode Anti-Ghosting Contract (`mode="auto" | "char" | "phrase"`)**:
+  - **Character mode** (numeric tokens & short same/similar-length tokens): Unchanged leading characters get `data-same`; changed characters spring in per `.t-digit-slot` (`600ms` enter, `155ms` exit).
+  - **Clipped Phrase mode** (auto-selected for multi-word phrases or length jumps `> 2` chars like `▶ Run All ↔ ■ Stop` or `Click anywhere to reveal all ↔ continue`): Whole old phrase exits cleanly upward (`160ms`) and new phrase enters from below (`320ms`) inside an `overflow: hidden` `.t-phrase-slot`, guaranteeing zero overlapping blurred ghosts.
 - **Template**:
 ```tsx
 <NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
@@ -353,8 +353,8 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 ### 7.11 Modal Card Pattern (`OnboardingTour` & `ReversalOverlay`)
 - **Look & Entrance**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark). `OnboardingTour` unconditionally wraps its card in GSAP `<AnimatedContent trigger="mount" distance={64} direction="vertical" duration={0.76} ease="power3.out" scale={0.97} initialOpacity={0} />` across all labs (resting `.tour-card` MUST NOT declare CSS `opacity`/`transform` transitions or `animation: cardEnter`, so CSS never fights GSAP). `ReversalOverlay` uses `cardEnter` (`translateY(52px) scale(0.985) -> 0`, `0.72s`).
-- **Zero-Lag Dismissal**: Clicking `Skip` / close immediately sets `pointer-events: none` on the overlay and fades out cleanly in `180ms` so underlying controls are interactive without perceptible delay.
-- **Structure**: Top mono label + `×` / `Skip` dismiss → bold display title → `<StreamingText />` body explanation → optional compact mono stat strip / checklist → footer hint + primary/danger `TermButton`.
+- **Smart Docked Placement for Tall Full-Width Targets**: When a spotlighted target is too wide for side placement (`spaceLeft < 310 && spaceRight < 310`) and `target.height + GAP + cardH > viewport.height - 32`, `OnboardingTour` scrolls the target top into view and docks `.tour-card.docked` cleanly at bottom-right inside the viewport so both target and card remain visible on one screen.
+- **Zero-Lag Dismissal & Crisp Copy**: Clicking `Skip` / close immediately sets `pointer-events: none` on the overlay and fades out cleanly in `180ms`. Keep tour copy concise and instrument-like (no tutorial filler); wrap section badge, step counter, and footer hint in `<NumberPopIn />`.
 
 ### 7.12 Cross-Protocol Evaluation Lab & Custom SVG Charts (`EvalLab.tsx`, `EvalCharts.tsx`, `benchWorker.ts`)
 - **Standby entry & delayed Spotlight OnboardingTour**: Opens in a clean standby state (never auto-runs on mount) and launches the shared `OnboardingTour` component after a `700ms` pause (cancelled if the user clicks Run / `? Tour` early), preserving 100% motion parity with PoW Lab (GSAP `<AnimatedContent />` rising entrance, `<StreamingText />`, `.t-resize`, `180ms` zero-lag Skip).

@@ -1,9 +1,12 @@
 /**
- * "Number pop-in" transition from transitions.dev:
- *   - Shared leading characters are marked with `data-same` so they stay still.
- *   - Each changed character renders inside a `.t-digit-slot` with `.t-digit-old`
- *     leaving upward (155ms) and `.t-digit` springing into place past 100% (600ms)
- *     with dynamic blur and per-digit stagger.
+ * "Number pop-in" transition from transitions.dev, extended with a clean
+ * vertically-clipped phrase mode for multi-word or length-changing labels:
+ *   - Character mode (numbers & compact same/similar-length tokens):
+ *     Shared leading characters stay still (`data-same`); changed characters
+ *     spring in per slot with subtle stagger.
+ *   - Phrase mode (multi-word phrases or big length jumps like "▶ Run All" <-> "■ Stop"):
+ *     The whole phrase exits cleanly upward and enters from below inside a
+ *     clipped slot so old and new glyphs never overlap into a blurred ghost.
  *   - Calm on initial mount; only animates when `value` changes.
  */
 import { useEffect, useRef, useState } from "react";
@@ -11,10 +14,24 @@ import { useEffect, useRef, useState } from "react";
 interface Props {
   value: string | number;
   direction?: "up" | "down";
+  mode?: "auto" | "char" | "phrase";
   className?: string;
 }
 
-export function NumberPopIn({ value, className = "" }: Props) {
+function shouldUsePhraseMode(prev: string, curr: string, mode: "auto" | "char" | "phrase"): boolean {
+  if (mode === "phrase") return true;
+  if (mode === "char") return false;
+  // Purely numeric / short metric tokens always use crisp per-character pop-in
+  const isNumericToken = (s: string) => /^[#+\-−$€£]?\d[\d.,:%/]*\s*(ms|s|blk|ep|%)?$/i.test(s.trim());
+  if (isNumericToken(prev) && isNumericToken(curr)) return false;
+  // Multi-word strings or notable length jumps use clipped whole-phrase pop-in to avoid ghosting
+  if (prev.includes(" ") || curr.includes(" ")) return true;
+  if (Math.abs(prev.length - curr.length) > 2) return true;
+  if (Math.max(prev.length, curr.length) > 12) return true;
+  return false;
+}
+
+export function NumberPopIn({ value, mode = "auto", className = "" }: Props) {
   const str = String(value);
   const lastRef = useRef(str);
   const [swap, setSwap] = useState<{ prev: string; curr: string; tick: number }>({
@@ -32,6 +49,19 @@ export function NumberPopIn({ value, className = "" }: Props) {
   }, [str]);
 
   const animating = swap.tick > 0;
+  const usePhrase = animating && shouldUsePhraseMode(swap.prev, swap.curr, mode);
+
+  if (usePhrase) {
+    return (
+      <span key={swap.tick} className={`t-phrase-slot is-animating ${className}`.trim()}>
+        <span className="t-phrase-old" aria-hidden="true">
+          {swap.prev}
+        </span>
+        <span className="t-phrase-new">{swap.curr}</span>
+      </span>
+    );
+  }
+
   const currChars = swap.curr.split("");
   const prevChars = swap.prev.split("");
 

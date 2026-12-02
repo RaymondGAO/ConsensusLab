@@ -1488,7 +1488,12 @@ h3 {
   border-color: var(--red);
 }
 .tour-card.centered .tour-card-inner {
-  padding: 22px 24px 18px;
+  padding: 20px 22px 16px;
+}
+.tour-card.docked {
+  box-shadow:
+    0 12px 32px rgba(11, 11, 11, 0.22),
+    4px 4px 0 rgba(11, 11, 11, 0.18);
 }
 
 @keyframes cardEnter {
@@ -1544,17 +1549,17 @@ h3 {
 
 .tour-title {
   font-family: var(--display);
-  font-size: 22px;
+  font-size: var(--text-title);
   font-weight: 700;
-  letter-spacing: -0.024em;
-  margin: 0 0 10px;
+  letter-spacing: -0.022em;
+  margin: 0 0 8px;
   animation: tourFadeIn 0.6s var(--ease-glide) both;
 }
 
 .tour-body {
   margin: 0;
-  font-size: 16.5px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.62;
   color: var(--ink);
 }
 .tour-word {
@@ -1916,9 +1921,42 @@ h3 {
   90% { transform: translateY(calc(var(--digit-exit-distance) * -0.991)) scale(calc(1 + (var(--digit-start-scale) - 1) * 0.991)); opacity: 0.015; filter: blur(calc(var(--digit-blur) * 0.991)); }
   100% { transform: translateY(calc(var(--digit-exit-distance) * -1)) scale(calc(1 + (var(--digit-start-scale) - 1) * 1)); opacity: 0; filter: blur(calc(var(--digit-blur) * 1)); }
 }
+/* Clipped whole-phrase pop-in (multi-word or length-changing labels — zero ghost overlap) */
+.t-phrase-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.t-phrase-old {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: t-phrase-out 160ms var(--ease) both;
+}
+.t-phrase-new {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: t-phrase-in 320ms var(--ease-glide) 35ms both;
+}
+@keyframes t-phrase-out {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-78%); opacity: 0; }
+}
+@keyframes t-phrase-in {
+  0% { transform: translateY(78%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .t-digit-group .t-digit { animation: none !important; }
   .t-digit-group .t-digit-old { display: none; }
+  .t-phrase-new { animation: none !important; }
+  .t-phrase-old { display: none; }
 }
 
 /* --------------------------------------------------------- transitions.dev: Magnetic slider */
