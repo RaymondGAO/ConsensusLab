@@ -217,10 +217,12 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const runIdRef = useRef(0);
   const hideBarTimerRef = useRef<number | null>(null);
 
-  // Continuous 60fps progress interpolator refs
+  // Constant-velocity 60fps linear progress interpolator refs
   const targetPctRef = useRef(0);
   const capPctRef = useRef(0);
   const displayPctRef = useRef(0);
+  const runStartRef = useRef(0);
+  const velRef = useRef(22); // %/sec initial estimate, auto-calibrated to real CPU throughput
   const runningRef = useRef(false);
   runningRef.current = running;
 
@@ -229,7 +231,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     nodeCount === COMPARE_BASELINE.nodeCount &&
     txLambda === COMPARE_BASELINE.txLambda;
 
-  // 60fps continuous smooth progress bar loop (chases worker target + gentle creep toward next step cap)
+  // 60fps constant-velocity linear progress bar (auto-calibrated to real worker throughput)
   useEffect(() => {
     if (!progressVisible) return;
     let raf = 0;
@@ -242,14 +244,23 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       let cur = displayPctRef.current;
       const tgt = targetPctRef.current;
       const cap = capPctRef.current;
+      const elapsedSec = Math.max(0.08, (now - runStartRef.current) / 1000);
 
-      if (cur < tgt) {
-        cur += (tgt - cur) * (1 - Math.exp(-dt * 11));
-        if (tgt - cur < 0.08) cur = tgt;
-      } else if (runningRef.current && cur < cap) {
-        // Gentle sub-milestone glide so heavy SHA-256 steps feel alive without ever overshooting
-        const room = cap - cur;
-        cur += Math.min(room, dt * Math.max(1.4, room * 0.45));
+      if (!runningRef.current && tgt >= 100) {
+        // Finish smoothly at a crisp steady pace once worker completes
+        const finishRate = Math.max(velRef.current * 1.4, (100 - cur) / 0.22, 45);
+        cur = Math.min(100, cur + finishRate * dt);
+      } else {
+        // Blend velocity smoothly toward measured worker rate (% / sec)
+        if (tgt >= 4) {
+          const measuredRate = tgt / elapsedSec;
+          velRef.current += (measuredRate - velRef.current) * Math.min(1, dt * 2.4);
+        }
+        // Proportional gentle steering keeps displayPct tracking tgt at constant visual speed
+        const error = tgt - cur;
+        const speed = Math.max(0.8, Math.min(160, velRef.current + error * 1.35));
+        const ceiling = Math.max(tgt, cap);
+        cur = Math.min(ceiling, cur + speed * dt);
       }
 
       cur = Math.max(0, Math.min(100, cur));
@@ -258,7 +269,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         setDisplayPct(cur);
       }
 
-      if (runningRef.current || cur < tgt - 0.05) {
+      if (runningRef.current || cur < 99.95) {
         raf = requestAnimationFrame(tick);
       }
     };
@@ -294,8 +305,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         (opts.txLambda ?? COMPARE_BASELINE.txLambda) === COMPARE_BASELINE.txLambda;
 
       displayPctRef.current = 0;
-      targetPctRef.current = 3;
-      capPctRef.current = mode === "compare-only" ? 28 : 12;
+      targetPctRef.current = 0;
+      capPctRef.current = mode === "compare-only" ? 40 : Math.min(20, 60 / nSeeds);
+      runStartRef.current = performance.now();
+      // Initial speed estimate (%/sec) before first worker tick arrives (~0.45s/seed full, ~0.07s/seed compare)
+      velRef.current =
+        mode === "compare-only"
+          ? 100 / Math.max(0.25, nSeeds * 0.07)
+          : 100 / Math.max(1.2, nSeeds * 0.45);
       setDisplayPct(0);
       setProgressVisible(true);
       setRunning(true);

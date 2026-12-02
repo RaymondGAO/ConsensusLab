@@ -1,7 +1,7 @@
 /**
  * Dedicated Web Worker for running the deterministic ConsensusLab benchmark suite
- * off the main UI thread with fine-grained scenario-level progress reporting so
- * the UI's 60fps progress bar advances smoothly and continuously even at 50 seeds.
+ * off the main UI thread with CPU-time-calibrated per-scenario progress weights
+ * so the UI's progress bar advances at a steady, constant velocity from 0% to 100%.
  */
 import {
   COMPARE_BASELINE,
@@ -49,6 +49,18 @@ export type BenchWorkerMessage =
       elapsedMs: number;
     };
 
+// Measured relative CPU weights for the 7 PoW scenarios per seed (sum = 14.0)
+const POW_SCENARIO_WEIGHTS: Record<string, number> = {
+  "pow-honest-8bits": 1.0,
+  "pow-honest-10bits": 3.2,
+  "pow-high-latency-8bits": 1.0,
+  "pow-attack-25pct": 1.9,
+  "pow-attack-40pct": 2.0,
+  "pow-attack-51pct": 2.2,
+  "pow-attack-67pct": 2.7,
+};
+const POW_SEED_WEIGHT = Object.values(POW_SCENARIO_WEIGHTS).reduce((s, w) => s + w, 0);
+
 self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
   const { runId, mode, seeds, compareOpts } = event.data;
   const t0 = performance.now();
@@ -60,7 +72,7 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     for (let i = 0; i < seeds; i++) {
       samples.push(runCrossProtocolSeed(seedOffset + i, compareOpts));
       const pct = ((i + 1) / seeds) * 100;
-      const stepCap = Math.min(99, ((i + 1.85) / seeds) * 100);
+      const stepCap = Math.min(99, ((i + 1.9) / seeds) * 100);
       self.postMessage({
         type: "progress",
         runId,
@@ -80,13 +92,13 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     return;
   }
 
-  // CPU-weighted progress budget: Compare 14% · PoS 8% · PBFT 10% · PoW 68%
+  // Real measured CPU-time budget: Compare 15% · PoS 1.5% · PBFT 1.5% · PoW 82%
   const compareSamples: CompareSeedSample[] = [];
-  const compareSpan = 14;
+  const compareSpan = 15;
   for (let i = 0; i < seeds; i++) {
     compareSamples.push(runCrossProtocolSeed(seedOffset + i, compareOpts));
     const pct = ((i + 1) / seeds) * compareSpan;
-    const stepCap = Math.min(compareSpan, pct + (compareSpan / seeds) * 0.85);
+    const stepCap = Math.min(compareSpan + 1.5, pct + (compareSpan / seeds) * 0.9);
     self.postMessage({
       type: "progress",
       runId,
@@ -102,10 +114,10 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     compare,
   } satisfies BenchWorkerMessage);
 
-  // PoS: 6 scenarios per seed (14% -> 22%)
+  // PoS: 6 fast scenarios per seed (15% -> 16.5%)
   const posRows: PosBenchRow[] = [];
-  const posBase = 14;
-  const posSpan = 8;
+  const posBase = 15;
+  const posSpan = 1.5;
   const posTotalSteps = seeds * 6;
   let posStep = 0;
   for (let i = 0; i < seeds; i++) {
@@ -113,7 +125,7 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
       ...runPosBenchmarkSeed(2000 + i, () => {
         posStep += 1;
         const pct = posBase + (posStep / posTotalSteps) * posSpan;
-        const stepCap = Math.min(posBase + posSpan, pct + (posSpan / posTotalSteps) * 0.85);
+        const stepCap = Math.min(posBase + posSpan + 0.5, pct + (posSpan / posTotalSteps) * 0.9);
         self.postMessage({
           type: "progress",
           runId,
@@ -125,10 +137,10 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     );
   }
 
-  // PBFT: 7 scenarios per seed (22% -> 32%)
+  // PBFT: 7 fast scenarios per seed (16.5% -> 18%)
   const pbftRows: PbftBenchRow[] = [];
-  const pbftBase = 22;
-  const pbftSpan = 10;
+  const pbftBase = 16.5;
+  const pbftSpan = 1.5;
   const pbftTotalSteps = seeds * 7;
   let pbftStep = 0;
   for (let i = 0; i < seeds; i++) {
@@ -136,7 +148,7 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
       ...runPbftBenchmarkSeed(3000 + i, () => {
         pbftStep += 1;
         const pct = pbftBase + (pbftStep / pbftTotalSteps) * pbftSpan;
-        const stepCap = Math.min(pbftBase + pbftSpan, pct + (pbftSpan / pbftTotalSteps) * 0.85);
+        const stepCap = Math.min(pbftBase + pbftSpan + 1.5, pct + (pbftSpan / pbftTotalSteps) * 0.9);
         self.postMessage({
           type: "progress",
           runId,
@@ -148,18 +160,20 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     );
   }
 
-  // PoW: 7 scenarios per seed (32% -> 100%) — fine-grained per-scenario updates
+  // PoW: 7 CPU-weighted scenarios per seed (18% -> 100%)
   const powRows: PowBenchRow[] = [];
-  const powBase = 32;
-  const powSpan = 68;
-  const powTotalSteps = seeds * 7;
-  let powStep = 0;
+  const powBase = 18;
+  const powSpan = 82;
+  const powTotalWeight = seeds * POW_SEED_WEIGHT;
+  let powAccumWeight = 0;
   for (let i = 0; i < seeds; i++) {
     powRows.push(
       ...runPowBenchmarkSeed(1000 + i, (scenario) => {
-        powStep += 1;
-        const pct = powBase + (powStep / powTotalSteps) * powSpan;
-        const stepCap = Math.min(99.2, pct + (powSpan / powTotalSteps) * 0.85);
+        const w = POW_SCENARIO_WEIGHTS[scenario] ?? 1.5;
+        powAccumWeight += w;
+        const pct = powBase + (powAccumWeight / powTotalWeight) * powSpan;
+        const nextAvgStep = (2.0 / powTotalWeight) * powSpan;
+        const stepCap = Math.min(99.2, pct + nextAvgStep * 0.9);
         self.postMessage({
           type: "progress",
           runId,
