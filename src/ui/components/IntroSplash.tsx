@@ -116,7 +116,7 @@ function sampleParticles(W: number, H: number, box: FlipBox): Particle[] {
   octx.save();
   octx.translate(centerLeft, centerTop);
   octx.scale(box.centerScale, box.centerScale);
-  octx.font = `700 ${box.fontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif`;
+  octx.font = `800 ${box.fontPx}px "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif`;
   octx.textBaseline = "alphabetic";
   octx.textAlign = "left";
 

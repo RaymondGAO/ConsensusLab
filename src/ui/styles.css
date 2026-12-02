@@ -38,9 +38,17 @@
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 14px rgba(11, 11, 11, 0.04);
   --shadow-lift: 0 2px 6px rgba(11, 11, 11, 0.08), 3px 3px 0 rgba(11, 11, 11, 0.14);
   --shadow-btn: 2px 2px 0 rgba(11, 11, 11, 0.12);
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif;
+  /* Unified Typography & 6-Level Type Scale Standard */
+  --font-brand: "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif;
-  --mono: "SF Mono", ui-monospace, "IBM Plex Mono", Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif;
+  --mono: "SF Mono", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --text-hero: clamp(38px, 4.2vw, 56px);
+  --text-brand: clamp(26px, 2.4vw, 32px);
+  --text-title: 20px;
+  --text-section: 15px;
+  --text-body: 14px;
+  --text-meta: 12.5px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-glide: cubic-bezier(0.19, 1, 0.22, 1);
 
@@ -207,10 +215,10 @@ h3 {
   border-bottom: var(--rule);
 }
 .wordmark h1 {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: clamp(26px, 2.6vw, 32px);
-  letter-spacing: 0;
+  font-family: var(--font-brand);
+  font-weight: 800;
+  font-size: var(--text-brand);
+  letter-spacing: -0.025em;
   line-height: 1;
   display: inline-flex;
   align-items: baseline;
@@ -303,7 +311,7 @@ h3 {
 .shead h2 {
   font-family: var(--display);
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: var(--text-section);
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
@@ -1705,9 +1713,9 @@ h3 {
 .intro-dom-wordmark {
   position: fixed;
   z-index: 1;
-  font-family: var(--display);
-  font-weight: 700;
-  letter-spacing: 0;
+  font-family: var(--font-brand);
+  font-weight: 800;
+  letter-spacing: -0.025em;
   line-height: 1;
   color: var(--ink);
   display: inline-flex;
@@ -1722,51 +1730,92 @@ h3 {
   pointer-events: none;
 }
 
-/* --------------------------------------------------------- full-screen reversal shockwave */
+/* --------------------------------------------------------- Payment Reversed modal card (Tour DNA) */
 
 .reversal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 950;
-  pointer-events: none;
+  z-index: 980;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  padding: 20px;
+  animation: tourFadeIn 0.36s var(--ease-glide) both;
+  transition: opacity 0.26s var(--ease);
 }
-.reversal-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+.reversal-overlay.is-exiting {
+  opacity: 0;
   pointer-events: none;
 }
-.reversal-text {
+.reversal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 12, 14, 0.48);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+:root[data-theme="dark"] .reversal-backdrop {
+  background: rgba(0, 0, 0, 0.66);
+}
+.reversal-card {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+  width: min(480px, 92vw);
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: 2px solid var(--red);
+  border-radius: 0;
+  box-shadow:
+    0 6px 22px rgba(11, 11, 11, 0.16),
+    4px 4px 0 rgba(225, 6, 0, 0.18);
+  padding: 20px 22px 18px;
+  animation: cardEnter 0.46s var(--ease-glide) both;
+}
+.reversal-card .tour-section {
   color: var(--red);
-  will-change: transform, opacity, filter;
-  user-select: none;
 }
-.reversal-title {
+.reversal-card-title {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: clamp(42px, 7.6vw, 108px);
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow: 0 8px 36px rgba(255, 59, 48, 0.28);
+  font-weight: 700;
+  font-size: clamp(24px, 2.6vw, 30px);
+  letter-spacing: -0.024em;
+  color: var(--red);
+  margin: 4px 0 12px;
 }
-.reversal-sub {
-  margin-top: 14px;
-  font-family: var(--mono);
-  font-weight: 600;
-  font-size: clamp(13px, 1.5vw, 20px);
-  letter-spacing: 0.08em;
-  opacity: 0.82;
+.reversal-card-body {
+  margin: 0 0 16px;
+  font-size: var(--text-body);
+  line-height: 1.65;
+  color: var(--ink);
+}
+.reversal-stats {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: var(--rule-ctrl);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.reversal-stats dt {
+  font-family: var(--sans);
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  margin-bottom: 3px;
+}
+.reversal-stats dd {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--ink);
+}
+.reversal-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 /* --------------------------------------------------------- transitions.dev: Number pop-in */
@@ -1931,10 +1980,11 @@ h3 {
 /* --------------------------------------------------------- route stage & brand home button */
 
 .route-stage {
-  transition: opacity 0.22s var(--ease);
+  transition: opacity 0.38s var(--ease);
 }
 .route-stage.is-switching {
   opacity: 0;
+  pointer-events: none;
 }
 
 .wordmark-home-btn {
@@ -1971,7 +2021,7 @@ h3 {
   cursor: pointer;
 }
 .stroke-glyph {
-  font-family: var(--display);
+  font-family: var(--font-brand);
   font-size: var(--st-fs, 128px);
   font-weight: var(--st-fw, 800);
 }
@@ -2127,6 +2177,11 @@ h3 {
   inset: 0;
   z-index: 1305;
   pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.38s var(--ease);
+}
+.portal-gl-host--fixed.is-fading {
+  opacity: 0;
 }
 .portal-gl-canvas {
   display: block;
@@ -2361,10 +2416,10 @@ h3 {
   border: none;
   background: none;
   color: var(--ink);
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: clamp(26px, 2.6vw, 32px);
-  letter-spacing: 0;
+  font-family: var(--font-brand);
+  font-weight: 800;
+  font-size: var(--text-brand);
+  letter-spacing: -0.025em;
   line-height: 1;
   cursor: pointer;
   transition: opacity 0.18s var(--ease);
@@ -2429,95 +2484,39 @@ h3 {
 }
 .portal-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 1.24fr) minmax(320px, 0.76fr);
+  gap: 24px;
   align-items: center;
-  padding: 18px 0 22px;
-}
-.portal-eyebrow {
-  display: inline-block;
-  font-size: 12.5px;
-  letter-spacing: 0.06em;
-  color: #7c5cff;
-  margin-bottom: 14px;
-}
-:root[data-theme="dark"] .portal-eyebrow {
-  color: #a78bfa;
+  padding: 8px 0 14px;
 }
 .portal-headline {
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(32px, 3.8vw, 52px);
+  font-size: var(--text-hero);
   letter-spacing: -0.03em;
-  line-height: 1.08;
-  margin: 0 0 16px;
-  max-width: 18ch;
+  line-height: 1.06;
+  margin: 0;
+  max-width: 24ch;
 }
-.portal-lede {
-  margin: 0 0 22px;
-  font-size: 16px;
-  line-height: 1.68;
-  color: var(--ink-2);
-  max-width: 58ch;
-  opacity: 0;
-  transform: translateY(10px);
-  transition:
-    opacity 0.95s var(--ease-glide) 0.85s,
-    transform 0.95s var(--ease-glide) 0.85s;
-}
-.portal-lede.is-revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .portal-lede {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
-.portal-hero-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.portal-hero-pills span {
-  font-size: 12.5px;
-  padding: 5px 11px;
-  border-radius: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--ink-2);
-}
-
 .portal-hero-stage {
   position: relative;
-  height: 320px;
+  height: 310px;
   border-radius: 0;
   border: none;
   background: transparent;
-  overflow: hidden;
-}
-.portal-stage-caption {
-  position: absolute;
-  left: 16px;
-  bottom: 12px;
-  font-size: 12.5px;
-  letter-spacing: 0.05em;
-  color: var(--ink-2);
-  pointer-events: none;
+  overflow: visible;
 }
 
 /* 3 + 1 Grid */
 .portal-grid-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 .portal-triad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 .portal-card,
 .portal-eval-card {
@@ -2527,7 +2526,7 @@ h3 {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  padding: 20px 22px 18px;
+  padding: 18px 20px 16px;
   transition:
     transform 0.34s var(--ease-glide),
     border-color 0.28s var(--ease),

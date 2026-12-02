@@ -155,20 +155,24 @@ export default function App() {
 
   const navigate = useCallback(
     (next: RouteId) => {
-      if (next === route) return;
+      if (next === route || transitioning) return;
       setTransitioning(true);
       window.setTimeout(() => {
         setRoute(next);
         window.location.hash = next === "portal" ? "" : `#${next}`;
         window.scrollTo({ top: 0, behavior: "auto" });
-        setTransitioning(false);
-      }, 220);
+        // Give the newly mounted view one frame at opacity 0 before fading in cleanly
+        requestAnimationFrame(() => {
+          setTransitioning(false);
+        });
+      }, 380);
     },
-    [route],
+    [route, transitioning],
   );
 
   const onPortalRoute = route === "portal";
-  const activeAnchor = gateOpen && !gateExiting ? gateCubeEl : portalStageEl;
+  const isGateStage = gateOpen && !gateExiting;
+  const activeAnchor = isGateStage ? gateCubeEl : portalStageEl;
 
   return (
     <>
@@ -176,7 +180,7 @@ export default function App() {
         {onPortalRoute ? (
           <Portal
             theme={theme}
-            revealed={!gateOpen || gateExiting}
+            revealed={(!gateOpen || gateExiting) && !transitioning}
             hoveredMode={hoveredMode}
             onHoverMode={setHoveredMode}
             onStageRef={setPortalStageEl}
@@ -205,11 +209,13 @@ export default function App() {
       {onPortalRoute && (
         <PortalHeroScene
           fullscreen
-          mode={gateOpen && !gateExiting ? "idle" : hoveredMode}
-          charge={gateOpen && !gateExiting ? gateCharge : 0}
+          stageKind={isGateStage ? "gate" : "portal"}
+          mode={isGateStage ? "idle" : hoveredMode}
+          charge={isGateStage ? gateCharge : 0}
           assembled={gateRevealed}
           anchorEl={activeAnchor}
           flightActive={flightActive}
+          fading={transitioning}
         />
       )}
 

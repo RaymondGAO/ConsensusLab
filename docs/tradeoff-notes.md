@@ -60,18 +60,18 @@ Beyond the PoW simulator itself, `tradeoff` introduces a cohesive multi-module e
 | Feature | Component / File | Source / Technique |
 |---|---|---|
 | Two-act architectural curtain loader | `ColdIntro.tsx` | **Loopsii-inspired** SVG `strokeDashoffset` + box morph + `translate3d` curtain reveal |
-| Interactive drifting grid & click ripples | `ShapeGrid.tsx` | **React Bits `<ShapeGrid />`** (Canvas 2D, cursor spotlight, rainbow hue, click cascade) |
-| Per-character vector outline & wipe fill | `StrokeText.tsx` | Custom SVG stroke-dasharray draw + clipPath left-to-right wipe |
+| Interactive drifting grid & click ripples | `ShapeGrid.tsx` | **React Bits `<ShapeGrid />`** (Canvas 2D, cursor spotlight, non-purple rainbow hue, click cascade) |
+| Per-character vector outline & wipe fill | `StrokeText.tsx` | Custom SVG stroke-dasharray draw + clipPath left-to-right wipe (`Archivo 800`) |
 | Liquid-wave hold-to-enter button | `HoldButton.tsx` | **Transitions.dev HoldButton** (animated SVG sine wave + dual-layer `clip-path`) |
-| 8,400-particle 3D WebGL stage | `PortalHeroScene.tsx` | Three.js custom particle buffer with Gate -> Portal anchor glide & mode morphing |
-| Staggered 3+1 Portal card reveals | `AnimatedContent.tsx` | **React Bits `<AnimatedContent />`** powered by **GSAP** (`power3.out`, `stagger`, `blur`, `clearProps`) |
-| Word-by-word streaming headline & tour body | `StreamingText.tsx` / `OnboardingTour.tsx` | **Transitions.dev Streaming text** (`.t-stream-w` opacity + `1px` blur over `--stream-gap`) |
+| 8,400-particle 3D WebGL stage | `PortalHeroScene.tsx` | Three.js particle cube with tactile cursor repulsion, Gate -> Portal glide, top-edge clamp & smooth route fade |
+| Unified Portal headline & 3+1 card reveals | `AnimatedContent.tsx` | **React Bits `<AnimatedContent />`** powered by **GSAP** (`power3.out`, `stagger`, `clearProps`) |
+| Word-by-word streaming tour body | `StreamingText.tsx` / `OnboardingTour.tsx` | **Transitions.dev Streaming text** (`.t-stream-w` opacity + `1px` blur over `--stream-gap`) |
 | Smooth tour card width/height morph | `OnboardingTour.tsx` | **Transitions.dev Card resize** (`.t-resize` + `ResizeObserver` on `.tour-card-inner`) |
 | Live balance & height digit pop-in | `NumberPopIn.tsx` | **Transitions.dev Number pop-in** (dual-slot `.t-digit-slot` spring overshoot + blur) |
 | 3-stop magnetic speed slider | `MagneticSlider.tsx` | **Transitions.dev Magnetic slider** (1:1 drag + spring snap + `clip-path` fill) |
 | Elastic segmented control pill | `Term.tsx` (`TermSelect`) | `ResizeObserver` measured sliding block with spring easing |
-| PoW particle title FLIP intro | `IntroSplash.tsx` | Canvas particle gather -> DOM clone FLIP glide (`translate3d` + `scale`) |
-| Full-screen double-spend shockwave | `ReversalOverlay.tsx` | Canvas radial shockwave + kinetic typography on chain reorganization |
+| PoW particle title FLIP intro | `IntroSplash.tsx` | Canvas particle gather (`Archivo 800`) -> DOM clone FLIP glide (`translate3d` + `scale`) |
+| Double-spend reversal summary card | `ReversalOverlay.tsx` | Centered sharp-bordered modal card (Tour DNA) with live reorg metrics & `Inspect Chain` action |
 
 ---
 
@@ -89,7 +89,7 @@ To make review straightforward, below is a section-by-section mapping against `m
 | **Base palette** | Light `#f3f1ec` / `#0b0b0b`, Dark `#0c0c0c` / `#f1efea`, Red `#e10600` / `#ff3b30` | **Aligned** (exact same warm paper, deep ink, and signal red) | Preserves the warm editorial tone and eliminates cool SaaS grey. |
 | **State / semantic colour** | `--green` aliased to `--ink`; no green anywhere | Restrained low-saturation honest green (`#2d6a4f` light / `#40916c` dark) for finalized blocks & live badges; cyan (`#0e7490` / `#22d3ee`) reserved for PBFT module preview | Gives immediate visual separation between finalized/honest state and adversarial red without neon clutter. |
 | **Miner distinction (`--m0..--m3`)** | Shape + grey step (`--m2` dimmed to grey) | **Shape only for honest miners** (`■ □ ▲` unified to full `--ink`); attacker remains red `◆` | Avoids making Miner 2 look dimmed/disabled in dark mode while keeping shapes distinct. |
-| **Typography** | `Archivo 800/900` + `IBM Plex Mono` for all body; uppercase labels (`0.04–0.08em`) | `SF Pro Display / Text` (with `Archivo` fallback) + `SF Mono / IBM Plex Mono` for numbers/hashes; natural sentence case everywhere; `tabular-nums` kept | Improves scannability across 6 dense panels and multi-sentence explanations. |
+| **Typography** | `Archivo 800/900` + `IBM Plex Mono` for all body; uppercase labels (`0.04–0.08em`) | Unified **`Archivo 800`** (`--font-brand`) for every `Consensus■Lab` wordmark + `SF Pro Display / Text` for UI prose + `SF Mono / IBM Plex Mono` for numbers/hashes; natural sentence case & strict 6-level type scale | Guarantees consistent cross-OS brand identity while keeping dense panels readable and typographically structured. |
 | **Borders** | Uniform `2px solid ink` (`--rule`) on panels, buttons, cards, controls; dashed `1px` list rows | **3-tier hierarchy**: `2px` outer ink frames (`--rule`), `1.5px` interactive controls (`--rule-ctrl`), `1px` subtle inner dividers (`--border`) | Preserves sharp architectural framing without visual heaviness inside dense panels. |
 | **Shadows** | Hard unblurred offset shadows (`3px`, `5px`, `7px 0 ink`) | Subtle layered elevation on panels + light crisp offset (`2–3px`) only on buttons & floating cards | Prevents high-density grid clutter while maintaining sharp modern depth. |
 | **Glass panels** | Translucent paper (`30–32%`) + `1.5px` blur (`14px` on mini-bar) | Translucent paper (`58–62%`) + `4px` blur (`14px` on mini-bar), keeping subtle backdrop visibility with higher text contrast | Improves legibility over the animated background in both themes. |
@@ -128,6 +128,22 @@ To make review straightforward, below is a section-by-section mapping against `m
 - **Refinements on `tradeoff`**:
   - Raised minimum DOM font size to **`12.5px`** (up from `10.5–11.5px`) and lifted canvas logical minimums to **`13–14.5px`**.
   - Removed redundant filler/course labels (e.g., `CSCI2730` tags, `Plain-English` phrasing, decorative captions) so every visible line carries direct utility.
+
+### §7.5 Unified Typography & 6-Level Type Scale Standard
+Just like the 3-tier border hierarchy (`--rule` / `--rule-ctrl` / `--border`), all text across Gate, Portal, PoW, and partner modules follows a single tokenized font & size scale defined in `src/ui/styles.css` (`:root`):
+
+| Token | Value | Role |
+|---|---|---|
+| `--font-brand` | `"Archivo", system-ui, sans-serif` (`800`, `-0.025em`) | All `Consensus■Lab` wordmarks (Gate `StrokeText`, Portal header, PoW masthead, `IntroSplash`, `PlaceholderLab`) |
+| `--display` | `"SF Pro Display", "Archivo", system-ui, sans-serif` | Portal hero headline, card titles, modal & section titles |
+| `--sans` | `"SF Pro Text", "SF Pro Display", system-ui, sans-serif` | Body prose, explanations, buttons, and form controls |
+| `--mono` | `"SF Mono", "IBM Plex Mono", ui-monospace, monospace` | Tabular metrics, hashes, block heights, specs, and numbered badges |
+| `--text-hero` | `clamp(38px, 4.2vw, 56px)` | Portal primary headline (`Three consensus engines. One live network.`) |
+| `--text-brand` | `clamp(26px, 2.4vw, 32px)` | Top-bar `Consensus■Lab` wordmark across all views |
+| `--text-title` | `20px` | Module card titles, tour & reversal modal titles |
+| `--text-section` | `15px` | Panel section headers (`01`–`06`) and emphasized callouts |
+| `--text-body` | `14px` | Standard body copy, event logs, and interactive controls |
+| `--text-meta` | `12.5px` | Badges, spec labels, hints, and colophon (strict DOM minimum) |
 
 ### §8. Revised Do / Don't Summary (`tradeoff`)
 | Do | Don't |

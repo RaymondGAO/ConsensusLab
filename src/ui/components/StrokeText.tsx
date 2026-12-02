@@ -39,7 +39,7 @@ function measureWordmarkLayout(
 ): { items: PositionedItem[]; totalWidth: number; baselineY: number; viewBoxH: number; dotSize: number } {
   const leftWord = "Consensus";
   const rightWord = "Lab";
-  const font = `${fontWeight} ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif`;
+  const font = `${fontWeight} ${fontSize}px "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif`;
 
   let ctx: CanvasRenderingContext2D | null = null;
   if (typeof document !== "undefined") {
