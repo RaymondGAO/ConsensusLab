@@ -134,7 +134,8 @@
 }
 
 .call-chip__timer {
-  min-width: 6ch;
+  width: 8ch;
+  flex: none;
   font-variant-numeric: tabular-nums;
   text-align: right;
   opacity: 0.5;

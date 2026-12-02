@@ -2808,6 +2808,70 @@ h3 {
 .eval-controls .shead {
   flex-wrap: wrap;
 }
+.eval-call-chip .call-chip__arg {
+  min-width: 10ch;
+  text-align: left;
+}
+.eval-readout-seeds {
+  min-width: 2.2ch;
+}
+.eval-mini-stat {
+  min-width: 8.5ch;
+  text-align: center;
+}
+.eval-tooltip-trigger {
+  position: relative;
+  cursor: help;
+}
+.eval-tooltip-trigger:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.eval-tooltip-val {
+  display: inline-block;
+  border-bottom: 1px dashed var(--border-mid);
+}
+.eval-tooltip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  min-width: 248px;
+  background: var(--surface-solid);
+  color: var(--ink-2);
+  border: var(--rule-ctrl);
+  border-radius: 0;
+  box-shadow: var(--shadow-lift);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.eval-tooltip-title {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--ink);
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.eval-tooltip-trigger:hover .eval-tooltip,
+.eval-tooltip-trigger:focus-visible .eval-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .eval-tooltip {
+    transition: none;
+  }
+}
 
 .eval-section {
   margin-top: 14px;

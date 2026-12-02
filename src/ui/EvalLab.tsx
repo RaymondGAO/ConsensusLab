@@ -63,7 +63,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Benchmark Controls & Seeds",
-    body: "Click Run Suite to execute all 20 deterministic scenarios across every protocol. Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds to smooth Monte Carlo variance before exporting CSV tables for your report.",
+    body: "Click Run Suite to run all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT) plus the shared-environment comparison. Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds to smooth Monte Carlo variance before exporting CSV tables.",
   },
   {
     id: "eval-env",
@@ -107,7 +107,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     title: "Ready to Run Your First Benchmark",
     body: "The lab starts in standby so you can explore at your own pace. Here is the best sequence to inspect the full evaluation suite:",
     checklist: [
-      "Click Run Suite in Controls to compute all 20 scenarios with 3 Seeds (~1.5s).",
+      "Click Run Suite in Controls to compute all 20 scenarios (7 PoW + 6 PoS + 7 PBFT) with 3 Seeds (~1.5s).",
       "In 02 Comparison, raise Nodes to 10 or Latency to 120ms and watch the live baseline deltas.",
       "Switch to 20 Seeds for report-grade curves, then click Export CSV or open 06 Raw Data.",
     ],
@@ -202,7 +202,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [chipStatus, setChipStatus] = useState<CallChipStatus>("idle");
   const [chipRunKey, setChipRunKey] = useState(0);
   const [chipName, setChipName] = useState("bench");
-  const [chipArg, setChipArg] = useState("--seeds 3 · standby");
+  const [chipArg, setChipArg] = useState("--seeds 3");
   const [chipExpectedMs, setChipExpectedMs] = useState(1500);
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
@@ -237,7 +237,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     setRunning(false);
     setCompareUpdating(false);
     setChipStatus("idle");
-    setChipArg(`--seeds ${lastRunRef.current.seeds} · stopped`);
+    setChipArg(`--seeds ${lastRunRef.current.seeds}`);
   }, []);
 
   const launchWorker = useCallback(
@@ -264,7 +264,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       setChipArg(
         mode === "compare-only"
           ? `${lat}ms · N=${nodes} · ${tx}tx/s`
-          : `--seeds ${nSeeds} · 20 scenarios`,
+          : `--seeds ${nSeeds}`,
       );
       setChipExpectedMs(
         mode === "compare-only"
@@ -370,7 +370,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     if (completedSeeds > 0 || running) {
       launchWorker("full", nextSeeds, { latencyMs, nodeCount, txLambda });
     } else {
-      setChipArg(`--seeds ${nextSeeds} · standby`);
+      setChipName("bench");
+      setChipArg(`--seeds ${nextSeeds}`);
     }
   };
 
@@ -490,7 +491,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           ↓ {rawTab}.csv
         </TermButton>
         <span className="mini-divider" aria-hidden />
-        <span className="mini-stat mono">
+        <span className="mini-stat eval-mini-stat mono">
           {running ? "Running…" : `${seeds} seeds`}
         </span>
         <TermButton variant="ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
@@ -523,13 +524,19 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             <dl className="readout mono">
               <div>
                 <dt>Seeds</dt>
-                <dd>
+                <dd className="eval-readout-seeds">
                   <NumberPopIn value={String(completedSeeds || seeds)} />
                 </dd>
               </div>
-              <div>
+              <div className="eval-tooltip-trigger" tabIndex={0} aria-describedby="eval-scenarios-tip">
                 <dt>Scenarios</dt>
-                <dd>20</dd>
+                <dd className="eval-tooltip-val">20</dd>
+                <span id="eval-scenarios-tip" role="tooltip" className="eval-tooltip mono">
+                  <span className="eval-tooltip-title">20 Deterministic Scenarios</span>
+                  <span>PoW · 7 (51% curve + latency)</span>
+                  <span>PoS · 6 (1/3 cliff + slashing)</span>
+                  <span>PBFT · 7 (O(N²) + 3f+1 bound)</span>
+                </span>
               </div>
               <div>
                 <dt>Env</dt>
@@ -562,6 +569,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             id="eval-ctrl-title"
             meta={
               <CallChip
+                className="eval-call-chip"
                 icon="terminal"
                 name={chipName}
                 argument={chipArg}
