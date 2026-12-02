@@ -1,32 +1,14 @@
-/**
- * React Bits <CallChip /> adapted for ConsensusLab's Sharp Modern Tech system.
- *
- * Displays a compact command execution chip with a terminal glyph that rolls
- * into a check or retry icon on completion/failure, a smooth progress wipe
- * calibrated to `expectedMs` (parking at 90% until resolved), a live
- * millisecond counter, and an error shake + retry action.
- *
- * Zero external icon dependencies: uses crisp geometric inline SVGs matching
- * the terminal, check, and retry glyphs.
- */
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-export type CallChipStatus = "idle" | "running" | "done" | "error";
+import './CallChip.css';
+
+export type CallChipStatus = 'idle' | 'running' | 'done' | 'error';
 
 export interface CallChipProps {
-  icon?: "terminal" | ReactNode;
+  icon?: 'terminal' | ReactNode;
   name?: string;
   argument?: string;
   status?: CallChipStatus;
-  /** Increment to restart the wipe and timer when re-entering running directly. */
   runKey?: number | string;
   expectedMs?: number;
   size?: number;
@@ -47,30 +29,13 @@ export interface CallChipProps {
 
 const HOLD_AT = 0.9;
 const SHAKE = [0, -1, 1, -0.66, 0.66, -0.33, 0];
-const WORDS: Record<CallChipStatus, string> = {
-  running: "running",
-  done: "done",
-  error: "failed",
-  idle: "standby",
-};
+const WORDS: Record<CallChipStatus, string> = { running: 'running', done: 'done', error: 'failed', idle: 'queued' };
 
-function fmt(ms: number): string {
-  return ms < 10000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
-}
+const fmt = (ms: number) => (ms < 10000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const glyphOf = (s: CallChipStatus) => (s === 'done' ? 'check' : s === 'error' ? 'retry' : 'tool');
 
-function reduceMotion(): boolean {
-  return typeof window !== "undefined"
-    ? (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false)
-    : false;
-}
-
-type GlyphKind = "tool" | "check" | "retry";
-
-function glyphOf(s: CallChipStatus): GlyphKind {
-  return s === "done" ? "check" : s === "error" ? "retry" : "tool";
-}
-
-function TerminalGlyph({ size }: { size: number }) {
+function CommandLineGlyph({ size, strokeWidth = 1.8 }: { size: number; strokeWidth?: number }) {
   return (
     <svg
       width={size}
@@ -78,18 +43,17 @@ function TerminalGlyph({ size }: { size: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      aria-hidden
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      <polyline points="4 17 10 11 4 5" />
-      <line x1="12" y1="19" x2="20" y2="19" />
+      <path d="M4 17l6-5-6-5" />
+      <path d="M12 19h8" />
     </svg>
   );
 }
 
-function CheckGlyph({ size }: { size: number }) {
+function Tick02Glyph({ size, strokeWidth = 2.2 }: { size: number; strokeWidth?: number }) {
   return (
     <svg
       width={size}
@@ -97,17 +61,16 @@ function CheckGlyph({ size }: { size: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      aria-hidden
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      <polyline points="4.5 12.5 9.5 17.5 19.5 6.5" />
+      <path d="M5 14l3.5 3.5L19 6.5" />
     </svg>
   );
 }
 
-function RetryGlyph({ size }: { size: number }) {
+function RefreshGlyph({ size, strokeWidth = 2 }: { size: number; strokeWidth?: number }) {
   return (
     <svg
       width={size}
@@ -115,38 +78,37 @@ function RetryGlyph({ size }: { size: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      aria-hidden
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
       <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
-      <polyline points="20 3.5 20 8.5 15 8.5" />
+      <path d="M20 4v4.5h-4.5" />
     </svg>
   );
 }
 
 export default function CallChip({
-  icon = "terminal",
-  name = "bench",
-  argument = "--seeds 3",
-  status = "idle",
+  icon = 'terminal',
+  name = 'bash',
+  argument = 'npm test',
+  status = 'running',
   runKey = 0,
   expectedMs = 2500,
   size = 34,
-  radius = 0,
-  color = "currentColor",
-  surfaceColor = "var(--surface-solid)",
-  progressColor = "currentColor",
-  progressOpacity = 0.1,
-  doneColor = "var(--green)",
-  errorColor = "var(--red)",
+  radius = 10,
+  color = 'currentColor',
+  surfaceColor = '#27272a',
+  progressColor = 'currentColor',
+  progressOpacity = 0.08,
+  doneColor = '#22c55e',
+  errorColor = '#ef4444',
   washOpacity = 0.14,
   shake = 6,
   showTimer = true,
   onRetry,
-  className = "",
-  style,
+  className = '',
+  style
 }: CallChipProps) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
@@ -155,80 +117,55 @@ export default function CallChip({
   const fraction = useRef(0);
   const clock = useRef({ ms: 0 });
   const shakeAnim = useRef<Animation | null>(null);
-  const statusRef = useRef<CallChipStatus>(status);
+  const statusRef = useRef(status);
   statusRef.current = status;
-
   const [mounted, setMounted] = useState(false);
   const [pressed, setPressed] = useState(false);
-  const [announce, setAnnounce] = useState("");
-
-  const roll = useRef<{ cur: GlyphKind; prev: GlyphKind | null }>({
-    cur: glyphOf(status),
-    prev: null,
-  });
-  if (glyphOf(status) !== roll.current.cur) {
-    roll.current = { cur: glyphOf(status), prev: roll.current.cur };
-  }
+  const [announce, setAnnounce] = useState('');
+  const roll = useRef<{ cur: string; prev: string | null }>({ cur: glyphOf(status), prev: null });
+  if (glyphOf(status) !== roll.current.cur) roll.current = { cur: glyphOf(status), prev: roll.current.cur };
 
   const setFraction = (f: number, instant: boolean) => {
     const fill = fillRef.current;
     if (!fill) return;
     fraction.current = f;
-    if (instant) fill.style.transition = "none";
+    if (instant) fill.style.transition = 'none';
     fill.style.transform = `scaleX(${f})`;
     if (instant) {
       void fill.getBoundingClientRect();
-      fill.style.transition = "";
+      fill.style.transition = '';
     }
   };
-
   const apply = (s: CallChipStatus, animate: boolean) => {
-    if (s === "running") {
+    if (s === 'running') {
       shakeAnim.current?.cancel();
       setFraction(0, true);
-      if (animate && !reduceMotion()) {
-        setFraction(HOLD_AT, false);
-      } else {
-        setFraction(HOLD_AT, true);
-      }
-    } else if (s === "done") {
-      setFraction(1, !animate || reduceMotion());
-    } else if (s === "error") {
+      if (animate) setFraction(HOLD_AT, false);
+    } else if (s === 'done') {
+      setFraction(1, !animate);
+    } else if (s === 'error') {
       const fill = fillRef.current;
-      let live = fraction.current;
-      if (fill && typeof DOMMatrix !== "undefined") {
-        const tf = getComputedStyle(fill).transform;
-        if (tf && tf !== "none") {
-          live = new DOMMatrix(tf).a;
-        }
-      }
+      const live = fill ? new DOMMatrix(getComputedStyle(fill).transform).a : fraction.current;
       setFraction(Math.min(1, Math.max(0, live)), true);
-      if (animate && shake > 0 && !reduceMotion() && rootRef.current?.animate) {
+      if (animate && shake > 0 && !reduceMotion() && rootRef.current) {
         shakeAnim.current = rootRef.current.animate(
-          SHAKE.map((k) => ({
-            transform: `translateX(${k * shake}px)`,
-            easing: "cubic-bezier(0.77, 0, 0.175, 1)",
-          })),
-          { duration: 450, composite: "add" },
+          SHAKE.map(k => ({ transform: `translateX(${k * shake}px)`, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' })),
+          { duration: 450, composite: 'add' }
         );
       }
-    } else {
-      shakeAnim.current?.cancel();
-      setFraction(0, true);
-    }
+    } else setFraction(0, true);
   };
 
   useEffect(() => {
     mountedRef.current = true;
     setMounted(true);
-    apply(statusRef.current, statusRef.current === "running");
+    apply(statusRef.current, statusRef.current === 'running');
     return () => {
       mountedRef.current = false;
       shakeAnim.current?.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   useLayoutEffect(() => {
     if (mountedRef.current) apply(status, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -239,18 +176,16 @@ export default function CallChip({
       clock.current.ms = ms;
       if (timerRef.current) timerRef.current.textContent = fmt(ms);
     };
-    if (status !== "running") {
-      if ((status === "idle" || !clock.current.ms) && timerRef.current) {
-        timerRef.current.textContent = "—";
-      }
+    if (status !== 'running') {
+      if ((status === 'idle' || !clock.current.ms) && timerRef.current) timerRef.current.textContent = '—';
       return undefined;
     }
     const startedAt = performance.now();
     write(0);
     if (reduceMotion()) {
-      const id = window.setInterval(() => write(performance.now() - startedAt), 100);
+      const id = setInterval(() => write(performance.now() - startedAt), 100);
       return () => {
-        window.clearInterval(id);
+        clearInterval(id);
         write(performance.now() - startedAt);
       };
     }
@@ -265,93 +200,79 @@ export default function CallChip({
       write(performance.now() - startedAt);
     };
   }, [status, runKey]);
-
   useEffect(() => {
     const ms = showTimer && clock.current.ms ? Math.round(clock.current.ms) : 0;
-    const when =
-      status === "done" && ms
-        ? ` in ${ms} ms`
-        : status === "error" && ms
-          ? ` after ${ms} ms`
-          : "";
-    setAnnounce(`${name} ${argument}, ${WORDS[status]}${when}`);
+    const when = status === 'done' && ms ? ` in ${ms} ms` : status === 'error' && ms ? ` after ${ms} ms` : '';
+    setAnnounce(`${name} ${argument}, ${WORDS[status] ?? status}${when}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, runKey]);
 
-  const font = Math.max(12.5, Math.round(size * 0.38));
-  const iconSize = Math.round(font + 2);
-  const retryable = status === "error" && typeof onRetry === "function";
-  const glyphState = (g: GlyphKind) =>
-    g === roll.current.cur ? "in" : g === roll.current.prev ? "out" : undefined;
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
-    if (!retryable) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onRetry();
-    }
-  };
-
-  const cssVars = {
-    "--cc-size": `${size}px`,
-    "--cc-font": `${font}px`,
-    "--cc-icon": `${iconSize}px`,
-    "--cc-pad": `${Math.round(size * 0.35)}px`,
-    "--cc-gap": `${Math.round(font * 0.55)}px`,
-    "--cc-radius": `${radius}px`,
-    "--cc-color": color,
-    "--cc-surface": surfaceColor,
-    "--cc-progress": progressColor,
-    "--cc-progress-pct": `${progressOpacity * 100}%`,
-    "--cc-done": doneColor,
-    "--cc-error": errorColor,
-    "--cc-wash-pct": `${washOpacity * 100}%`,
-    "--cc-expected": `${expectedMs}ms`,
-    ...style,
-  } as CSSProperties;
+  const font = Math.max(11, Math.round(size * 0.38));
+  const glyphState = (g: string) => (g === roll.current.cur ? 'in' : g === roll.current.prev ? 'out' : undefined);
+  const isTerminal = typeof icon === 'string';
+  const iconSize = font + 2;
 
   return (
     <span
       ref={rootRef}
-      role={retryable ? "button" : "status"}
-      tabIndex={retryable ? 0 : undefined}
-      aria-busy={status === "running" || undefined}
-      aria-label={retryable ? `Retry ${name} ${argument}` : undefined}
-      title={retryable ? "Click to retry" : `${name} ${argument}`}
+      role="status"
+      aria-busy={status === 'running' || undefined}
       data-status={status}
-      data-mounted={mounted ? "" : undefined}
-      data-pressed={pressed ? "" : undefined}
-      data-retryable={retryable ? "" : undefined}
-      className={`call-chip${className ? ` ${className}` : ""}`}
-      style={cssVars}
-      onClick={retryable ? onRetry : undefined}
-      onKeyDown={handleKeyDown}
-      onPointerDown={retryable ? () => setPressed(true) : undefined}
-      onPointerUp={retryable ? () => setPressed(false) : undefined}
-      onPointerLeave={retryable ? () => setPressed(false) : undefined}
+      data-mounted={mounted ? '' : undefined}
+      data-pressed={pressed ? '' : undefined}
+      className={`call-chip${className ? ` ${className}` : ''}`}
+      style={{
+        '--cc-size': `${size}px`,
+        '--cc-font': `${font}px`,
+        '--cc-pad': `${Math.round(size * 0.35)}px`,
+        '--cc-gap': `${Math.round(font * 0.55)}px`,
+        '--cc-radius': `${radius}px`,
+        '--cc-color': color,
+        '--cc-surface': surfaceColor,
+        '--cc-progress': progressColor,
+        '--cc-progress-pct': `${progressOpacity * 100}%`,
+        '--cc-done': doneColor,
+        '--cc-error': errorColor,
+        '--cc-wash-pct': `${washOpacity * 100}%`,
+        '--cc-expected': `${expectedMs}ms`,
+        ...style
+      } as CSSProperties}
     >
-      <span ref={fillRef} className="call-chip-fill" aria-hidden />
-      <span className="call-chip-glyph" aria-hidden>
-        <span className="call-chip-g call-chip-g--tool" data-state={glyphState("tool")}>
-          {icon === "terminal" ? <TerminalGlyph size={iconSize} /> : icon}
+      <span ref={fillRef} className="call-chip__fill" aria-hidden="true" />
+      <span className="call-chip__slot" aria-hidden="true">
+        <span className="call-chip__glyph" data-state={glyphState('tool')}>
+          {isTerminal ? <CommandLineGlyph size={iconSize} strokeWidth={1.8} /> : icon}
         </span>
-        <span className="call-chip-g call-chip-g--check" data-state={glyphState("check")}>
-          <CheckGlyph size={iconSize} />
+        <span className="call-chip__glyph" data-state={glyphState('check')}>
+          <Tick02Glyph size={iconSize} strokeWidth={2.2} />
         </span>
-        <span className="call-chip-g call-chip-g--retry" data-state={glyphState("retry")}>
-          <RetryGlyph size={iconSize} />
+        <span className="call-chip__glyph" data-state={glyphState('retry')}>
+          <RefreshGlyph size={iconSize} strokeWidth={2} />
         </span>
       </span>
-      <span className="call-chip-name">{name}</span>
-      {argument && <span className="call-chip-arg">{argument}</span>}
-      {showTimer && (
-        <span ref={timerRef} className="call-chip-timer">
-          —
-        </span>
-      )}
-      <span className="sr" aria-live="polite">
-        {announce}
+      <span className="call-chip__name" aria-hidden="true">
+        {name}
       </span>
+      <span className="call-chip__arg" aria-hidden="true">
+        {argument}
+      </span>
+      {showTimer ? (
+        <span ref={timerRef} className="call-chip__timer" aria-hidden="true">
+          0 ms
+        </span>
+      ) : null}
+      {status === 'error' && onRetry ? (
+        <button
+          type="button"
+          className="call-chip__retry"
+          aria-label={`Retry ${name} ${argument}`}
+          onClick={() => onRetry()}
+          onPointerDown={() => setPressed(true)}
+          onPointerUp={() => setPressed(false)}
+          onPointerCancel={() => setPressed(false)}
+        />
+      ) : null}
+      <span className="call-chip__sr">{announce}</span>
     </span>
   );
 }

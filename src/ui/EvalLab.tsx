@@ -571,12 +571,12 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 size={34}
                 radius={0}
                 color="var(--ink)"
-                surfaceColor="var(--surface-solid)"
-                progressColor={isDark ? "#a78bfa" : "#5227ff"}
-                progressOpacity={isDark ? 0.16 : 0.12}
-                doneColor="var(--green)"
-                errorColor="var(--red)"
-                washOpacity={isDark ? 0.18 : 0.13}
+                surfaceColor={isDark ? "#27272a" : "var(--surface-2)"}
+                progressColor="currentColor"
+                progressOpacity={0.08}
+                doneColor="#22c55e"
+                errorColor="#ef4444"
+                washOpacity={0.14}
                 shake={6}
                 showTimer
                 onRetry={retryLastRun}

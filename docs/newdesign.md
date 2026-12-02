@@ -362,10 +362,10 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`) with `↺ Reset Baseline` and automatic baseline-delta indicators.
 - **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
 
-### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`)
+### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`, `src/ui/components/CallChip.css`)
 - **When to use**: Off-thread worker runs, async benchmarks, or command-style tasks where honest elapsed-time feedback is clearer than a determinate percentage bar.
-- **Geometry & Palette**: Square corners (`radius={0}`), `size={34}` (`font >= 12.5px` floor), `--rule-ctrl` border + `--shadow-btn`, `surfaceColor="var(--surface-solid)"`, `color="var(--ink)"`, Electric Violet `progressColor` (`#5227ff` light / `#a78bfa` dark), `--green` `doneColor`, `--red` `errorColor`.
-- **Zero-dependency glyph roll**: Built-in crisp square-cap SVG glyphs for `terminal` (`idle`/`running`), `check` (`done`), and `retry` (`error`), rolling vertically on state transitions. `running` wipes smoothly to `90%` over `expectedMs` and ticks a `requestAnimationFrame` millisecond timer; `done` completes to `100%` with a green wash; `error` freezes at the live matrix fraction, plays a `450ms` horizontal shake, and exposes `onRetry` via click or `Enter`/`Space`.
+- **Exact React Bits behavior**: Uses the verbatim `CallChip.css` transitions (`transform var(--cc-expected) linear` wipe to `90%`, `done` fill-to-100% + green wash + `clip-path: inset(100% 0 0 0)` dismiss, `blur(3px)` vertical glyph roll, `450ms` horizontal error shake, and `.call-chip__retry` overlay button) with `radius={0}` and `size={34}` (`surfaceColor`: `#27272a` dark / `var(--surface-2)` light).
+- **Minimal inline icons**: Replaces `@hugeicons/*` with three inline SVGs (`CommandLineGlyph`, `Tick02Glyph`, `RefreshGlyph`) while preserving all original props and DOM classes.
 
 ---
 
