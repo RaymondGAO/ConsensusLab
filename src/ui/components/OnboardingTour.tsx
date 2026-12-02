@@ -21,7 +21,7 @@ export interface TourStep {
   section: string;
   title: string;
   body: string;
-  accent?: "red";
+  accent?: "red" | "green" | "cyan";
   checklist?: string[];
 }
 
@@ -489,7 +489,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
 
   if (!open) return null;
 
-  const isRed = step.accent === "red";
+  const accentClass = step.accent ?? "";
   const cutout = animRect ?? docRect;
   const hintText = !isComplete
     ? "Click anywhere to reveal all"
@@ -532,7 +532,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
           mask={`url(#${maskId})`}
         />
         {placement.leader && (
-          <g key={`leader-${step.id}`} className={`tour-leader ${isRed ? "red" : ""}`}>
+          <g key={`leader-${step.id}`} className={`tour-leader ${accentClass}`.trim()}>
             <line
               x1={placement.leader.x1}
               y1={placement.leader.y1}
@@ -555,7 +555,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
 
       {/* Spotlight ring locked to the exact same interpolated rect as the SVG cutout */}
       <div
-        className={`tour-ring ${isRed ? "red" : ""} ${cutout ? "shown" : "hidden"}`}
+        className={`tour-ring ${accentClass} ${cutout ? "shown" : "hidden"}`.replace(/\s+/g, " ").trim()}
         style={
           cutout
             ? {
@@ -584,7 +584,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
         ease="power3.out"
         scale={0.97}
         initialOpacity={0}
-        className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""} ${placement.docked ? "docked" : ""}`.replace(/\s+/g, " ").trim()}
+        className={`tour-card t-resize ${accentClass} ${!docRect ? "centered" : ""} ${placement.docked ? "docked" : ""}`.replace(/\s+/g, " ").trim()}
         style={{
           width: placement.cardW,
           height: cardH > 0 ? cardH : undefined,

@@ -93,6 +93,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-pos",
     section: "04 · PoS Sweep",
     title: "1/3 Liveness Cliff & Slashing",
+    accent: "green",
     body: "Checks Casper-lite finality across the 33.3% offline bound (25% finalizes; 50% halts safely) and contrasts slashing burn against nothing-at-stake voting.",
   },
   {
@@ -100,6 +101,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-pbft",
     section: "05 · PBFT Sweep",
     title: "O(N²) Scaling & 3f + 1 Bound",
+    accent: "cyan",
     body: "Measured messages per block for N = 4, 7, 10, 13 against an O(N²) fit, plus view-change recovery up to f faults vs safe halting at f + 1.",
   },
   {
@@ -623,7 +625,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <div className="eval-tooltip-trigger" tabIndex={0} aria-describedby="eval-scenarios-tip">
                 <dt>Scenarios</dt>
                 <dd className="eval-tooltip-val">20</dd>
-                <span id="eval-scenarios-tip" role="tooltip" className="eval-tooltip mono">
+                <span id="eval-scenarios-tip" role="tooltip" className="eval-tooltip">
                   <span className="eval-tooltip-title">20 Deterministic Scenarios</span>
                   <span>PoW · 7 (51% curve + latency)</span>
                   <span>PoS · 6 (1/3 cliff + slashing)</span>
