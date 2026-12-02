@@ -89,13 +89,13 @@ All text across Gate, Portal, PoW, and partner modules MUST use these font famil
 
 These invariants MUST hold across **Portal**, **PoW**, **PoS**, **PBFT**, and **Evaluation** so switching pages feels like one unified instrument:
 
-1. **Pixel-identical top-left brand & full-width horizontal rule**:
-   - Every outer shell (`.portal-shell`, `.app`) uses `max-width: 1640px; margin: 0 auto; padding: 14px 16px 32px;`.
+1. **Pixel-identical top-left brand, generous side breathing room & full-width horizontal rule**:
+   - Every outer shell (`.portal-shell`, `.app`) uses `max-width: 1360px; margin: 0 auto; padding: 14px clamp(28px, 4vw, 56px) 36px;` (Portal uses `18px` bottom padding to fit one desktop viewport; mobile `<= 720px` uses `14px 18px 28px`).
    - Every top header (`.portal-header`, `.masthead`) uses `padding-bottom: 14px; margin-bottom: 18px; border-bottom: var(--rule);` (`2px` full-width ink rule).
    - Every top-left `Consensus■Lab` wordmark uses `font-family: var(--font-brand); font-weight: 800; font-size: var(--text-brand); letter-spacing: -0.025em; line-height: 1;` with one upright square `.wm-dot` (`0.19em × 0.19em`, `background: var(--red)`).
-   - **Result**: The top-left title and the horizontal header rule sit at the exact same coordinates on every route.
+   - **Result**: Every page shares generous horizontal margins over the architectural grid, and the top-left title and header rule sit at the exact same coordinates across Portal, PoW, PoS, PBFT, and Eval.
 2. **Portal layout discipline**:
-   - Centered `.portal-body` (`max-width: 1280px; padding: 0 24px`) aligns the left edge of the hero headline cleanly with the left border of card `01`.
+   - `.portal-body` aligns flush (`padding: 0`) inside `.portal-shell` so the hero headline left edge, `2px` header rule, and card `01` left border share one crisp vertical axis.
    - Hero grid (`1.24fr / 0.76fr`) gives the headline generous horizontal room (`max-width: 24ch`) and the unboxed 3D particle cube a prominent upper-right presence (`height: 310px`).
    - Keep Portal cards free of filler paragraphs (only badge, title, 3-row spec table or 04 bar chart, and CTA) so the entire Portal fits cleanly in a single desktop viewport without scrolling.
 3. **Lab page layout discipline**:
@@ -357,9 +357,9 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 ### 7.12 Cross-Protocol Evaluation Lab & Custom SVG Charts (`EvalLab.tsx`, `EvalCharts.tsx`, `benchWorker.ts`)
 - **Standby entry & Spotlight OnboardingTour**: Opens in a clean standby state (never auto-runs on mount) and launches the shared `OnboardingTour` component with Eval's 8-step tour (`steps={EVAL_TOUR_STEPS}`), preserving 100% motion parity with PoW Lab (`52px` rising `cardEnter`, `<StreamingText />`, `.t-resize`, `180ms` zero-lag Skip).
-- **Off-thread Web Worker + `<CallChip />` telemetry**: `benchWorker.ts` runs all 20 deterministic scenarios off the main thread; live execution state (`idle` / `running` / `done` / `error`) and millisecond runtime are surfaced in `01 Controls` via `<CallChip />` (see `7.13`) rather than a stepped progress bar.
-- **Seed tiers**: Browser selector offers `3 / 10 / 20 / 50` seeds (`20` matches `pnpm bench` report baseline; CLI remains uncapped) with instant `Stop` termination.
-- **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`) with `↺ Reset Baseline` and automatic baseline-delta indicators.
+- **Explicit manual execution (`Run All` vs `Run Compare`) & Guided CTA**: Changing `Seeds` in `01 Controls` or `Latency / Nodes / Tx Rate` in `02 Cross-Protocol Comparison` never auto-triggers a run; instead, pending changes highlight `▶ Run All` or `▶ Run Compare` with `.tbtn.is-guided` (Electric Violet pulse + subtle diagonal sheen). A warm reusable Web Worker runs off-thread with `<CallChip />` telemetry (see `7.13`).
+- **Seed tiers & fixed-width controls**: Browser selector offers `3 / 10 / 20 / 50` seeds (`20` matches `pnpm bench` report baseline; CLI remains uncapped); `↓ Export CSV` uses a fixed width so toolbar geometry never shifts.
+- **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`), `▶ Run Compare`, `↺ Reset`, and automatic baseline-delta indicators.
 - **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
 
 ### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`, `src/ui/components/CallChip.css`)
@@ -385,7 +385,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 | Do | Don't |
 |---|---|
 | Use `Geist` (`400–800`) + `IBM Plex Mono` (`400–700`) offline across all pages & canvases | Rely on OS-divergent `SF Pro` / `Segoe UI` or mix mismatched brand fonts across routes |
-| Keep `1640px` shell, `14px 16px` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
+| Keep `1360px` shell, `14px clamp(28px, 4vw, 56px)` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
 | Use the 6-level type scale (`--text-hero` .. `--text-meta`, `>= 12.5px`) | Hard-code stray `10.5px`, `11px`, `13.5px`, or `16.5px` sizes |
 | Use the 3-tier border system (`2px` / `1.5px` / `1px`) with `0px` square corners | Mix rounded pills (`12px` / `999px`) or uniform heavy black boxes everywhere |
 | Cross-fade routes + fullscreen WebGL (`380ms` pure `opacity`) | Put `transform` on `.route-stage` or snap-unmount 3D scenes |

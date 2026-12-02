@@ -42,7 +42,6 @@ import {
 } from "./eval/EvalCharts";
 import type { BenchWorkerMessage, BenchWorkerRequest } from "./eval/benchWorker";
 
-type EvalView = "all" | "compare" | "pow" | "pos" | "pbft";
 type RawTab = "compare" | "pow" | "pos" | "pbft";
 
 interface Props {
@@ -63,14 +62,14 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Benchmark Controls & Seeds",
-    body: "Click Run Suite to run all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT) plus the shared-environment comparison. Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds to smooth Monte Carlo variance before exporting CSV tables.",
+    body: "Click Run All to execute the shared-environment comparison plus all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT). Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds and click Run All to smooth Monte Carlo variance before exporting CSV tables.",
   },
   {
     id: "eval-env",
     target: "eval-env",
     section: "02 · Shared Environment",
-    title: "Live Cross-Protocol Sandbox",
-    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). Changing any control re-runs the comparison immediately and highlights percentage deltas against the report baseline.",
+    title: "Cross-Protocol Sandbox",
+    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). After picking your parameters, click Run Compare to re-run only the comparison and view percentage deltas against the report baseline.",
   },
   {
     id: "eval-compare",
@@ -107,9 +106,9 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     title: "Ready to Run Your First Benchmark",
     body: "The lab starts in standby so you can explore at your own pace. Here is the best sequence to inspect the full evaluation suite:",
     checklist: [
-      "Click Run Suite in Controls to compute all 20 scenarios (7 PoW + 6 PoS + 7 PBFT) with 3 Seeds (~1.5s).",
-      "In 02 Comparison, raise Nodes to 10 or Latency to 120ms and watch the live baseline deltas.",
-      "Switch to 20 Seeds for report-grade curves, then click Export CSV or open 06 Raw Data.",
+      "Click Run All in 01 Controls to compute the comparison and all 20 scenarios (7 PoW + 6 PoS + 7 PBFT).",
+      "In 02 Comparison, adjust Latency, Nodes, or Tx Rate, then click Run Compare to inspect baseline deltas.",
+      "Switch to 20 Seeds and click Run All for report-grade curves, then click Export CSV or open 06 Raw Data.",
     ],
   },
 ];
@@ -127,14 +126,6 @@ const SEED_OPTIONS = [
   { value: 10, label: "10", hint: "Smooth demo precision (~5s)" },
   { value: 20, label: "20", hint: "Report baseline (matches pnpm bench)" },
   { value: 50, label: "50", hint: "High-confidence Monte Carlo (~25s)" },
-];
-
-const VIEW_OPTIONS: { value: EvalView; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "compare", label: "Compare" },
-  { value: "pow", label: "PoW" },
-  { value: "pos", label: "PoS" },
-  { value: "pbft", label: "PBFT" },
 ];
 
 const LATENCY_OPTIONS = [
@@ -186,10 +177,15 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const isDark = theme === "dark";
 
   const [seeds, setSeeds] = useState<number>(3);
-  const [view, setView] = useState<EvalView>("all");
+  const [appliedSeeds, setAppliedSeeds] = useState<number>(3);
   const [latencyMs, setLatencyMs] = useState<number>(COMPARE_BASELINE.latencyMs);
   const [nodeCount, setNodeCount] = useState<number>(COMPARE_BASELINE.nodeCount);
   const [txLambda, setTxLambda] = useState<number>(COMPARE_BASELINE.txLambda);
+  const [appliedCompareOpts, setAppliedCompareOpts] = useState({
+    latencyMs: COMPARE_BASELINE.latencyMs,
+    nodeCount: COMPARE_BASELINE.nodeCount,
+    txLambda: COMPARE_BASELINE.txLambda,
+  });
 
   const [compareRows, setCompareRows] = useState<CompareSummaryRow[]>([]);
   const [baselineCompare, setBaselineCompare] = useState<CompareSummaryRow[]>([]);
@@ -229,6 +225,12 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     latencyMs === COMPARE_BASELINE.latencyMs &&
     nodeCount === COMPARE_BASELINE.nodeCount &&
     txLambda === COMPARE_BASELINE.txLambda;
+  const suiteDirty = !running && seeds !== appliedSeeds;
+  const compareDirty =
+    !running &&
+    (latencyMs !== appliedCompareOpts.latencyMs ||
+      nodeCount !== appliedCompareOpts.nodeCount ||
+      txLambda !== appliedCompareOpts.txLambda);
 
   const stopWorker = useCallback(() => {
     if (workerRef.current) {
@@ -372,35 +374,22 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   }, []);
 
   const openTour = () => {
-    setView("all");
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTourOpen(true);
   };
 
   const handleSeedsChange = (nextSeeds: number) => {
     setSeeds(nextSeeds);
-    if (completedSeeds > 0 || running) {
-      launchWorker("full", nextSeeds, { latencyMs, nodeCount, txLambda });
-    } else {
+    if (!running) {
       setChipName("bench");
       setChipArg(`--seeds ${nextSeeds}`);
     }
-  };
-
-  const handleViewChange = (nextView: EvalView) => {
-    setView(nextView);
-    if (nextView !== "all") setRawTab(nextView);
   };
 
   const handleEnvChange = (nextLat: number, nextNodes: number, nextTx: number) => {
     setLatencyMs(nextLat);
     setNodeCount(nextNodes);
     setTxLambda(nextTx);
-    launchWorker("compare-only", seeds, {
-      latencyMs: nextLat,
-      nodeCount: nextNodes,
-      txLambda: nextTx,
-    });
   };
 
   const resetBaseline = () => {
@@ -411,7 +400,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     );
   };
 
+  const runCompareOnly = () => {
+    setAppliedCompareOpts({ latencyMs, nodeCount, txLambda });
+    launchWorker("compare-only", seeds, { latencyMs, nodeCount, txLambda });
+  };
+
   const runFullSuite = () => {
+    setAppliedSeeds(seeds);
+    setAppliedCompareOpts({ latencyMs, nodeCount, txLambda });
     launchWorker("full", seeds, { latencyMs, nodeCount, txLambda });
   };
 
@@ -451,10 +447,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     ];
   }, [compareRows]);
 
-  const showCompare = view === "all" || view === "compare";
-  const showPow = view === "all" || view === "pow";
-  const showPos = view === "all" || view === "pos";
-  const showPbft = view === "all" || view === "pbft";
   const hasSweeps = powRows.length > 0 && posRows.length > 0 && pbftRows.length > 0;
   const cliCmd = `pnpm bench -- --seeds ${seeds}`;
 
@@ -495,12 +487,16 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             ■ Stop
           </TermButton>
         ) : (
-          <TermButton variant="primary" onClick={runFullSuite}>
-            ▶ Run Suite
+          <TermButton
+            variant="primary"
+            className={suiteDirty ? "is-guided" : ""}
+            onClick={runFullSuite}
+          >
+            ▶ Run All
           </TermButton>
         )}
         <TermButton onClick={exportCurrentCsv} disabled={!compareRows.length}>
-          ↓ {rawTab}.csv
+          ↓ Export CSV
         </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat eval-mini-stat mono">
@@ -610,12 +606,20 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   ■ Stop
                 </TermButton>
               ) : (
-                <TermButton variant="primary" onClick={runFullSuite}>
-                  ▶ Run Suite
+                <TermButton
+                  variant="primary"
+                  className={suiteDirty ? "is-guided" : ""}
+                  onClick={runFullSuite}
+                >
+                  ▶ Run All
                 </TermButton>
               )}
-              <TermButton onClick={exportCurrentCsv} disabled={!compareRows.length}>
-                ↓ Export {rawTab}.csv
+              <TermButton
+                className="eval-export-btn"
+                onClick={exportCurrentCsv}
+                disabled={!compareRows.length}
+              >
+                ↓ Export CSV
               </TermButton>
             </div>
 
@@ -628,76 +632,77 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 value={seeds}
                 onChange={handleSeedsChange}
               />
-              <TermSelect
-                label="View"
-                options={VIEW_OPTIONS}
-                value={view}
-                onChange={handleViewChange}
-              />
             </div>
           </div>
         </section>
 
         {/* 02 Cross-Protocol Comparison (Same Network & Workload) */}
-        {showCompare && (
-          <AnimatedContent
-            active
-            trigger="mount"
-            distance={36}
-            direction="vertical"
-            duration={0.68}
-            ease="power3.out"
-            initialOpacity={0}
+        <AnimatedContent
+          active
+          trigger="mount"
+          distance={36}
+          direction="vertical"
+          duration={0.68}
+          ease="power3.out"
+          initialOpacity={0}
+        >
+          <section
+            className={`panel eval-section ${compareUpdating ? "is-updating" : ""}`}
+            aria-labelledby="eval-compare-title"
+            data-tour="eval-compare"
           >
-            <section
-              className={`panel eval-section ${compareUpdating ? "is-updating" : ""}`}
-              aria-labelledby="eval-compare-title"
-              data-tour="eval-compare"
-            >
-              <SectionHead
-                n="02"
-                title="Cross-Protocol Comparison"
-                id="eval-compare-title"
-                meta={
-                  compareUpdating
-                    ? "Updating comparison…"
-                    : isBaseline
-                      ? `Report Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
-                      : `Custom Sandbox · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
-                }
-              />
+            <SectionHead
+              n="02"
+              title="Cross-Protocol Comparison"
+              id="eval-compare-title"
+              meta={
+                compareUpdating
+                  ? "Updating comparison…"
+                  : isBaseline
+                    ? `Report Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                    : `Custom Sandbox · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+              }
+            />
 
-              {/* Shared Environment Controls — interactive live sandbox */}
-              <div className="eval-env-bar" data-tour="eval-env">
-                <div className="eval-env-controls">
-                  <TermSelect
-                    label="Latency"
-                    options={LATENCY_OPTIONS}
-                    value={latencyMs}
-                    onChange={(v) => handleEnvChange(v, nodeCount, txLambda)}
-                  />
-                  <TermSelect
-                    label="Nodes"
-                    options={NODE_OPTIONS}
-                    value={nodeCount}
-                    onChange={(v) => handleEnvChange(latencyMs, v, txLambda)}
-                  />
-                  <TermSelect
-                    label="Tx Rate"
-                    options={TX_OPTIONS}
-                    value={txLambda}
-                    onChange={(v) => handleEnvChange(latencyMs, nodeCount, v)}
-                  />
-                </div>
-                <div className="eval-env-actions">
-                  <span className={`eval-mode-badge mono ${isBaseline ? "" : "is-custom"}`}>
-                    {compareUpdating ? "Updating…" : isBaseline ? "Report Baseline" : "Custom vs Baseline"}
-                  </span>
-                  <TermButton variant="ghost" onClick={resetBaseline} disabled={isBaseline}>
-                    ↺ Reset Baseline
-                  </TermButton>
-                </div>
+            {/* Shared Environment Controls — manual Run Compare sandbox */}
+            <div className="eval-env-bar" data-tour="eval-env">
+              <div className="eval-env-controls">
+                <TermSelect
+                  label="Latency"
+                  options={LATENCY_OPTIONS}
+                  value={latencyMs}
+                  onChange={(v) => handleEnvChange(v, nodeCount, txLambda)}
+                />
+                <TermSelect
+                  label="Nodes"
+                  options={NODE_OPTIONS}
+                  value={nodeCount}
+                  onChange={(v) => handleEnvChange(latencyMs, v, txLambda)}
+                />
+                <TermSelect
+                  label="Tx Rate"
+                  options={TX_OPTIONS}
+                  value={txLambda}
+                  onChange={(v) => handleEnvChange(latencyMs, nodeCount, v)}
+                />
               </div>
+              <div className="eval-env-actions">
+                <span className={`eval-mode-badge mono ${isBaseline ? "" : "is-custom"}`}>
+                  {compareUpdating ? "Updating…" : compareDirty ? "Pending Run" : isBaseline ? "Report Baseline" : "Custom vs Baseline"}
+                </span>
+                <TermButton
+                  variant="primary"
+                  className={compareDirty ? "is-guided" : ""}
+                  onClick={runCompareOnly}
+                  disabled={running}
+                >
+                  ▶ Run Compare
+                </TermButton>
+                <TermButton variant="ghost" onClick={resetBaseline} disabled={isBaseline}>
+                  ↺ Reset
+                </TermButton>
+              </div>
+            </div>
 
               {/* 3 Protocol KPI Summary Cards */}
               <div className="eval-kpi-grid">
@@ -799,159 +804,152 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   </div>
                   <CompareSummaryTable rows={compareRows} />
                 </>
-              ) : (
-                <div className="eval-standby-box mono">
-                  <span>
-                    {running
-                      ? "Computing cross-protocol comparison…"
-                      : "Standby · Click Run Suite in 01 Controls or adjust Latency / Nodes / Tx Rate above."}
-                  </span>
-                </div>
-              )}
-            </section>
-          </AnimatedContent>
-        )}
+            ) : (
+              <div className="eval-standby-box mono">
+                <span>
+                  {running
+                    ? "Computing cross-protocol comparison…"
+                    : "Standby · Click Run All in 01 Controls or Run Compare above."}
+                </span>
+              </div>
+            )}
+          </section>
+        </AnimatedContent>
 
         {/* 03 PoW Deep-Dive Sweep */}
-        {showPow && (
-          <AnimatedContent
-            active
-            trigger="mount"
-            distance={36}
-            direction="vertical"
-            duration={0.68}
-            ease="power3.out"
-            initialOpacity={0}
-            delay={0.08}
+        <AnimatedContent
+          active
+          trigger="mount"
+          distance={36}
+          direction="vertical"
+          duration={0.68}
+          ease="power3.out"
+          initialOpacity={0}
+          delay={0.08}
+        >
+          <section
+            className="panel eval-section accent-top-red"
+            aria-labelledby="eval-pow-title"
+            data-tour="eval-pow"
           >
-            <section
-              className="panel eval-section accent-top-red"
-              aria-labelledby="eval-pow-title"
-              data-tour="eval-pow"
-            >
-              <SectionHead
-                n="03"
-                title="PoW · 51% Double-Spend & Latency Forks"
-                id="eval-pow-title"
-                meta={
-                  hasSweeps
-                    ? `7 scenarios · ${completedSeeds} seeds`
-                    : running
-                      ? "Running PoW sweep…"
-                      : "Standby · 25 / 40 / 51 / 67% & 120ms latency"
-                }
-              />
-              {powRows.length > 0 ? (
-                <div className="eval-charts-2col">
-                  <PowAttackChart rows={powRows} />
-                  <PowLatencyChart rows={powRows} />
-                </div>
-              ) : (
-                <div className="eval-standby-box mono">
-                  <span>
-                    {running
-                      ? "Running deterministic SHA-256 PoW sweep…"
-                      : "Standby · 51% double-spend curve (25 / 40 / 51 / 67%) & latency fork amplification."}
-                  </span>
-                </div>
-              )}
-            </section>
-          </AnimatedContent>
-        )}
+            <SectionHead
+              n="03"
+              title="PoW · 51% Double-Spend & Latency Forks"
+              id="eval-pow-title"
+              meta={
+                hasSweeps
+                  ? `7 scenarios · ${completedSeeds} seeds`
+                  : running
+                    ? "Running PoW sweep…"
+                    : "Standby · 25 / 40 / 51 / 67% & 120ms latency"
+              }
+            />
+            {powRows.length > 0 ? (
+              <div className="eval-charts-2col">
+                <PowAttackChart rows={powRows} />
+                <PowLatencyChart rows={powRows} />
+              </div>
+            ) : (
+              <div className="eval-standby-box mono">
+                <span>
+                  {running
+                    ? "Running deterministic SHA-256 PoW sweep…"
+                    : "Standby · 51% double-spend curve (25 / 40 / 51 / 67%) & latency fork amplification."}
+                </span>
+              </div>
+            )}
+          </section>
+        </AnimatedContent>
 
         {/* 04 PoS Deep-Dive Sweep */}
-        {showPos && (
-          <AnimatedContent
-            active
-            trigger="mount"
-            distance={36}
-            direction="vertical"
-            duration={0.68}
-            ease="power3.out"
-            initialOpacity={0}
-            delay={0.14}
+        <AnimatedContent
+          active
+          trigger="mount"
+          distance={36}
+          direction="vertical"
+          duration={0.68}
+          ease="power3.out"
+          initialOpacity={0}
+          delay={0.14}
+        >
+          <section
+            className="panel eval-section accent-top-green"
+            aria-labelledby="eval-pos-title"
+            data-tour="eval-pos"
           >
-            <section
-              className="panel eval-section accent-top-green"
-              aria-labelledby="eval-pos-title"
-              data-tour="eval-pos"
-            >
-              <SectionHead
-                n="04"
-                title="PoS · 1/3 Liveness Cliff & Slashing"
-                id="eval-pos-title"
-                meta={
-                  hasSweeps
-                    ? `6 scenarios · ${completedSeeds} seeds`
-                    : running
-                      ? "Running PoS sweep…"
-                      : "Standby · 1/3 offline cliff & slashing"
-                }
-              />
-              {posRows.length > 0 ? (
-                <div className="eval-charts-2col">
-                  <PosLivenessChart rows={posRows} />
-                  <PosSlashingChart rows={posRows} />
-                </div>
-              ) : (
-                <div className="eval-standby-box mono">
-                  <span>
-                    {running
-                      ? "Running Casper-lite PoS sweep…"
-                      : "Standby · 25% vs 50% offline liveness cliff & slashing vs nothing-at-stake."}
-                  </span>
-                </div>
-              )}
-            </section>
-          </AnimatedContent>
-        )}
+            <SectionHead
+              n="04"
+              title="PoS · 1/3 Liveness Cliff & Slashing"
+              id="eval-pos-title"
+              meta={
+                hasSweeps
+                  ? `6 scenarios · ${completedSeeds} seeds`
+                  : running
+                    ? "Running PoS sweep…"
+                    : "Standby · 1/3 offline cliff & slashing"
+              }
+            />
+            {posRows.length > 0 ? (
+              <div className="eval-charts-2col">
+                <PosLivenessChart rows={posRows} />
+                <PosSlashingChart rows={posRows} />
+              </div>
+            ) : (
+              <div className="eval-standby-box mono">
+                <span>
+                  {running
+                    ? "Running Casper-lite PoS sweep…"
+                    : "Standby · 25% vs 50% offline liveness cliff & slashing vs nothing-at-stake."}
+                </span>
+              </div>
+            )}
+          </section>
+        </AnimatedContent>
 
         {/* 05 PBFT Deep-Dive Sweep */}
-        {showPbft && (
-          <AnimatedContent
-            active
-            trigger="mount"
-            distance={36}
-            direction="vertical"
-            duration={0.68}
-            ease="power3.out"
-            initialOpacity={0}
-            delay={0.2}
+        <AnimatedContent
+          active
+          trigger="mount"
+          distance={36}
+          direction="vertical"
+          duration={0.68}
+          ease="power3.out"
+          initialOpacity={0}
+          delay={0.2}
+        >
+          <section
+            className="panel eval-section accent-top-cyan"
+            aria-labelledby="eval-pbft-title"
+            data-tour="eval-pbft"
           >
-            <section
-              className="panel eval-section accent-top-cyan"
-              aria-labelledby="eval-pbft-title"
-              data-tour="eval-pbft"
-            >
-              <SectionHead
-                n="05"
-                title="PBFT · O(N²) Scaling & 3f+1 Bound"
-                id="eval-pbft-title"
-                meta={
-                  hasSweeps
-                    ? `7 scenarios · ${completedSeeds} seeds`
-                    : running
-                      ? "Running PBFT sweep…"
-                      : "Standby · N = 4..13 scaling & fault recovery"
+            <SectionHead
+              n="05"
+              title="PBFT · O(N²) Scaling & 3f+1 Bound"
+              id="eval-pbft-title"
+              meta={
+                hasSweeps
+                  ? `7 scenarios · ${completedSeeds} seeds`
+                  : running
+                    ? "Running PBFT sweep…"
+                    : "Standby · N = 4..13 scaling & fault recovery"
                 }
-              />
-              {pbftRows.length > 0 ? (
-                <div className="eval-charts-2col">
-                  <PbftScalingChart rows={pbftRows} />
-                  <PbftFaultMatrix rows={pbftRows} />
-                </div>
-              ) : (
-                <div className="eval-standby-box mono">
-                  <span>
-                    {running
-                      ? "Running PBFT scaling & fault sweep…"
-                      : "Standby · O(N²) message scaling (N = 4, 7, 10, 13) & N ≥ 3f+1 fault matrix."}
-                  </span>
-                </div>
-              )}
-            </section>
-          </AnimatedContent>
-        )}
+            />
+            {pbftRows.length > 0 ? (
+              <div className="eval-charts-2col">
+                <PbftScalingChart rows={pbftRows} />
+                <PbftFaultMatrix rows={pbftRows} />
+              </div>
+            ) : (
+              <div className="eval-standby-box mono">
+                <span>
+                  {running
+                    ? "Running PBFT scaling & fault sweep…"
+                    : "Standby · O(N²) message scaling (N = 4, 7, 10, 13) & N ≥ 3f+1 fault matrix."}
+                </span>
+              </div>
+            )}
+          </section>
+        </AnimatedContent>
 
         {/* 06 Reproducibility & Raw CSV Data (collapsible drawer matching PowLab DevDrawer) */}
         <details className="panel dev eval-dev">
@@ -989,7 +987,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             <TermSelect label="Dataset" options={RAW_TABS} value={rawTab} onChange={setRawTab} />
           </div>
 
-          <pre className="log">{activeCsv || "Run Suite to generate deterministic CSV rows."}</pre>
+          <pre className="log">{activeCsv || "Run All to generate deterministic CSV rows."}</pre>
         </details>
 
         <footer className="colophon">

@@ -190,9 +190,9 @@ h3 {
 .app {
   position: relative;
   z-index: 1;
-  max-width: 1640px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 14px 16px 32px;
+  padding: 14px clamp(28px, 4vw, 56px) 36px;
   transition: opacity 0.45s var(--ease);
 }
 .app.intro-hidden {
@@ -1611,8 +1611,9 @@ h3 {
   }
 }
 @media (max-width: 720px) {
-  .app {
-    padding: 16px 14px 30px;
+  .app,
+  .portal-shell {
+    padding: 14px 18px 28px;
   }
   .masthead {
     flex-direction: column;
@@ -2466,9 +2467,9 @@ h3 {
 .portal-shell {
   position: relative;
   z-index: 1;
-  max-width: 1640px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 14px 16px 18px;
+  padding: 14px clamp(28px, 4vw, 56px) 18px;
   transition: opacity 0.42s var(--ease);
 }
 .portal-shell.is-masked {
@@ -2500,9 +2501,9 @@ h3 {
 }
 
 .portal-body {
-  max-width: 1280px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0;
 }
 .portal-hero {
   display: grid;
@@ -2812,12 +2813,80 @@ h3 {
   min-width: 10ch;
   text-align: left;
 }
+.eval-export-btn {
+  min-width: 148px;
+}
 .eval-readout-seeds {
   min-width: 2.2ch;
 }
 .eval-mini-stat {
   min-width: 8.5ch;
   text-align: center;
+}
+
+/* Guided Run CTA pulse when pending parameter changes await execution */
+.tbtn.is-guided {
+  position: relative;
+  overflow: hidden;
+  border-color: #5227ff;
+  background: #5227ff;
+  color: #ffffff;
+  animation: evalGuidePulse 1.9s var(--ease) infinite;
+}
+.tbtn.is-guided:hover:not(:disabled) {
+  background: #4318e8;
+  border-color: #4318e8;
+  opacity: 1;
+}
+:root[data-theme="dark"] .tbtn.is-guided {
+  border-color: #a78bfa;
+  background: #6d28d9;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .tbtn.is-guided:hover:not(:disabled) {
+  background: #7c3aed;
+  border-color: #c4b5fd;
+}
+.tbtn.is-guided::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+  animation: evalGuideSheen 2.2s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes evalGuidePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(82, 39, 255, 0.42), var(--shadow-btn);
+  }
+  55% {
+    box-shadow: 0 0 0 6px rgba(82, 39, 255, 0), var(--shadow-btn);
+  }
+}
+@keyframes evalGuideSheen {
+  0% {
+    transform: translateX(-130%);
+  }
+  55%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tbtn.is-guided,
+  .tbtn.is-guided::after {
+    animation: none;
+  }
+  .tbtn.is-guided::after {
+    display: none;
+  }
 }
 .eval-tooltip-trigger {
   position: relative;
