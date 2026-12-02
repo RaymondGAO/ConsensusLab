@@ -1,7 +1,7 @@
 /**
  * Deterministic cross-protocol benchmark suite for ConsensusLab.
  * Pure TypeScript — shared by the headless CLI (`scripts/bench.ts`) and
- * the interactive browser Compare tab so CLI CSVs and UI charts match identically.
+ * the interactive browser Evaluation Lab so CLI CSVs and UI charts match identically.
  */
 import { PowEngine, type PoWConfig } from "./protocols/pow";
 import { PosEngine, type PosConfig } from "./protocols/pos";
@@ -77,6 +77,22 @@ export interface CompareSummaryRow {
   avgHashes: number;
 }
 
+export interface CompareOptions {
+  latencyMs?: number;
+  nodeCount?: number;
+  txLambda?: number;
+  durationMs?: number;
+  seedOffset?: number;
+}
+
+export const COMPARE_BASELINE: Required<CompareOptions> = {
+  latencyMs: 15,
+  nodeCount: 4,
+  txLambda: 10,
+  durationMs: 6_000,
+  seedOffset: 4000,
+};
+
 function countUserTxs(chain: readonly Block[]): number {
   let total = 0;
   for (const b of chain) {
@@ -92,10 +108,27 @@ function round(n: number, digits = 2): number {
   return Math.round(n * f) / f;
 }
 
+export function rowsToCsv<T extends object>(rows: readonly T[]): string {
+  if (rows.length === 0) return "";
+  const header = Object.keys(rows[0]);
+  const lines = rows.map((r) =>
+    header
+      .map((h) => {
+        const raw = String((r as Record<string, unknown>)[h] ?? "");
+        return raw.includes(",") ? `"${raw.replace(/"/g, '""')}"` : raw;
+      })
+      .join(","),
+  );
+  return [header.join(","), ...lines].join("\n") + "\n";
+}
+
 // ------------------------------------------------------------------ PoW
 
 const POW_HONEST_MS = 8_000;
 const POW_ATTACK_MS = 12_000;
+
+/** Attack shares aligned 1:1 with the interactive PoW Lab selector. */
+export const POW_ATTACK_SHARES = [0.25, 0.4, 0.51, 0.67] as const;
 
 function powConfig(
   seed: number,
@@ -163,44 +196,50 @@ function powRow(
   };
 }
 
+export function runPowBenchmarkSeed(seed: number): PowBenchRow[] {
+  const rows: PowBenchRow[] = [];
+
+  // Honest low & higher difficulty
+  for (const bits of [8, 10]) {
+    const e = new PowEngine(powConfig(seed, bits, 0, 10));
+    e.run(POW_HONEST_MS);
+    rows.push(powRow(e, `pow-honest-${bits}bits`, seed, bits, 10, POW_HONEST_MS, 0));
+  }
+
+  // High network latency (Decker & Wattenhofer fork amplification)
+  {
+    const e = new PowEngine(powConfig(seed, 8, 0, 120));
+    e.run(POW_HONEST_MS);
+    rows.push(powRow(e, "pow-high-latency-8bits", seed, 8, 120, POW_HONEST_MS, 0));
+  }
+
+  // 51% double-spend attack curve (25% vs 40% vs 51% vs 67% attacker hash share)
+  for (const share of POW_ATTACK_SHARES) {
+    const e = new PowEngine(powConfig(seed, 8, share, 10));
+    e.prepareDoubleSpend(3, "bob", 100);
+    e.run(1500); // public payment lands on chain
+    e.setStrategy(3, "withhold");
+    e.run(1500 + POW_ATTACK_MS);
+    rows.push(
+      powRow(
+        e,
+        `pow-attack-${Math.round(share * 100)}pct`,
+        seed,
+        8,
+        10,
+        1500 + POW_ATTACK_MS,
+        share,
+      ),
+    );
+  }
+
+  return rows;
+}
+
 export function runPowBenchmarks(nSeeds: number): PowBenchRow[] {
   const rows: PowBenchRow[] = [];
   for (let i = 0; i < nSeeds; i++) {
-    const seed = 1000 + i;
-
-    // Honest low & higher difficulty
-    for (const bits of [8, 10]) {
-      const e = new PowEngine(powConfig(seed, bits, 0, 10));
-      e.run(POW_HONEST_MS);
-      rows.push(powRow(e, `pow-honest-${bits}bits`, seed, bits, 10, POW_HONEST_MS, 0));
-    }
-
-    // High network latency (Decker & Wattenhofer fork amplification)
-    {
-      const e = new PowEngine(powConfig(seed, 8, 0, 120));
-      e.run(POW_HONEST_MS);
-      rows.push(powRow(e, "pow-high-latency-8bits", seed, 8, 120, POW_HONEST_MS, 0));
-    }
-
-    // 51% double-spend attack curve (40% vs 51% vs 62% attacker hash share)
-    for (const share of [0.4, 0.51, 0.62]) {
-      const e = new PowEngine(powConfig(seed, 8, share, 10));
-      e.prepareDoubleSpend(3, "bob", 100);
-      e.run(1500); // public payment lands on chain
-      e.setStrategy(3, "withhold");
-      e.run(1500 + POW_ATTACK_MS);
-      rows.push(
-        powRow(
-          e,
-          `pow-attack-${Math.round(share * 100)}pct`,
-          seed,
-          8,
-          10,
-          1500 + POW_ATTACK_MS,
-          share,
-        ),
-      );
-    }
+    rows.push(...runPowBenchmarkSeed(1000 + i));
   }
   return rows;
 }
@@ -264,53 +303,59 @@ function posRow(
   };
 }
 
+export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
+  const rows: PosBenchRow[] = [];
+
+  // Honest runs: 2 vs 4 slots per epoch
+  for (const epochSlots of [2, 4]) {
+    const e = new PosEngine(posConfig(seed, { epochSlots }));
+    e.run(POS_DURATION_MS);
+    rows.push(posRow(e, `pos-honest-e${epochSlots}`, seed, epochSlots, POS_DURATION_MS));
+  }
+
+  // Equivocation with slashing ON vs OFF
+  {
+    const e = new PosEngine(posConfig(seed, { slashingEnabled: true }));
+    e.run(1000);
+    e.setStrategy(3, "equivocate");
+    e.run(POS_DURATION_MS);
+    rows.push(posRow(e, "pos-equivocate-slash-on", seed, 4, POS_DURATION_MS));
+  }
+  {
+    const e = new PosEngine(posConfig(seed, { slashingEnabled: false, nothingAtStake: true }));
+    e.run(1000);
+    e.network.partition([
+      [0, 1],
+      [2, 3],
+    ]);
+    e.run(2300);
+    e.network.heal();
+    e.run(POS_DURATION_MS);
+    rows.push(posRow(e, "pos-nothing-at-stake", seed, 4, POS_DURATION_MS));
+  }
+
+  // 1/3 offline liveness threshold: 25% offline (finalizes) vs 50% offline (stalls)
+  {
+    const e = new PosEngine(posConfig(seed));
+    e.setStrategy(3, "crash");
+    e.run(POS_DURATION_MS);
+    rows.push(posRow(e, "pos-offline-25pct", seed, 4, POS_DURATION_MS));
+  }
+  {
+    const e = new PosEngine(posConfig(seed));
+    e.setStrategy(2, "crash");
+    e.setStrategy(3, "crash");
+    e.run(POS_DURATION_MS);
+    rows.push(posRow(e, "pos-offline-50pct", seed, 4, POS_DURATION_MS));
+  }
+
+  return rows;
+}
+
 export function runPosBenchmarks(nSeeds: number): PosBenchRow[] {
   const rows: PosBenchRow[] = [];
   for (let i = 0; i < nSeeds; i++) {
-    const seed = 2000 + i;
-
-    // Honest runs: 2 vs 4 slots per epoch
-    for (const epochSlots of [2, 4]) {
-      const e = new PosEngine(posConfig(seed, { epochSlots }));
-      e.run(POS_DURATION_MS);
-      rows.push(posRow(e, `pos-honest-e${epochSlots}`, seed, epochSlots, POS_DURATION_MS));
-    }
-
-    // Equivocation with slashing ON vs OFF
-    {
-      const e = new PosEngine(posConfig(seed, { slashingEnabled: true }));
-      e.run(1000);
-      e.setStrategy(3, "equivocate");
-      e.run(POS_DURATION_MS);
-      rows.push(posRow(e, "pos-equivocate-slash-on", seed, 4, POS_DURATION_MS));
-    }
-    {
-      const e = new PosEngine(posConfig(seed, { slashingEnabled: false, nothingAtStake: true }));
-      e.run(1000);
-      e.network.partition([
-        [0, 1],
-        [2, 3],
-      ]);
-      e.run(2300);
-      e.network.heal();
-      e.run(POS_DURATION_MS);
-      rows.push(posRow(e, "pos-nothing-at-stake", seed, 4, POS_DURATION_MS));
-    }
-
-    // 1/3 offline liveness threshold: 25% offline (finalizes) vs 50% offline (stalls)
-    {
-      const e = new PosEngine(posConfig(seed));
-      e.setStrategy(3, "crash");
-      e.run(POS_DURATION_MS);
-      rows.push(posRow(e, "pos-offline-25pct", seed, 4, POS_DURATION_MS));
-    }
-    {
-      const e = new PosEngine(posConfig(seed));
-      e.setStrategy(2, "crash");
-      e.setStrategy(3, "crash");
-      e.run(POS_DURATION_MS);
-      rows.push(posRow(e, "pos-offline-50pct", seed, 4, POS_DURATION_MS));
-    }
+    rows.push(...runPosBenchmarkSeed(2000 + i));
   }
   return rows;
 }
@@ -363,56 +408,150 @@ function pbftRow(
   };
 }
 
+export function runPbftBenchmarkSeed(seed: number): PbftBenchRow[] {
+  const rows: PbftBenchRow[] = [];
+
+  // Quadratic O(N^2) message complexity scaling across N = 4, 7, 10, 13
+  for (const n of [4, 7, 10, 13]) {
+    const e = new PbftEngine(pbftConfig(seed, n));
+    e.run(PBFT_DURATION_MS);
+    rows.push(pbftRow(e, `pbft-scale-N${n}`, seed, PBFT_DURATION_MS));
+  }
+
+  // Fault tolerance <= f: crashed primary & equivocating primary
+  {
+    const e = new PbftEngine(pbftConfig(seed, 4));
+    e.setStrategy(0, "crash");
+    e.run(PBFT_DURATION_MS);
+    rows.push(pbftRow(e, "pbft-fault-primary-crash", seed, PBFT_DURATION_MS));
+  }
+  {
+    const e = new PbftEngine(pbftConfig(seed, 4));
+    e.setStrategy(0, "equivocate");
+    e.run(PBFT_DURATION_MS);
+    rows.push(pbftRow(e, "pbft-fault-primary-equivocate", seed, PBFT_DURATION_MS));
+  }
+
+  // Exceeding N >= 3f + 1 bound: f + 1 = 2 crashed replicas in N = 4
+  {
+    const e = new PbftEngine(pbftConfig(seed, 4));
+    e.setStrategy(0, "crash");
+    e.setStrategy(1, "crash");
+    e.run(PBFT_DURATION_MS);
+    rows.push(pbftRow(e, "pbft-fault-exceed-3f1", seed, PBFT_DURATION_MS));
+  }
+
+  return rows;
+}
+
 export function runPbftBenchmarks(nSeeds: number): PbftBenchRow[] {
   const rows: PbftBenchRow[] = [];
   for (let i = 0; i < nSeeds; i++) {
-    const seed = 3000 + i;
-
-    // Quadratic O(N^2) message complexity scaling across N = 4, 7, 10, 13
-    for (const n of [4, 7, 10, 13]) {
-      const e = new PbftEngine(pbftConfig(seed, n));
-      e.run(PBFT_DURATION_MS);
-      rows.push(pbftRow(e, `pbft-scale-N${n}`, seed, PBFT_DURATION_MS));
-    }
-
-    // Fault tolerance <= f: crashed primary & equivocating primary
-    {
-      const e = new PbftEngine(pbftConfig(seed, 4));
-      e.setStrategy(0, "crash");
-      e.run(PBFT_DURATION_MS);
-      rows.push(pbftRow(e, "pbft-fault-primary-crash", seed, PBFT_DURATION_MS));
-    }
-    {
-      const e = new PbftEngine(pbftConfig(seed, 4));
-      e.setStrategy(0, "equivocate");
-      e.run(PBFT_DURATION_MS);
-      rows.push(pbftRow(e, "pbft-fault-primary-equivocate", seed, PBFT_DURATION_MS));
-    }
-
-    // Exceeding N >= 3f + 1 bound: f + 1 = 2 crashed replicas in N = 4
-    {
-      const e = new PbftEngine(pbftConfig(seed, 4));
-      e.setStrategy(0, "crash");
-      e.setStrategy(1, "crash");
-      e.run(PBFT_DURATION_MS);
-      rows.push(pbftRow(e, "pbft-fault-exceed-3f1", seed, PBFT_DURATION_MS));
-    }
+    rows.push(...runPbftBenchmarkSeed(3000 + i));
   }
   return rows;
 }
 
 // ------------------------------------------------------ Unified Compare
 
-/**
- * Run PoW, PoS, and PBFT under identical network latency (15ms), jitter (5ms),
- * node count (4), tx arrival rate (10 tx/s), and virtual duration (6000ms).
- */
-export function runCrossProtocolComparison(nSeeds: number): CompareSummaryRow[] {
-  const DURATION = 6_000;
-  const LATENCY = 15;
-  const JITTER = 5;
-  const TX_LAMBDA = 10;
+export interface CompareSeedSample {
+  pow: { blocks: number; txs: number; finalityMs: number | null; forks: number; reorgs: number; messages: number; hashes: number };
+  pos: { blocks: number; txs: number; finalityMs: number | null; forks: number; reorgs: number; messages: number };
+  pbft: { blocks: number; txs: number; finalityMs: number | null; messages: number };
+}
 
+export function runCrossProtocolSeed(seed: number, opts?: CompareOptions): CompareSeedSample {
+  const latencyMs = opts?.latencyMs ?? COMPARE_BASELINE.latencyMs;
+  const nodeCount = opts?.nodeCount ?? COMPARE_BASELINE.nodeCount;
+  const txLambda = opts?.txLambda ?? COMPARE_BASELINE.txLambda;
+  const durationMs = opts?.durationMs ?? COMPARE_BASELINE.durationMs;
+  const jitterMs = Math.min(5, Math.floor(latencyMs / 3));
+
+  // Scale per-miner rate so total PoW network hashpower stays constant when comparing N nodes
+  const perMinerRate = 4 / nodeCount;
+  const pow = new PowEngine({
+    seed,
+    miners: Array.from({ length: nodeCount }, (_, id) => ({
+      id,
+      hashrate: perMinerRate,
+      address: `miner-${id}`,
+    })),
+    difficultyBits: 9,
+    txLambda,
+    blockReward: 50,
+    maxBlockTx: 25,
+    genesisBalances: { alice: 1000, bob: 1000, carol: 1000 },
+    latencyMs,
+    jitterMs,
+    dropRate: 0,
+  });
+  pow.run(durationMs);
+  const powFin = pow.metrics.statsOf("pow.finality-ms");
+
+  // PoS (N equal validators)
+  const stakeEach = Math.round((100 / nodeCount) * 10) / 10;
+  const pos = new PosEngine(
+    posConfig(seed, {
+      validators: Array.from({ length: nodeCount }, (_, id) => ({
+        id,
+        stake: stakeEach,
+        address: `val-${id}`,
+      })),
+      txLambda,
+      latencyMs,
+      jitterMs,
+      slotMs: 250,
+      epochSlots: 4,
+    }),
+  );
+  pos.run(durationMs + 100);
+  const posFin = pos.metrics.statsOf("pos.finality-ms");
+
+  // PBFT (N replicas)
+  const pbft = new PbftEngine(
+    pbftConfig(seed, nodeCount, {
+      txLambda,
+      latencyMs,
+      jitterMs,
+      proposalIntervalMs: 250,
+      viewChangeTimeoutMs: Math.max(700, latencyMs * 10),
+    }),
+  );
+  pbft.run(durationMs);
+  const pbftFin = pbft.metrics.statsOf("pbft.finality-ms");
+
+  return {
+    pow: {
+      blocks: pow.metrics.get("pow.blocks"),
+      txs: countUserTxs(pow.chainOf(0)),
+      finalityMs: powFin ? powFin.avg : null,
+      forks: pow.metrics.get("pow.forks"),
+      reorgs: pow.metrics.get("pow.reorgs"),
+      messages: pow.metrics.get("net.messages"),
+      hashes: pow.metrics.get("pow.hashes"),
+    },
+    pos: {
+      blocks: pos.metrics.get("pos.blocks"),
+      txs: countUserTxs(pos.chainOf(0)),
+      finalityMs: posFin ? posFin.avg : null,
+      forks: pos.metrics.get("pos.forks"),
+      reorgs: pos.metrics.get("pos.reorgs"),
+      messages: pos.metrics.get("net.messages"),
+    },
+    pbft: {
+      blocks: pbft.metrics.get("pbft.blocks"),
+      txs: countUserTxs(pbft.allBlocks()),
+      finalityMs: pbftFin ? pbftFin.avg : null,
+      messages: pbft.metrics.get("net.messages"),
+    },
+  };
+}
+
+export function summarizeCompareSamples(
+  samples: readonly CompareSeedSample[],
+  durationMs = COMPARE_BASELINE.durationMs,
+): CompareSummaryRow[] {
+  const nSeeds = Math.max(1, samples.length);
   type Acc = {
     blocks: number;
     txs: number;
@@ -438,75 +577,35 @@ export function runCrossProtocolComparison(nSeeds: number): CompareSummaryRow[] 
   const accPos = empty();
   const accPbft = empty();
 
-  for (let i = 0; i < nSeeds; i++) {
-    const seed = 4000 + i;
-
-    // PoW (4 equal miners)
-    const pow = new PowEngine({
-      seed,
-      miners: [0, 1, 2, 3].map((id) => ({ id, hashrate: 1, address: `miner-${id}` })),
-      difficultyBits: 9,
-      txLambda: TX_LAMBDA,
-      blockReward: 50,
-      maxBlockTx: 25,
-      genesisBalances: { alice: 1000, bob: 1000, carol: 1000 },
-      latencyMs: LATENCY,
-      jitterMs: JITTER,
-      dropRate: 0,
-    });
-    pow.run(DURATION);
-    const powFin = pow.metrics.statsOf("pow.finality-ms");
-    accPow.blocks += pow.metrics.get("pow.blocks");
-    accPow.txs += countUserTxs(pow.chainOf(0));
-    if (powFin) {
-      accPow.finalityMs += powFin.avg;
+  for (const s of samples) {
+    accPow.blocks += s.pow.blocks;
+    accPow.txs += s.pow.txs;
+    if (s.pow.finalityMs !== null) {
+      accPow.finalityMs += s.pow.finalityMs;
       accPow.finalitySamples++;
     }
-    accPow.forks += pow.metrics.get("pow.forks");
-    accPow.reorgs += pow.metrics.get("pow.reorgs");
-    accPow.messages += pow.metrics.get("net.messages");
-    accPow.hashes += pow.metrics.get("pow.hashes");
+    accPow.forks += s.pow.forks;
+    accPow.reorgs += s.pow.reorgs;
+    accPow.messages += s.pow.messages;
+    accPow.hashes += s.pow.hashes;
 
-    // PoS (4 equal validators)
-    const pos = new PosEngine(
-      posConfig(seed, {
-        txLambda: TX_LAMBDA,
-        latencyMs: LATENCY,
-        jitterMs: JITTER,
-        slotMs: 250,
-        epochSlots: 4,
-      }),
-    );
-    pos.run(DURATION + 100);
-    const posFin = pos.metrics.statsOf("pos.finality-ms");
-    accPos.blocks += pos.metrics.get("pos.blocks");
-    accPos.txs += countUserTxs(pos.chainOf(0));
-    if (posFin) {
-      accPos.finalityMs += posFin.avg;
+    accPos.blocks += s.pos.blocks;
+    accPos.txs += s.pos.txs;
+    if (s.pos.finalityMs !== null) {
+      accPos.finalityMs += s.pos.finalityMs;
       accPos.finalitySamples++;
     }
-    accPos.forks += pos.metrics.get("pos.forks");
-    accPos.reorgs += pos.metrics.get("pos.reorgs");
-    accPos.messages += pos.metrics.get("net.messages");
+    accPos.forks += s.pos.forks;
+    accPos.reorgs += s.pos.reorgs;
+    accPos.messages += s.pos.messages;
 
-    // PBFT (4 replicas)
-    const pbft = new PbftEngine(
-      pbftConfig(seed, 4, {
-        txLambda: TX_LAMBDA,
-        latencyMs: LATENCY,
-        jitterMs: JITTER,
-        proposalIntervalMs: 250,
-      }),
-    );
-    pbft.run(DURATION);
-    const pbftFin = pbft.metrics.statsOf("pbft.finality-ms");
-    accPbft.blocks += pbft.metrics.get("pbft.blocks");
-    accPbft.txs += countUserTxs(pbft.allBlocks());
-    if (pbftFin) {
-      accPbft.finalityMs += pbftFin.avg;
+    accPbft.blocks += s.pbft.blocks;
+    accPbft.txs += s.pbft.txs;
+    if (s.pbft.finalityMs !== null) {
+      accPbft.finalityMs += s.pbft.finalityMs;
       accPbft.finalitySamples++;
     }
-    accPbft.messages += pbft.metrics.get("net.messages");
+    accPbft.messages += s.pbft.messages;
   }
 
   const summarize = (
@@ -522,10 +621,10 @@ export function runCrossProtocolComparison(nSeeds: number): CompareSummaryRow[] 
       protocol,
       finalityType,
       faultTolerance,
-      seeds: nSeeds,
+      seeds: samples.length,
       avgBlocks: round(avgBlocks, 1),
       avgTxs: round(avgTxs, 1),
-      avgTps: round((avgTxs / DURATION) * 1000, 2),
+      avgTps: round((avgTxs / durationMs) * 1000, 2),
       avgFinalityMs: a.finalitySamples > 0 ? Math.round(a.finalityMs / a.finalitySamples) : 0,
       avgForks: round(a.forks / nSeeds, 1),
       avgReorgs: round(a.reorgs / nSeeds, 1),
@@ -540,4 +639,21 @@ export function runCrossProtocolComparison(nSeeds: number): CompareSummaryRow[] 
     summarize("PoS", "Checkpoint (Casper 2/3 stake)", "<33% stake", accPos),
     summarize("PBFT", "Immediate deterministic", "f < N/3 (N >= 3f+1)", accPbft),
   ];
+}
+
+/**
+ * Run PoW, PoS, and PBFT under identical network latency (default 15ms),
+ * node count (default 4), tx arrival rate (default 10 tx/s), and virtual duration (6000ms).
+ */
+export function runCrossProtocolComparison(
+  nSeeds: number,
+  opts?: CompareOptions,
+): CompareSummaryRow[] {
+  const seedOffset = opts?.seedOffset ?? COMPARE_BASELINE.seedOffset;
+  const durationMs = opts?.durationMs ?? COMPARE_BASELINE.durationMs;
+  const samples: CompareSeedSample[] = [];
+  for (let i = 0; i < nSeeds; i++) {
+    samples.push(runCrossProtocolSeed(seedOffset + i, opts));
+  }
+  return summarizeCompareSamples(samples, durationMs);
 }

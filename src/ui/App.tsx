@@ -7,6 +7,7 @@
  *     PoS (partner slot), PBFT (partner slot), and Cross-Protocol Evaluation.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EvalLab } from "./EvalLab";
 import { Portal, type RouteId } from "./Portal";
 import { PowLab } from "./PowLab";
 import { ColdIntro } from "./components/ColdIntro";
@@ -208,6 +209,12 @@ export default function App() {
             onToggleTheme={toggleTheme}
             onNavigate={navigate}
             skipIntro={false}
+          />
+        ) : route === "eval" ? (
+          <EvalLab
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onNavigate={navigate}
           />
         ) : (
           <PlaceholderLab

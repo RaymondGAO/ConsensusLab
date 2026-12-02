@@ -242,7 +242,10 @@ export function Portal({
                 <div className="portal-eval-left">
                   <div className="portal-card-head">
                     <span className="shead-badge mono">04</span>
-                    <span className="portal-status mono">Preview · Engine Ready</span>
+                    <span className="portal-status mono is-live">
+                      <i className="portal-live-dot" aria-hidden />
+                      Live
+                    </span>
                   </div>
                   <h2 className="portal-card-title">Cross-Protocol Evaluation</h2>
                 </div>
@@ -269,7 +272,7 @@ export function Portal({
                     </span>
                     <span className="mono eval-val">1 rnd</span>
                   </div>
-                  <span className="portal-cta eval-cta">Open Evaluation Preview →</span>
+                  <span className="portal-cta eval-cta">Enter Evaluation Lab →</span>
                 </div>
               </button>
             </AnimatedContent>

@@ -12,16 +12,18 @@ describe("Cross-protocol benchmark suite", () => {
     const rows = runPowBenchmarks(5);
     const lowLat = rows.filter((r) => r.scenario === "pow-honest-8bits");
     const highLat = rows.filter((r) => r.scenario === "pow-high-latency-8bits");
+    const atk25 = rows.filter((r) => r.scenario === "pow-attack-25pct");
     const atk40 = rows.filter((r) => r.scenario === "pow-attack-40pct");
-    const atk62 = rows.filter((r) => r.scenario === "pow-attack-62pct");
+    const atk67 = rows.filter((r) => r.scenario === "pow-attack-67pct");
 
     const avgForkLow = lowLat.reduce((s, r) => s + r.forks, 0) / lowLat.length;
     const avgForkHigh = highLat.reduce((s, r) => s + r.forks, 0) / highLat.length;
     assert.ok(avgForkHigh > avgForkLow, `expected high latency to increase forks (${avgForkHigh} vs ${avgForkLow})`);
 
+    const rate25 = atk25.reduce((s, r) => s + r.doubleSpendSuccess, 0) / atk25.length;
     const rate40 = atk40.reduce((s, r) => s + r.doubleSpendSuccess, 0) / atk40.length;
-    const rate62 = atk62.reduce((s, r) => s + r.doubleSpendSuccess, 0) / atk62.length;
-    assert.ok(rate62 > rate40, `expected 62% attacker (${rate62}) > 40% attacker (${rate40})`);
+    const rate67 = atk67.reduce((s, r) => s + r.doubleSpendSuccess, 0) / atk67.length;
+    assert.ok(rate67 > rate40 && rate67 > rate25, `expected 67% attacker (${rate67}) > 40% (${rate40}) & 25% (${rate25})`);
   });
 
   it("PoS benchmarks confirm slashing, nothing-at-stake, and 1/3 offline liveness threshold", () => {
@@ -53,7 +55,7 @@ describe("Cross-protocol benchmark suite", () => {
     assert.ok(m10 > m4 * 4 && m13 > m10 * 1.4, `expected quadratic scaling: ${m4} -> ${m10} -> ${m13}`);
   });
 
-  it("cross-protocol comparison ranks finality latency and energy accurately", () => {
+  it("cross-protocol comparison ranks finality latency and energy accurately and supports custom parameters", () => {
     const summary = runCrossProtocolComparison(3);
     assert.equal(summary.length, 3);
     const pow = summary.find((s) => s.protocol === "PoW")!;
@@ -69,5 +71,13 @@ describe("Cross-protocol benchmark suite", () => {
     assert.equal(pbft.avgHashes, 0);
     // PBFT has zero forks.
     assert.equal(pbft.avgForks, 0);
+
+    // Custom cross-protocol parameters: N = 7 increases PBFT msgs/block significantly vs N = 4.
+    const scaled = runCrossProtocolComparison(2, { nodeCount: 7, latencyMs: 60, txLambda: 10 });
+    const pbftScaled = scaled.find((s) => s.protocol === "PBFT")!;
+    assert.ok(
+      pbftScaled.avgMsgsPerBlock > pbft.avgMsgsPerBlock * 2,
+      `expected N=7 PBFT msgs/block (${pbftScaled.avgMsgsPerBlock}) > 2x N=4 (${pbft.avgMsgsPerBlock})`,
+    );
   });
 });

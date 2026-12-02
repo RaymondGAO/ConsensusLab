@@ -355,6 +355,12 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Zero-Lag Dismissal**: Clicking `Skip` / close immediately sets `pointer-events: none` on the overlay and fades out cleanly in `180ms` so underlying controls are interactive without perceptible delay.
 - **Structure**: Top mono label + `×` / `Skip` dismiss → bold display title → `<StreamingText />` body explanation → optional compact mono stat strip / checklist → footer hint + primary/danger `TermButton`.
 
+### 7.12 Cross-Protocol Evaluation Lab & Custom SVG Charts (`EvalLab.tsx`, `EvalCharts.tsx`, `benchWorker.ts`)
+- **Off-thread execution**: Run all deterministic multi-seed benchmarks inside `benchWorker.ts` (Web Worker) with granular progress updates and instant `Stop` termination so the UI stays 60fps even at `50 Seeds`.
+- **Seed tiers**: Browser selector offers `3 / 10 / 20 / 50` seeds (default `3` auto-runs on mount for immediate live results; `20` matches `pnpm bench` report baseline; CLI remains uncapped).
+- **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`) with `↺ Reset Baseline` and automatic baseline-delta indicators.
+- **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
+
 ---
 
 ## 8. Copy, Accessibility & Pre-Execution Checklist
