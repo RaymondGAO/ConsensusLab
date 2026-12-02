@@ -125,6 +125,7 @@ interface DocRect {
 interface Props {
   open: boolean;
   onFinish: () => void;
+  steps?: readonly TourStep[];
 }
 
 const WORD_MS = 60;
@@ -132,7 +133,8 @@ const PAD = 10;
 const GAP = 28;
 const GLIDE_MS = 880;
 
-export function OnboardingTour({ open, onFinish }: Props) {
+export function OnboardingTour({ open, onFinish, steps }: Props) {
+  const activeSteps = steps && steps.length > 0 ? steps : TOUR_STEPS;
   const maskId = useId();
   const innerRef = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
@@ -151,7 +153,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
     [],
   );
 
-  const step = TOUR_STEPS[idx];
+  const step = activeSteps[Math.min(idx, activeSteps.length - 1)];
   const isComplete = bodyComplete || instantReveal || reduced;
 
   // Reset when reopened.
@@ -409,14 +411,14 @@ export function OnboardingTour({ open, onFinish }: Props) {
       setBodyComplete(true);
       return;
     }
-    if (idx + 1 >= TOUR_STEPS.length) {
+    if (idx + 1 >= activeSteps.length) {
       finishSmoothly();
     } else {
       setInstantReveal(false);
       setBodyComplete(false);
       setIdx((i) => i + 1);
     }
-  }, [closing, isComplete, idx, finishSmoothly]);
+  }, [closing, isComplete, idx, activeSteps.length, finishSmoothly]);
 
   useEffect(() => {
     if (!open) return;
@@ -530,7 +532,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
             <span className="tour-section mono">{step.section}</span>
             <div className="tour-meta">
               <span className="tour-step mono">
-                {idx + 1} / {TOUR_STEPS.length}
+                {idx + 1} / {activeSteps.length}
               </span>
               <button
                 className="tour-skip"
@@ -569,14 +571,14 @@ export function OnboardingTour({ open, onFinish }: Props) {
 
           <div className="tour-footer">
             <div className="tour-dots" aria-hidden>
-              {TOUR_STEPS.map((s, i) => (
+              {activeSteps.map((s, i) => (
                 <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
               ))}
             </div>
             <span className="tour-hint">
               {!isComplete
                 ? "Click anywhere to reveal all"
-                : idx + 1 === TOUR_STEPS.length
+                : idx + 1 === activeSteps.length
                   ? "Click anywhere to finish"
                   : "Click anywhere to continue"}
             </span>

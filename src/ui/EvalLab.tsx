@@ -1,17 +1,17 @@
 /**
  * ConsensusLab — Interactive Cross-Protocol Evaluation Lab (04):
  *
- *   [ Header: ConsensusLab · Module Switcher · Live Run Readouts · Theme ]
- *   [ 01 Controls: Run / Stop · Export CSV · Seeds (3/10/20/50) · View   ]
- *   [ 02 Cross-Protocol Comparison: Shared Env Bar + KPIs + 2×2 Charts   ]
- *   [ 03 PoW Sweep · 51% Double-Spend (25/40/51/67%) & Latency Forks     ]
- *   [ 04 PoS Sweep · 1/3 Offline Liveness Cliff & Slashing Trade-Off     ]
- *   [ 05 PBFT Sweep · O(N²) Scaling Curve & N ≥ 3f+1 Fault Matrix        ]
- *   [ 06 Reproducibility & Raw CSV Data (collapsible)                    ]
+ *   [ Header: ConsensusLab · Module Switcher · Live Run Readouts · Tour · Theme ]
+ *   [ 01 Controls: Run / Stop · Export CSV · Seeds (3/10/20/50) · View          ]
+ *   [ 02 Cross-Protocol Comparison: Shared Env Bar + KPIs + 2×2 Charts          ]
+ *   [ 03 PoW Sweep · 51% Double-Spend (25/40/51/67%) & Latency Forks            ]
+ *   [ 04 PoS Sweep · 1/3 Offline Liveness Cliff & Slashing Trade-Off            ]
+ *   [ 05 PBFT Sweep · O(N²) Scaling Curve & N ≥ 3f+1 Fault Matrix               ]
+ *   [ 06 Reproducibility & Raw CSV Data (collapsible)                           ]
  *
- * Executes all deterministic simulations inside a dedicated Web Worker so UI
- * transitions stay 60fps even at 50 seeds, producing CSVs bit-identical to
- * `pnpm bench -- --seeds N`.
+ * Opens in a clean standby state with the same Spotlight OnboardingTour as PoW Lab.
+ * All benchmarks run off-thread in a Web Worker with scenario-level progress fed
+ * into a 60fps requestAnimationFrame scaleX progress bar.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -26,8 +26,8 @@ import {
 import type { RouteId } from "./Portal";
 import AnimatedContent from "./components/AnimatedContent";
 import { NumberPopIn } from "./components/NumberPopIn";
+import { OnboardingTour, type TourStep } from "./components/OnboardingTour";
 import { ShapeGrid } from "./components/ShapeGrid";
-import { StreamingText } from "./components/StreamingText";
 import { SectionHead, TermButton, TermSelect } from "./components/Term";
 import {
   CompareBarCard,
@@ -49,6 +49,69 @@ interface Props {
   onToggleTheme: () => void;
   onNavigate: (route: RouteId) => void;
 }
+
+const EVAL_TOUR_STEPS: TourStep[] = [
+  {
+    id: "eval-welcome",
+    section: "Welcome",
+    title: "Cross-Protocol Evaluation Lab",
+    body: "Compare Proof of Work, Casper-lite Proof of Stake, and PBFT side by side on the exact same deterministic simulation kernel. Every chart here is computed live in a background Web Worker and matches the CLI CSV output bit for bit.",
+  },
+  {
+    id: "eval-controls",
+    target: "eval-controls",
+    section: "01 · Controls",
+    title: "Benchmark Controls & Seeds",
+    body: "Click Run Suite to execute all 20 deterministic scenarios across every protocol. Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds to smooth Monte Carlo variance before exporting CSV tables for your report.",
+  },
+  {
+    id: "eval-env",
+    target: "eval-env",
+    section: "02 · Shared Environment",
+    title: "Live Cross-Protocol Sandbox",
+    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). Changing any control re-runs the comparison immediately and highlights percentage deltas against the report baseline.",
+  },
+  {
+    id: "eval-compare",
+    target: "eval-compare",
+    section: "02 · Comparison",
+    title: "Side-by-Side Protocol Metrics",
+    body: "Inspect finality latency, message overhead per block, SHA-256 hash work, and competing forks together. Watch PBFT finalize in one round while its messages grow with N, PoS finalize by 2-epoch checkpoints, and PoW spend real hashpower.",
+  },
+  {
+    id: "eval-pow",
+    target: "eval-pow",
+    section: "03 · PoW Sweep",
+    title: "51% Phase Transition & Latency Forks",
+    accent: "red",
+    body: "Measures PoW double-spend success across the exact same 25%, 40%, 51%, and 67% attacker shares used in PoW Lab, alongside 10ms vs 120ms propagation delay to reproduce latency-driven fork amplification.",
+  },
+  {
+    id: "eval-pos",
+    target: "eval-pos",
+    section: "04 · PoS Sweep",
+    title: "1/3 Liveness Cliff & Slashing",
+    body: "Tests Casper-lite FFG finality as offline stake crosses the 33.3% threshold (25% offline still finalizes; 50% offline stalls safely), and contrasts automatic slashing burn against unpunished nothing-at-stake multi-branch voting.",
+  },
+  {
+    id: "eval-pbft",
+    target: "eval-pbft",
+    section: "05 · PBFT Sweep",
+    title: "O(N²) Scaling & 3f + 1 Fault Bound",
+    body: "Plots measured messages per block across N = 4, 7, 10, and 13 against the quadratic O(N²) theoretical fit, and verifies automatic view-change recovery up to f faults vs safe halting at f + 1 faults with zero safety errors.",
+  },
+  {
+    id: "eval-ready",
+    section: "Try It Yourself",
+    title: "Ready to Run Your First Benchmark",
+    body: "The lab starts in standby so you can explore at your own pace. Here is the best sequence to inspect the full evaluation suite:",
+    checklist: [
+      "Click Run Suite in Controls to compute all 20 scenarios with 3 Seeds (~1.5s).",
+      "In 02 Comparison, raise Nodes to 10 or Latency to 120ms and watch the live baseline deltas.",
+      "Switch to 20 Seeds for report-grade curves, then click Export CSV or open 06 Raw Data.",
+    ],
+  },
+];
 
 const NAV_OPTIONS: { value: RouteId; label: string }[] = [
   { value: "portal", label: "Portal" },
@@ -98,9 +161,6 @@ const RAW_TABS: { value: RawTab; label: string }[] = [
   { value: "pbft", label: "pbft.csv" },
 ];
 
-const GUIDE_BODY =
-  "Every metric on this page is computed live by the same deterministic TypeScript kernel behind PoW, Casper-lite PoS, and PBFT. Tune shared network conditions (Latency, Nodes, Tx Rate) to test cross-protocol trade-offs in real time, or raise Seeds to smooth Monte Carlo variance before exporting report-ready CSVs.";
-
 function downloadText(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -138,35 +198,84 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
   const [running, setRunning] = useState(false);
   const [compareUpdating, setCompareUpdating] = useState(false);
-  const [progressPct, setProgressPct] = useState(0);
-  const [progressLabel, setProgressLabel] = useState("Ready");
+  const [progressVisible, setProgressVisible] = useState(false);
+  const [displayPct, setDisplayPct] = useState(0);
+  const [progressLabel, setProgressLabel] = useState("Standby · Click Run Suite to start");
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
 
   const [rawTab, setRawTab] = useState<RawTab>("compare");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [guideExiting, setGuideExiting] = useState(false);
-  const [guideInstant, setGuideInstant] = useState(false);
-  const [guideDone, setGuideDone] = useState(false);
 
+  // Open Spotlight OnboardingTour on entry (matching PowLab, without auto-running benchmarks).
+  const [tourOpen, setTourOpen] = useState(true);
   const [showMiniBar, setShowMiniBar] = useState(false);
+  const [suppressMiniBar, setSuppressMiniBar] = useState(false);
+
   const controlsRef = useRef<HTMLElement>(null);
   const workerRef = useRef<Worker | null>(null);
   const runIdRef = useRef(0);
+  const hideBarTimerRef = useRef<number | null>(null);
+
+  // Continuous 60fps progress interpolator refs
+  const targetPctRef = useRef(0);
+  const capPctRef = useRef(0);
+  const displayPctRef = useRef(0);
+  const runningRef = useRef(false);
+  runningRef.current = running;
 
   const isBaseline =
     latencyMs === COMPARE_BASELINE.latencyMs &&
     nodeCount === COMPARE_BASELINE.nodeCount &&
     txLambda === COMPARE_BASELINE.txLambda;
 
+  // 60fps continuous smooth progress bar loop (chases worker target + gentle creep toward next step cap)
+  useEffect(() => {
+    if (!progressVisible) return;
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      let cur = displayPctRef.current;
+      const tgt = targetPctRef.current;
+      const cap = capPctRef.current;
+
+      if (cur < tgt) {
+        cur += (tgt - cur) * (1 - Math.exp(-dt * 11));
+        if (tgt - cur < 0.08) cur = tgt;
+      } else if (runningRef.current && cur < cap) {
+        // Gentle sub-milestone glide so heavy SHA-256 steps feel alive without ever overshooting
+        const room = cap - cur;
+        cur += Math.min(room, dt * Math.max(1.4, room * 0.45));
+      }
+
+      cur = Math.max(0, Math.min(100, cur));
+      if (Math.abs(cur - displayPctRef.current) > 0.02) {
+        displayPctRef.current = cur;
+        setDisplayPct(cur);
+      }
+
+      if (runningRef.current || cur < tgt - 0.05) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [progressVisible, running]);
+
   const stopWorker = useCallback(() => {
     if (workerRef.current) {
       workerRef.current.terminate();
       workerRef.current = null;
     }
+    if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
     setRunning(false);
     setCompareUpdating(false);
+    setProgressVisible(false);
     setProgressLabel("Stopped");
   }, []);
 
@@ -176,19 +285,26 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
+      if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
+
       const nextRunId = ++runIdRef.current;
       const runIsBaseline =
         (opts.latencyMs ?? COMPARE_BASELINE.latencyMs) === COMPARE_BASELINE.latencyMs &&
         (opts.nodeCount ?? COMPARE_BASELINE.nodeCount) === COMPARE_BASELINE.nodeCount &&
         (opts.txLambda ?? COMPARE_BASELINE.txLambda) === COMPARE_BASELINE.txLambda;
 
+      displayPctRef.current = 0;
+      targetPctRef.current = 3;
+      capPctRef.current = mode === "compare-only" ? 28 : 12;
+      setDisplayPct(0);
+      setProgressVisible(true);
       setRunning(true);
+      setSuppressMiniBar(false);
       if (mode === "compare-only") setCompareUpdating(true);
-      setProgressPct(4);
       setProgressLabel(
         mode === "compare-only"
           ? `Running custom comparison (${nSeeds} seeds)…`
-          : `Starting ${nSeeds}-seed benchmark suite…`,
+          : `Running ${nSeeds}-seed benchmark suite…`,
       );
 
       const worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
@@ -201,7 +317,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         if (msg.runId !== runIdRef.current) return;
 
         if (msg.type === "progress") {
-          setProgressPct(msg.pct);
+          targetPctRef.current = Math.max(targetPctRef.current, msg.pct);
+          capPctRef.current = Math.max(capPctRef.current, msg.stepCap);
           setProgressLabel(msg.label);
         } else if (msg.type === "compare-ready") {
           setCompareRows(msg.compare);
@@ -215,7 +332,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             if (msg.pbft) setPbftRows(msg.pbft);
             setCompletedSeeds(nSeeds);
           }
-          setProgressPct(100);
+          targetPctRef.current = 100;
+          capPctRef.current = 100;
           setLastElapsedMs(msg.elapsedMs);
           setProgressLabel(
             msg.mode === "compare-only"
@@ -226,6 +344,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           setCompareUpdating(false);
           worker.terminate();
           if (workerRef.current === worker) workerRef.current = null;
+          hideBarTimerRef.current = window.setTimeout(() => {
+            setProgressVisible(false);
+          }, 420);
         }
       };
 
@@ -233,6 +354,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         if (runIdRef.current === nextRunId) {
           setRunning(false);
           setCompareUpdating(false);
+          setProgressVisible(false);
           setProgressLabel("Worker error — click Run Suite to retry");
         }
       };
@@ -248,37 +370,49 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     [],
   );
 
-  // Initial fast 3-seed run on mount so the Evaluation Lab opens with real live data immediately.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-    launchWorker("full", 3, {
-      latencyMs: COMPARE_BASELINE.latencyMs,
-      nodeCount: COMPARE_BASELINE.nodeCount,
-      txLambda: COMPARE_BASELINE.txLambda,
-    });
     return () => {
       if (workerRef.current) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
+      if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
     };
-  }, [launchWorker]);
+  }, []);
 
-  // Show floating MiniBar when 01 Controls scrolls out of view (matching PowLab).
+  // Show floating MiniBar when 01 Controls scrolls out of view (suppressed during tour).
   useEffect(() => {
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
-      ([entry]) => setShowMiniBar(!entry.isIntersecting),
+      ([entry]) => {
+        setShowMiniBar(!entry.isIntersecting);
+        if (entry.isIntersecting) setSuppressMiniBar(false);
+      },
       { threshold: 0.05 },
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
+  const finishTour = useCallback(() => {
+    if (window.scrollY > 20) setSuppressMiniBar(true);
+    setTourOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const openTour = () => {
+    setView("all");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTourOpen(true);
+  };
+
   const handleSeedsChange = (nextSeeds: number) => {
     setSeeds(nextSeeds);
-    launchWorker("full", nextSeeds, { latencyMs, nodeCount, txLambda });
+    if (completedSeeds > 0 || running) {
+      launchWorker("full", nextSeeds, { latencyMs, nodeCount, txLambda });
+    }
   };
 
   const handleViewChange = (nextView: EvalView) => {
@@ -328,36 +462,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1600);
   };
 
-  const closeGuide = useCallback(() => {
-    setGuideExiting(true);
-    window.setTimeout(() => {
-      setGuideOpen(false);
-      setGuideExiting(false);
-      setGuideInstant(false);
-      setGuideDone(false);
-    }, 180);
-  }, []);
-
-  useEffect(() => {
-    if (!guideOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeGuide();
-      } else if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        if (!guideDone && !guideInstant) {
-          setGuideInstant(true);
-          setGuideDone(true);
-        } else {
-          closeGuide();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [guideOpen, guideDone, guideInstant, closeGuide]);
-
   const baselineMap = useMemo(() => {
     const m = new Map<CompareSummaryRow["protocol"], CompareSummaryRow>();
     for (const r of baselineCompare) m.set(r.protocol, r);
@@ -381,6 +485,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const showPbft = view === "all" || view === "pbft";
   const hasSweeps = powRows.length > 0 && posRows.length > 0 && pbftRows.length > 0;
   const cliCmd = `pnpm bench -- --seeds ${seeds}`;
+  const roundedPct = Math.round(displayPct);
 
   return (
     <>
@@ -410,7 +515,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
       {/* Floating MiniBar when 01 Controls scrolls out of view */}
       <div
-        className={`mini-bar ${showMiniBar ? "visible" : ""}`}
+        className={`mini-bar ${showMiniBar && !suppressMiniBar && !tourOpen ? "visible" : ""}`}
         role="toolbar"
         aria-label="Quick evaluation controls"
       >
@@ -428,7 +533,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat mono">
-          {running ? `${progressPct}%` : `${seeds} seeds`}
+          {running ? `${roundedPct}%` : `${seeds} seeds`}
         </span>
         <TermButton variant="ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
           ↑ Controls
@@ -476,15 +581,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               </div>
             </dl>
             <div className="mast-actions">
-              <TermButton
-                variant="ghost"
-                onClick={() => {
-                  setGuideInstant(false);
-                  setGuideDone(false);
-                  setGuideOpen(true);
-                }}
-              >
-                ? Guide
+              <TermButton variant="ghost" onClick={openTour}>
+                ? Tour
               </TermButton>
               <TermButton variant="ghost" onClick={onToggleTheme}>
                 {theme === "light" ? "◐ Dark" : "◑ Light"}
@@ -494,12 +592,17 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </header>
 
         {/* 01 Benchmark Controls */}
-        <section ref={controlsRef} className="panel controls eval-controls" aria-labelledby="eval-ctrl-title">
+        <section
+          ref={controlsRef}
+          className="panel controls eval-controls"
+          aria-labelledby="eval-ctrl-title"
+          data-tour="eval-controls"
+        >
           <SectionHead
             n="01"
             title="Benchmark Controls"
             id="eval-ctrl-title"
-            meta={running ? `${progressLabel} (${progressPct}%)` : progressLabel}
+            meta={running ? `${progressLabel} (${roundedPct}%)` : progressLabel}
           />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Benchmark actions">
@@ -535,8 +638,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             </div>
           </div>
 
-          <div className={`eval-progress-track ${running ? "is-active" : ""}`} aria-hidden>
-            <div className="eval-progress-fill" style={{ width: `${progressPct}%` }} />
+          <div className={`eval-progress-track ${progressVisible ? "is-active" : ""}`} aria-hidden>
+            <div
+              className="eval-progress-fill"
+              style={{ transform: `scaleX(${(displayPct / 100).toFixed(4)})` }}
+            />
           </div>
         </section>
 
@@ -554,6 +660,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             <section
               className={`panel eval-section ${compareUpdating ? "is-updating" : ""}`}
               aria-labelledby="eval-compare-title"
+              data-tour="eval-compare"
             >
               <SectionHead
                 n="02"
@@ -569,7 +676,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               />
 
               {/* Shared Environment Controls — interactive live sandbox */}
-              <div className="eval-env-bar">
+              <div className="eval-env-bar" data-tour="eval-env">
                 <div className="eval-env-controls">
                   <TermSelect
                     label="Latency"
@@ -605,7 +712,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 {compareCards.map(({ row, accent, tag }) => (
                   <div key={tag} className={`eval-kpi-card accent-${accent}`}>
                     <div className="eval-kpi-top">
-                      <strong className="eval-kpi-name">{row?.protocol ?? "—"}</strong>
+                      <strong className="eval-kpi-name">
+                        {row?.protocol ?? (accent === "red" ? "PoW" : accent === "green" ? "PoS" : "PBFT")}
+                      </strong>
                       <span className="eval-kpi-tag mono">{tag}</span>
                     </div>
                     <dl className="eval-kpi-metrics mono">
@@ -638,66 +747,75 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 ))}
               </div>
 
-              {/* 2×2 Comparative SVG Bar Charts */}
-              {compareRows.length === 3 && (
-                <div className="eval-charts-2x2">
-                  <CompareBarCard
-                    title="Finality Latency"
-                    unit="ms · lower is faster"
-                    lowerIsBetter
-                    items={compareRows.map((r) => ({
-                      protocol: r.protocol,
-                      value: r.avgFinalityMs,
-                      label: `${r.avgFinalityMs}ms`,
-                      delta: !isBaseline
-                        ? formatDelta(r.avgFinalityMs, baselineMap.get(r.protocol)?.avgFinalityMs)
-                        : null,
-                      accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
-                    }))}
-                  />
-                  <CompareBarCard
-                    title="Message Overhead"
-                    unit="msgs / block · lower is leaner"
-                    lowerIsBetter
-                    items={compareRows.map((r) => ({
-                      protocol: r.protocol,
-                      value: r.avgMsgsPerBlock,
-                      label: `${r.avgMsgsPerBlock.toFixed(1)}`,
-                      delta: !isBaseline
-                        ? formatDelta(r.avgMsgsPerBlock, baselineMap.get(r.protocol)?.avgMsgsPerBlock)
-                        : null,
-                      accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
-                    }))}
-                  />
-                  <CompareBarCard
-                    title="Hash Work / Energy Proxy"
-                    unit="SHA-256 hashes · lower is greener"
-                    lowerIsBetter
-                    items={compareRows.map((r) => ({
-                      protocol: r.protocol,
-                      value: r.avgHashes,
-                      label: r.avgHashes.toLocaleString("en-US"),
-                      accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
-                    }))}
-                  />
-                  <CompareBarCard
-                    title="Competing Forks"
-                    unit="avg forks / run"
-                    lowerIsBetter
-                    items={compareRows.map((r) => ({
-                      protocol: r.protocol,
-                      value: r.avgForks,
-                      label: `${r.avgForks.toFixed(1)}`,
-                      delta: !isBaseline
-                        ? formatDelta(r.avgForks, baselineMap.get(r.protocol)?.avgForks)
-                        : null,
-                      accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
-                    }))}
-                  />
+              {/* 2×2 Comparative SVG Bar Charts or clean Standby state */}
+              {compareRows.length === 3 ? (
+                <>
+                  <div className="eval-charts-2x2">
+                    <CompareBarCard
+                      title="Finality Latency"
+                      unit="ms · lower is faster"
+                      lowerIsBetter
+                      items={compareRows.map((r) => ({
+                        protocol: r.protocol,
+                        value: r.avgFinalityMs,
+                        label: `${r.avgFinalityMs}ms`,
+                        delta: !isBaseline
+                          ? formatDelta(r.avgFinalityMs, baselineMap.get(r.protocol)?.avgFinalityMs)
+                          : null,
+                        accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
+                      }))}
+                    />
+                    <CompareBarCard
+                      title="Message Overhead"
+                      unit="msgs / block · lower is leaner"
+                      lowerIsBetter
+                      items={compareRows.map((r) => ({
+                        protocol: r.protocol,
+                        value: r.avgMsgsPerBlock,
+                        label: `${r.avgMsgsPerBlock.toFixed(1)}`,
+                        delta: !isBaseline
+                          ? formatDelta(r.avgMsgsPerBlock, baselineMap.get(r.protocol)?.avgMsgsPerBlock)
+                          : null,
+                        accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
+                      }))}
+                    />
+                    <CompareBarCard
+                      title="Hash Work / Energy Proxy"
+                      unit="SHA-256 hashes · lower is greener"
+                      lowerIsBetter
+                      items={compareRows.map((r) => ({
+                        protocol: r.protocol,
+                        value: r.avgHashes,
+                        label: r.avgHashes.toLocaleString("en-US"),
+                        accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
+                      }))}
+                    />
+                    <CompareBarCard
+                      title="Competing Forks"
+                      unit="avg forks / run"
+                      lowerIsBetter
+                      items={compareRows.map((r) => ({
+                        protocol: r.protocol,
+                        value: r.avgForks,
+                        label: `${r.avgForks.toFixed(1)}`,
+                        delta: !isBaseline
+                          ? formatDelta(r.avgForks, baselineMap.get(r.protocol)?.avgForks)
+                          : null,
+                        accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
+                      }))}
+                    />
+                  </div>
+                  <CompareSummaryTable rows={compareRows} />
+                </>
+              ) : (
+                <div className="eval-standby-box mono">
+                  <span>
+                    {running
+                      ? "Computing cross-protocol comparison…"
+                      : "Standby · Click Run Suite in 01 Controls or adjust Latency / Nodes / Tx Rate above."}
+                  </span>
                 </div>
               )}
-
-              {compareRows.length === 3 && <CompareSummaryTable rows={compareRows} />}
             </section>
           </AnimatedContent>
         )}
@@ -714,12 +832,22 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             initialOpacity={0}
             delay={0.08}
           >
-            <section className="panel eval-section accent-top-red" aria-labelledby="eval-pow-title">
+            <section
+              className="panel eval-section accent-top-red"
+              aria-labelledby="eval-pow-title"
+              data-tour="eval-pow"
+            >
               <SectionHead
                 n="03"
                 title="PoW · 51% Double-Spend & Latency Forks"
                 id="eval-pow-title"
-                meta={hasSweeps ? `7 scenarios · ${completedSeeds} seeds` : "Running PoW sweep…"}
+                meta={
+                  hasSweeps
+                    ? `7 scenarios · ${completedSeeds} seeds`
+                    : running
+                      ? "Running PoW sweep…"
+                      : "Standby · 25 / 40 / 51 / 67% & 120ms latency"
+                }
               />
               {powRows.length > 0 ? (
                 <div className="eval-charts-2col">
@@ -727,7 +855,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   <PowLatencyChart rows={powRows} />
                 </div>
               ) : (
-                <p className="eval-loading mono">Computing deterministic SHA-256 PoW benchmarks…</p>
+                <div className="eval-standby-box mono">
+                  <span>
+                    {running
+                      ? "Running deterministic SHA-256 PoW sweep…"
+                      : "Standby · 51% double-spend curve (25 / 40 / 51 / 67%) & latency fork amplification."}
+                  </span>
+                </div>
               )}
             </section>
           </AnimatedContent>
@@ -745,12 +879,22 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             initialOpacity={0}
             delay={0.14}
           >
-            <section className="panel eval-section accent-top-green" aria-labelledby="eval-pos-title">
+            <section
+              className="panel eval-section accent-top-green"
+              aria-labelledby="eval-pos-title"
+              data-tour="eval-pos"
+            >
               <SectionHead
                 n="04"
                 title="PoS · 1/3 Liveness Cliff & Slashing"
                 id="eval-pos-title"
-                meta={hasSweeps ? `6 scenarios · ${completedSeeds} seeds` : "Running PoS sweep…"}
+                meta={
+                  hasSweeps
+                    ? `6 scenarios · ${completedSeeds} seeds`
+                    : running
+                      ? "Running PoS sweep…"
+                      : "Standby · 1/3 offline cliff & slashing"
+                }
               />
               {posRows.length > 0 ? (
                 <div className="eval-charts-2col">
@@ -758,7 +902,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   <PosSlashingChart rows={posRows} />
                 </div>
               ) : (
-                <p className="eval-loading mono">Computing Casper-lite PoS benchmarks…</p>
+                <div className="eval-standby-box mono">
+                  <span>
+                    {running
+                      ? "Running Casper-lite PoS sweep…"
+                      : "Standby · 25% vs 50% offline liveness cliff & slashing vs nothing-at-stake."}
+                  </span>
+                </div>
               )}
             </section>
           </AnimatedContent>
@@ -776,12 +926,22 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             initialOpacity={0}
             delay={0.2}
           >
-            <section className="panel eval-section accent-top-cyan" aria-labelledby="eval-pbft-title">
+            <section
+              className="panel eval-section accent-top-cyan"
+              aria-labelledby="eval-pbft-title"
+              data-tour="eval-pbft"
+            >
               <SectionHead
                 n="05"
                 title="PBFT · O(N²) Scaling & 3f+1 Bound"
                 id="eval-pbft-title"
-                meta={hasSweeps ? `7 scenarios · ${completedSeeds} seeds` : "Running PBFT sweep…"}
+                meta={
+                  hasSweeps
+                    ? `7 scenarios · ${completedSeeds} seeds`
+                    : running
+                      ? "Running PBFT sweep…"
+                      : "Standby · N = 4..13 scaling & fault recovery"
+                }
               />
               {pbftRows.length > 0 ? (
                 <div className="eval-charts-2col">
@@ -789,7 +949,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   <PbftFaultMatrix rows={pbftRows} />
                 </div>
               ) : (
-                <p className="eval-loading mono">Computing PBFT scaling &amp; fault benchmarks…</p>
+                <div className="eval-standby-box mono">
+                  <span>
+                    {running
+                      ? "Running PBFT scaling & fault sweep…"
+                      : "Standby · O(N²) message scaling (N = 4, 7, 10, 13) & N ≥ 3f+1 fault matrix."}
+                  </span>
+                </div>
               )}
             </section>
           </AnimatedContent>
@@ -799,7 +965,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         <details className="panel dev eval-dev">
           <summary>
             06 · Reproducibility &amp; Raw CSV Data (CLI parity ·{" "}
-            {lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "pending"})
+            {lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "standby"})
           </summary>
 
           <div className="eval-repro-bar">
@@ -831,7 +997,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             <TermSelect label="Dataset" options={RAW_TABS} value={rawTab} onChange={setRawTab} />
           </div>
 
-          <pre className="log">{activeCsv || "No rows computed yet."}</pre>
+          <pre className="log">{activeCsv || "Run Suite to generate deterministic CSV rows."}</pre>
         </details>
 
         <footer className="colophon">
@@ -840,64 +1006,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </footer>
       </div>
 
-      {/* Unified Sharp Modern Tech Guide Modal (StreamingText + 52px rising cardEnter + 180ms Skip) */}
-      {guideOpen && (
-        <div
-          className={`reversal-overlay ${guideExiting ? "is-exiting" : ""}`}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="eval-guide-title"
-          onClick={closeGuide}
-        >
-          <div className="reversal-backdrop" aria-hidden />
-          <article
-            className="reversal-card eval-guide-card"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!guideDone && !guideInstant) {
-                setGuideInstant(true);
-                setGuideDone(true);
-              }
-            }}
-          >
-            <div className="tour-card-top">
-              <span className="tour-section mono">04 · EVALUATION METHODOLOGY</span>
-              <button
-                type="button"
-                className="tour-skip"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeGuide();
-                }}
-                aria-label="Close guide"
-              >
-                ×
-              </button>
-            </div>
-            <h2 id="eval-guide-title" className="eval-guide-title">
-              Deterministic Cross-Protocol Evaluation
-            </h2>
-            <p className="reversal-card-body">
-              <StreamingText
-                text={GUIDE_BODY}
-                active={guideOpen && !guideExiting}
-                delayMs={120}
-                gapMs={36}
-                instant={guideInstant}
-                onComplete={() => setGuideDone(true)}
-              />
-            </p>
-            <div className="reversal-card-foot">
-              <span className="tour-hint mono">
-                {guideDone || guideInstant ? "Press Esc or click outside to close" : "Click card to reveal all"}
-              </span>
-              <TermButton variant="primary" onClick={closeGuide}>
-                Got It
-              </TermButton>
-            </div>
-          </article>
-        </div>
-      )}
+      {/* Unified Spotlight OnboardingTour matching PowLab 1:1 */}
+      <OnboardingTour open={tourOpen} onFinish={finishTour} steps={EVAL_TOUR_STEPS} />
     </>
   );
 }

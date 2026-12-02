@@ -196,21 +196,28 @@ function powRow(
   };
 }
 
-export function runPowBenchmarkSeed(seed: number): PowBenchRow[] {
+export function runPowBenchmarkSeed(
+  seed: number,
+  onStep?: (scenario: string) => void,
+): PowBenchRow[] {
   const rows: PowBenchRow[] = [];
 
   // Honest low & higher difficulty
   for (const bits of [8, 10]) {
     const e = new PowEngine(powConfig(seed, bits, 0, 10));
     e.run(POW_HONEST_MS);
-    rows.push(powRow(e, `pow-honest-${bits}bits`, seed, bits, 10, POW_HONEST_MS, 0));
+    const id = `pow-honest-${bits}bits`;
+    rows.push(powRow(e, id, seed, bits, 10, POW_HONEST_MS, 0));
+    onStep?.(id);
   }
 
   // High network latency (Decker & Wattenhofer fork amplification)
   {
     const e = new PowEngine(powConfig(seed, 8, 0, 120));
     e.run(POW_HONEST_MS);
-    rows.push(powRow(e, "pow-high-latency-8bits", seed, 8, 120, POW_HONEST_MS, 0));
+    const id = "pow-high-latency-8bits";
+    rows.push(powRow(e, id, seed, 8, 120, POW_HONEST_MS, 0));
+    onStep?.(id);
   }
 
   // 51% double-spend attack curve (25% vs 40% vs 51% vs 67% attacker hash share)
@@ -220,17 +227,9 @@ export function runPowBenchmarkSeed(seed: number): PowBenchRow[] {
     e.run(1500); // public payment lands on chain
     e.setStrategy(3, "withhold");
     e.run(1500 + POW_ATTACK_MS);
-    rows.push(
-      powRow(
-        e,
-        `pow-attack-${Math.round(share * 100)}pct`,
-        seed,
-        8,
-        10,
-        1500 + POW_ATTACK_MS,
-        share,
-      ),
-    );
+    const id = `pow-attack-${Math.round(share * 100)}pct`;
+    rows.push(powRow(e, id, seed, 8, 10, 1500 + POW_ATTACK_MS, share));
+    onStep?.(id);
   }
 
   return rows;
@@ -303,14 +302,19 @@ function posRow(
   };
 }
 
-export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
+export function runPosBenchmarkSeed(
+  seed: number,
+  onStep?: (scenario: string) => void,
+): PosBenchRow[] {
   const rows: PosBenchRow[] = [];
 
   // Honest runs: 2 vs 4 slots per epoch
   for (const epochSlots of [2, 4]) {
     const e = new PosEngine(posConfig(seed, { epochSlots }));
     e.run(POS_DURATION_MS);
-    rows.push(posRow(e, `pos-honest-e${epochSlots}`, seed, epochSlots, POS_DURATION_MS));
+    const id = `pos-honest-e${epochSlots}`;
+    rows.push(posRow(e, id, seed, epochSlots, POS_DURATION_MS));
+    onStep?.(id);
   }
 
   // Equivocation with slashing ON vs OFF
@@ -320,6 +324,7 @@ export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
     e.setStrategy(3, "equivocate");
     e.run(POS_DURATION_MS);
     rows.push(posRow(e, "pos-equivocate-slash-on", seed, 4, POS_DURATION_MS));
+    onStep?.("pos-equivocate-slash-on");
   }
   {
     const e = new PosEngine(posConfig(seed, { slashingEnabled: false, nothingAtStake: true }));
@@ -332,6 +337,7 @@ export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
     e.network.heal();
     e.run(POS_DURATION_MS);
     rows.push(posRow(e, "pos-nothing-at-stake", seed, 4, POS_DURATION_MS));
+    onStep?.("pos-nothing-at-stake");
   }
 
   // 1/3 offline liveness threshold: 25% offline (finalizes) vs 50% offline (stalls)
@@ -340,6 +346,7 @@ export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
     e.setStrategy(3, "crash");
     e.run(POS_DURATION_MS);
     rows.push(posRow(e, "pos-offline-25pct", seed, 4, POS_DURATION_MS));
+    onStep?.("pos-offline-25pct");
   }
   {
     const e = new PosEngine(posConfig(seed));
@@ -347,6 +354,7 @@ export function runPosBenchmarkSeed(seed: number): PosBenchRow[] {
     e.setStrategy(3, "crash");
     e.run(POS_DURATION_MS);
     rows.push(posRow(e, "pos-offline-50pct", seed, 4, POS_DURATION_MS));
+    onStep?.("pos-offline-50pct");
   }
 
   return rows;
@@ -408,14 +416,19 @@ function pbftRow(
   };
 }
 
-export function runPbftBenchmarkSeed(seed: number): PbftBenchRow[] {
+export function runPbftBenchmarkSeed(
+  seed: number,
+  onStep?: (scenario: string) => void,
+): PbftBenchRow[] {
   const rows: PbftBenchRow[] = [];
 
   // Quadratic O(N^2) message complexity scaling across N = 4, 7, 10, 13
   for (const n of [4, 7, 10, 13]) {
     const e = new PbftEngine(pbftConfig(seed, n));
     e.run(PBFT_DURATION_MS);
-    rows.push(pbftRow(e, `pbft-scale-N${n}`, seed, PBFT_DURATION_MS));
+    const id = `pbft-scale-N${n}`;
+    rows.push(pbftRow(e, id, seed, PBFT_DURATION_MS));
+    onStep?.(id);
   }
 
   // Fault tolerance <= f: crashed primary & equivocating primary
@@ -424,12 +437,14 @@ export function runPbftBenchmarkSeed(seed: number): PbftBenchRow[] {
     e.setStrategy(0, "crash");
     e.run(PBFT_DURATION_MS);
     rows.push(pbftRow(e, "pbft-fault-primary-crash", seed, PBFT_DURATION_MS));
+    onStep?.("pbft-fault-primary-crash");
   }
   {
     const e = new PbftEngine(pbftConfig(seed, 4));
     e.setStrategy(0, "equivocate");
     e.run(PBFT_DURATION_MS);
     rows.push(pbftRow(e, "pbft-fault-primary-equivocate", seed, PBFT_DURATION_MS));
+    onStep?.("pbft-fault-primary-equivocate");
   }
 
   // Exceeding N >= 3f + 1 bound: f + 1 = 2 crashed replicas in N = 4
@@ -439,6 +454,7 @@ export function runPbftBenchmarkSeed(seed: number): PbftBenchRow[] {
     e.setStrategy(1, "crash");
     e.run(PBFT_DURATION_MS);
     rows.push(pbftRow(e, "pbft-fault-exceed-3f1", seed, PBFT_DURATION_MS));
+    onStep?.("pbft-fault-exceed-3f1");
   }
 
   return rows;

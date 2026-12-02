@@ -2813,14 +2813,20 @@ h3 {
   height: 3px;
   background: transparent;
   overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.28s var(--ease);
 }
 .eval-progress-track.is-active {
   background: var(--surface-2);
+  opacity: 1;
 }
 .eval-progress-fill {
+  width: 100%;
   height: 100%;
   background: #5227ff;
-  transition: width 0.24s var(--ease);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
 }
 :root[data-theme="dark"] .eval-progress-fill {
   background: #a78bfa;
@@ -3285,10 +3291,13 @@ h3 {
   background: var(--red-soft);
 }
 
-.eval-loading {
-  margin: 8px 0;
+.eval-standby-box {
+  padding: 20px 16px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-mid);
   font-size: var(--text-meta);
   color: var(--ink-2);
+  text-align: center;
 }
 
 .eval-dev {

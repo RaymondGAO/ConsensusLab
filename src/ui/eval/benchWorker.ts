@@ -1,6 +1,7 @@
 /**
  * Dedicated Web Worker for running the deterministic ConsensusLab benchmark suite
- * off the main UI thread so 60fps animations remain completely smooth even at 50 seeds.
+ * off the main UI thread with fine-grained scenario-level progress reporting so
+ * the UI's 60fps progress bar advances smoothly and continuously even at 50 seeds.
  */
 import {
   COMPARE_BASELINE,
@@ -29,6 +30,7 @@ export type BenchWorkerMessage =
       type: "progress";
       runId: number;
       pct: number;
+      stepCap: number;
       label: string;
     }
   | {
@@ -57,11 +59,13 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     const samples: CompareSeedSample[] = [];
     for (let i = 0; i < seeds; i++) {
       samples.push(runCrossProtocolSeed(seedOffset + i, compareOpts));
-      const pct = Math.round(((i + 1) / seeds) * 100);
+      const pct = ((i + 1) / seeds) * 100;
+      const stepCap = Math.min(99, ((i + 1.85) / seeds) * 100);
       self.postMessage({
         type: "progress",
         runId,
         pct,
+        stepCap,
         label: `Cross-protocol comparison · seed ${i + 1}/${seeds}`,
       } satisfies BenchWorkerMessage);
     }
@@ -76,15 +80,18 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     return;
   }
 
-  // Full suite: run fast Compare -> PoS -> PBFT first, then PoW (heaviest SHA-256 work)
-  // Weights mirror real CPU time so the progress bar moves smoothly without stalling.
+  // CPU-weighted progress budget: Compare 14% · PoS 8% · PBFT 10% · PoW 68%
   const compareSamples: CompareSeedSample[] = [];
+  const compareSpan = 14;
   for (let i = 0; i < seeds; i++) {
     compareSamples.push(runCrossProtocolSeed(seedOffset + i, compareOpts));
+    const pct = ((i + 1) / seeds) * compareSpan;
+    const stepCap = Math.min(compareSpan, pct + (compareSpan / seeds) * 0.85);
     self.postMessage({
       type: "progress",
       runId,
-      pct: Math.round(((i + 1) / seeds) * 16),
+      pct,
+      stepCap,
       label: `Cross-protocol baseline · seed ${i + 1}/${seeds}`,
     } satisfies BenchWorkerMessage);
   }
@@ -95,37 +102,73 @@ self.onmessage = (event: MessageEvent<BenchWorkerRequest>) => {
     compare,
   } satisfies BenchWorkerMessage);
 
+  // PoS: 6 scenarios per seed (14% -> 22%)
   const posRows: PosBenchRow[] = [];
+  const posBase = 14;
+  const posSpan = 8;
+  const posTotalSteps = seeds * 6;
+  let posStep = 0;
   for (let i = 0; i < seeds; i++) {
-    posRows.push(...runPosBenchmarkSeed(2000 + i));
-    self.postMessage({
-      type: "progress",
-      runId,
-      pct: 16 + Math.round(((i + 1) / seeds) * 10),
-      label: `PoS Casper-lite sweep · seed ${i + 1}/${seeds}`,
-    } satisfies BenchWorkerMessage);
+    posRows.push(
+      ...runPosBenchmarkSeed(2000 + i, () => {
+        posStep += 1;
+        const pct = posBase + (posStep / posTotalSteps) * posSpan;
+        const stepCap = Math.min(posBase + posSpan, pct + (posSpan / posTotalSteps) * 0.85);
+        self.postMessage({
+          type: "progress",
+          runId,
+          pct,
+          stepCap,
+          label: `PoS Casper-lite sweep · seed ${i + 1}/${seeds}`,
+        } satisfies BenchWorkerMessage);
+      }),
+    );
   }
 
+  // PBFT: 7 scenarios per seed (22% -> 32%)
   const pbftRows: PbftBenchRow[] = [];
+  const pbftBase = 22;
+  const pbftSpan = 10;
+  const pbftTotalSteps = seeds * 7;
+  let pbftStep = 0;
   for (let i = 0; i < seeds; i++) {
-    pbftRows.push(...runPbftBenchmarkSeed(3000 + i));
-    self.postMessage({
-      type: "progress",
-      runId,
-      pct: 26 + Math.round(((i + 1) / seeds) * 12),
-      label: `PBFT O(N²) & fault sweep · seed ${i + 1}/${seeds}`,
-    } satisfies BenchWorkerMessage);
+    pbftRows.push(
+      ...runPbftBenchmarkSeed(3000 + i, () => {
+        pbftStep += 1;
+        const pct = pbftBase + (pbftStep / pbftTotalSteps) * pbftSpan;
+        const stepCap = Math.min(pbftBase + pbftSpan, pct + (pbftSpan / pbftTotalSteps) * 0.85);
+        self.postMessage({
+          type: "progress",
+          runId,
+          pct,
+          stepCap,
+          label: `PBFT O(N²) & fault sweep · seed ${i + 1}/${seeds}`,
+        } satisfies BenchWorkerMessage);
+      }),
+    );
   }
 
+  // PoW: 7 scenarios per seed (32% -> 100%) — fine-grained per-scenario updates
   const powRows: PowBenchRow[] = [];
+  const powBase = 32;
+  const powSpan = 68;
+  const powTotalSteps = seeds * 7;
+  let powStep = 0;
   for (let i = 0; i < seeds; i++) {
-    powRows.push(...runPowBenchmarkSeed(1000 + i));
-    self.postMessage({
-      type: "progress",
-      runId,
-      pct: 38 + Math.round(((i + 1) / seeds) * 62),
-      label: `PoW 51% & latency sweep · seed ${i + 1}/${seeds}`,
-    } satisfies BenchWorkerMessage);
+    powRows.push(
+      ...runPowBenchmarkSeed(1000 + i, (scenario) => {
+        powStep += 1;
+        const pct = powBase + (powStep / powTotalSteps) * powSpan;
+        const stepCap = Math.min(99.2, pct + (powSpan / powTotalSteps) * 0.85);
+        self.postMessage({
+          type: "progress",
+          runId,
+          pct,
+          stepCap,
+          label: `PoW ${scenario.replace("pow-", "")} · seed ${i + 1}/${seeds}`,
+        } satisfies BenchWorkerMessage);
+      }),
+    );
   }
 
   self.postMessage({
