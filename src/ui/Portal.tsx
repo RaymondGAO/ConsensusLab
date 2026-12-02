@@ -125,7 +125,9 @@ export function Portal({
             delay={0.14}
           >
             <h1 className="portal-headline">
-              Three consensus engines. One live network.
+              Three consensus engines.
+              <br />
+              One live network.
             </h1>
           </AnimatedContent>
 

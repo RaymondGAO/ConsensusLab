@@ -309,7 +309,7 @@ export function PortalHeroScene({
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
     camera.position.set(0, 0, CAM_Z);
 
-    const COUNT = 8400;
+    const COUNT = 14000;
     const HALF = 0.96;
     const base = buildCubePoints(COUNT, HALF);
     const targets: Record<PortalMode, Float32Array> = {
@@ -460,18 +460,14 @@ export function PortalHeroScene({
             const isPortal = stageKindRef.current === "portal";
             const boxPx = Math.min(rect.width, rect.height);
             const worldBox = (boxPx / viewH) * visH;
-            // Generous sculptural presence in Portal while keeping clean clearance in Gate
+            // Strictly contained inside the stage bounds so particles never overlap cards below
             tgtScale = isPortal
-              ? Math.max(0.45, Math.min(1.34, worldBox / 2.62))
-              : Math.max(0.36, Math.min(1.12, worldBox / 3.24));
+              ? Math.max(0.42, Math.min(1.16, worldBox / 3.05))
+              : Math.max(0.38, Math.min(1.16, worldBox / 3.16));
 
+            // Strict 1:1 anchor lock (never float or drift over cards when scrolling)
             const centerX = rect.left + rect.width * 0.5;
-            let centerY = rect.top + rect.height * 0.5;
-            // Clamp top edge in Portal so scrolling down to 04 never clips the 3D display
-            if (isPortal) {
-              const minSafeY = Math.min(viewH * 0.34, Math.max(148, boxPx * 0.54 + 54));
-              centerY = Math.max(minSafeY, centerY);
-            }
+            const centerY = rect.top + rect.height * 0.5;
 
             const cx = (centerX / viewW) * 2 - 1;
             const cy = -((centerY / viewH) * 2 - 1);

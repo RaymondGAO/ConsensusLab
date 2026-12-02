@@ -2,6 +2,8 @@
 
 > **Mandatory Reference**: Read and follow this document before adding or modifying any page, panel, control, canvas renderer, or motion choreography in ConsensusLab.
 >
+> **Synchronized Adaptation & Zero-Regression Rule**: Whenever any visual, typography, spacing, border, or motion token is changed, **every coupled subsystem MUST be adapted in the same change** (CSS DOM styles, HTML5 Canvas 2D renderers, Three.js WebGL scenes, SVG `StrokeText` offscreen measurement, FLIP `IntroSplash` Range/font sampling, and `readTheme()`). Never allow a style update to introduce regressions such as particle gather shifts, landing jumps, or overlapping overlays.
+>
 > The live source of truth for design tokens is [`src/ui/styles.css`](../src/ui/styles.css) (`:root` custom properties). Canvas and WebGL renderers read the same properties via `readTheme()` in [`src/ui/colors.ts`](../src/ui/colors.ts) and stay synced instantaneously via a `MutationObserver` on `document.documentElement[data-theme]`.
 
 ---
@@ -133,12 +135,12 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 - **Theme sync**: `ChainCanvas` observes `data-theme` via `MutationObserver` for instant `0ms` Light/Dark redraws.
 - **Miner 3 pulse**: when Miner 3 finds a block (public or secret), its miner card emits a crisp red highlight/glow pulse.
 
-### 5.2 Interactive 8,400-Particle 3D Centerpiece (`PortalHeroScene.tsx`)
+### 5.2 Interactive 14,000-Particle 3D Centerpiece (`PortalHeroScene.tsx`)
 - Single persistent fullscreen Three.js WebGL canvas shared across `ColdIntro -> PortalGate -> Portal` (zero unmount seam during Gate → Portal flight).
 - **Cursor physics**: local-space ray-plane projection with `repRadius = 1.22`, quadratic repulsion `force = falloff² * 0.96` + tangential swirl (`0.32`) + Z push (`1.15`), engagement bound `localHit.lengthSq() < 7.2`, and 3D tilt parallax (`0.56` X / `0.40` Y).
-- **Stage scaling & safety clamp**:
-  - Gate stage: `worldBox / 3.24` (clamped `0.36..1.12`) for generous breathing room above `HoldButton`.
-  - Portal stage: `worldBox / 2.62` (clamped `0.45..1.34`) for a larger sculptural presence, with top-edge viewport clamping (`centerY >= minSafeY`) so scrolling toward `04` never clips the top of the particle cloud.
+- **Strict 1:1 anchor lock (zero overlap)**:
+  - The cube MUST track `.portal-hero-stage`'s exact bounding rect (`centerX`, `centerY`) without sticky/floating clamping so it NEVER drifts over the cards below during scrolling.
+  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.05` (clamped `0.42..1.16`), keeping the entire rotating cube cleanly inside the stage bounds.
 - **Compact hover morph bounds**: all 4 hover target clouds (`pow`, `pos`, `pbft`, `eval`) remain strictly inside `[-1.18·half, +1.18·half]` so every silhouette stays dense and complete.
 
 ---
@@ -303,10 +305,11 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 ### 7.10 FLIP Particle Intro Splash (`src/ui/components/IntroSplash.tsx`)
 - **When to use**: Entering PoW Lab (and optionally future protocol labs) to anchor focus on the brand wordmark.
-- **Zero-shift contract**:
-  1. Target `<h1>` MUST have `data-intro-target="wordmark"` and contain plain text `"Consensus"` + `<span className="wm-dot" />` + `"Lab"`.
-  2. Canvas particle sampling MUST use `800 ${box.fontPx}px "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` matching `--font-brand`.
-  3. Always re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so any route fade or layout settlement yields strictly `0px` landing error.
+- **Zero-shift contract (strict anti-regression)**:
+  1. Wait for `document.fonts.ready` before measuring or sampling particles so `Archivo 800` glyph metrics are 100% settled.
+  2. Target `<h1>` MUST have `data-intro-target="wordmark"` and contain plain text `"Consensus"` + `<span className="wm-dot" />` + `"Lab"`.
+  3. Measure exact `getComputedStyle(h1)` (`fontWeight`, `fontSize`, `fontFamily`, `letterSpacing`) AND exact DOM `Range.getBoundingClientRect()` offsets for both text runs and `.wm-dot`; apply `octx.letterSpacing` during offscreen canvas sampling so particle gather matches the DOM clone to the sub-pixel (0px gather shift).
+  4. Re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so landing at the masthead `<h1>` has strictly `0px` shift.
 
 ### 7.11 Modal Card Pattern (`OnboardingTour` & `ReversalOverlay`)
 - **Look**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark), `cardEnter` (`0.46s–0.78s var(--ease-glide)`).
