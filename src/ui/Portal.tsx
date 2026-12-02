@@ -1,7 +1,7 @@
 /**
  * ConsensusLab Portal — streamlined "3 + 1" landing hub:
  *   - Quiet architectural <ShapeGrid /> backdrop continuing Gate's square-grid language.
- *   - Top bar: unified Archivo 800 wordmark, Gate return, Theme toggle.
+ *   - Top bar: unified Geist 800 wordmark, Gate return, Theme toggle.
  *   - Upper Hero: two-line headline staggered line-by-line via <AnimatedContent />
  *     on the left + 0ms scroll-locked 14,000-particle 3D WebGL stage on the right.
  *   - Lower "3 + 1" Grid: 01 PoW (Red), 02 PoS (Green), 03 PBFT (Cyan-Teal), and

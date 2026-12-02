@@ -39,7 +39,7 @@ function measureWordmarkLayout(
 ): { items: PositionedItem[]; totalWidth: number; baselineY: number; viewBoxH: number; dotSize: number } {
   const leftWord = "Consensus";
   const rightWord = "Lab";
-  const font = `${fontWeight} ${fontSize}px "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif`;
+  const font = `${fontWeight} ${fontSize}px "Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif`;
 
   let ctx: CanvasRenderingContext2D | null = null;
   if (typeof document !== "undefined") {
@@ -101,14 +101,23 @@ export function StrokeText({
   const clipId = useId();
   const [runKey, setRunKey] = useState(0);
   const [reduced, setReduced] = useState(false);
+  const [fontsEpoch, setFontsEpoch] = useState(0);
 
   useEffect(() => {
     setReduced(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) setFontsEpoch((n) => n + 1);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const layout = useMemo(
     () => measureWordmarkLayout(fontSize, fontWeight, letterSpacing),
-    [fontSize, fontWeight, letterSpacing],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fontSize, fontWeight, letterSpacing, fontsEpoch],
   );
 
   // Start the left-to-right wipe after the stroke finishes most of its staggered draw + fillDelay.

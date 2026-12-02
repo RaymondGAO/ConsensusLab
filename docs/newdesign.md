@@ -67,10 +67,10 @@ All text across Gate, Portal, PoW, and partner modules MUST use these font famil
 
 | Token | Value | Weight / Tracking | Role |
 |---|---|---|---|
-| `--font-brand` | `"Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `800`, `-0.025em` | **Every `Consensus■Lab` wordmark** (Gate `StrokeText`, Portal header, PoW masthead, `IntroSplash`, `PlaceholderLab`) |
-| `--display` | `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif` | `600–700`, `-0.02em to -0.03em` | Portal hero headline, card titles, modal & section titles |
-| `--sans` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif` | `400–600` | Body prose, explanations, buttons, form controls |
-| `--mono` | `"SF Mono", "IBM Plex Mono", ui-monospace, Menlo, monospace` | `400–700`, `tabular-nums` | Hashes, block heights, metrics, numbered badges, specs |
+| `--font-brand` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `800`, `-0.025em` | **Every `Consensus■Lab` wordmark** (Gate `StrokeText`, Portal header, PoW masthead, `IntroSplash`, `PlaceholderLab`) |
+| `--display` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `600–700`, `-0.02em to -0.03em` | Portal hero headline, card titles, modal & section titles, Canvas 2D headers |
+| `--sans` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `400–600` | Cross-platform body prose, explanations, buttons, form controls (bundled offline via `@fontsource/geist` so macOS, Windows, and Linux render identically) |
+| `--mono` | `"IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace` | `400–700`, `tabular-nums` | Cross-platform hashes, block heights, metrics, numbered badges, specs (bundled offline via `@fontsource/ibm-plex-mono`) |
 
 | Size Token | Value | Role |
 |---|---|---|
@@ -245,7 +245,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   hoverRedraw={false}
 />
 ```
-- **Contract**: Offscreen canvas glyph measurement MUST use `"Archivo"` at matching `fontWeight={800}` so SVG outline and solid wipe fill align with `--font-brand`.
+- **Contract**: Offscreen canvas glyph measurement MUST use `"Geist"` at matching `fontWeight={800}` and re-measure on `document.fonts.ready` so SVG outline and solid wipe fill align with `--font-brand` across all platforms.
 
 ### 7.4 Transitions.dev `<HoldButton />` (`src/ui/components/HoldButton.tsx`)
 - **When to use**: Primary Gate entry trigger (pointer hold, `Space` hold, or quick click `<220ms` skip).
@@ -345,7 +345,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 ### 7.10 FLIP Particle Intro Splash (`src/ui/components/IntroSplash.tsx`)
 - **When to use**: Entering PoW Lab (and optionally future protocol labs) to anchor focus on the brand wordmark.
 - **Zero-shift contract (strict anti-regression)**:
-  1. Wait for `document.fonts.ready` before measuring or sampling particles so `Archivo 800` glyph metrics are 100% settled.
+  1. Wait for `document.fonts.ready` before measuring or sampling particles so `Geist 800` glyph metrics are 100% settled.
   2. Target `<h1>` MUST have `data-intro-target="wordmark"` and contain plain text `"Consensus"` + `<span className="wm-dot" />` + `"Lab"`.
   3. Measure exact `getComputedStyle(h1)` (`fontWeight`, `fontSize`, `fontFamily`, `letterSpacing`) AND exact DOM `Range.getBoundingClientRect()` offsets for both text runs and `.wm-dot`; apply `octx.letterSpacing` during offscreen canvas sampling so particle gather matches the DOM clone to the sub-pixel (0px gather shift).
   4. Re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so landing at the masthead `<h1>` has strictly `0px` shift.
@@ -371,7 +371,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 | Do | Don't |
 |---|---|
-| Use `Archivo 800` (`--font-brand`) on every `Consensus■Lab` wordmark | Mix `SF Pro` and `Archivo` across different pages' brand headers |
+| Use `Geist` (`400–800`) + `IBM Plex Mono` (`400–700`) offline across all pages & canvases | Rely on OS-divergent `SF Pro` / `Segoe UI` or mix mismatched brand fonts across routes |
 | Keep `1640px` shell, `14px 16px` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
 | Use the 6-level type scale (`--text-hero` .. `--text-meta`, `>= 12.5px`) | Hard-code stray `10.5px`, `11px`, `13.5px`, or `16.5px` sizes |
 | Use the 3-tier border system (`2px` / `1.5px` / `1px`) with `0px` square corners | Mix rounded pills (`12px` / `999px`) or uniform heavy black boxes everywhere |

@@ -38,11 +38,11 @@
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 14px rgba(11, 11, 11, 0.04);
   --shadow-lift: 0 2px 6px rgba(11, 11, 11, 0.08), 3px 3px 0 rgba(11, 11, 11, 0.14);
   --shadow-btn: 2px 2px 0 rgba(11, 11, 11, 0.12);
-  /* Unified Typography & 6-Level Type Scale Standard */
-  --font-brand: "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif;
-  --mono: "SF Mono", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  /* Cross-Platform Unified Typography & 6-Level Type Scale Standard */
+  --font-brand: "Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --display: "Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --sans: "Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace;
   --text-hero: clamp(38px, 4.2vw, 56px);
   --text-brand: clamp(26px, 2.4vw, 32px);
   --text-title: 20px;

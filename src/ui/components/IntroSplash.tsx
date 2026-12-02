@@ -1,6 +1,6 @@
 /**
  * Opening particle splash — FLIP zero-shift pipeline:
- *   1. Waits for `document.fonts.ready` so Archivo 800 metrics are settled.
+ *   1. Waits for `document.fonts.ready` so Geist 800 metrics are settled.
  *   2. Measures the real masthead <h1> via computed styles + DOM Range rects
  *      for "Consensus", ".wm-dot", and "Lab" (including exact letterSpacing)
  *      so sampled particles match the DOM wordmark 1:1 with 0px gather shift.
@@ -79,7 +79,7 @@ function measureFlip(W: number, H: number): FlipBox | null {
   const cs = getComputedStyle(el);
   const fontPx = parseFloat(cs.fontSize) || 32;
   const fontWeight = cs.fontWeight || "800";
-  const fontFamily = cs.fontFamily || '"Archivo", system-ui, sans-serif';
+  const fontFamily = cs.fontFamily || '"Geist", system-ui, sans-serif';
   const letterSpacing = cs.letterSpacing && cs.letterSpacing !== "normal" ? cs.letterSpacing : "0px";
 
   const dotEl = el.querySelector<HTMLElement>(".wm-dot");

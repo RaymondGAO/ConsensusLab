@@ -15,8 +15,8 @@ export const BIG = { w: 162, h: 116 };
 export const SMALL = { w: 132, h: 74 };
 export const MINER_STRIP_H = 164;
 export const MAX_SIDE_LANES = 2;
-export const MONO = "'SF Mono', ui-monospace, 'IBM Plex Mono', Menlo, monospace";
-export const DISPLAY = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Archivo', system-ui, sans-serif";
+export const MONO = "'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, monospace";
+export const DISPLAY = "'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
 
 export function laneY(lane: number): number {
   if (lane < 0) return 98;
