@@ -357,10 +357,15 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 ### 7.12 Cross-Protocol Evaluation Lab & Custom SVG Charts (`EvalLab.tsx`, `EvalCharts.tsx`, `benchWorker.ts`)
 - **Standby entry & Spotlight OnboardingTour**: Opens in a clean standby state (never auto-runs on mount) and launches the shared `OnboardingTour` component with Eval's 8-step tour (`steps={EVAL_TOUR_STEPS}`), preserving 100% motion parity with PoW Lab (`52px` rising `cardEnter`, `<StreamingText />`, `.t-resize`, `180ms` zero-lag Skip).
-- **Continuous 60fps progress bar**: `benchWorker.ts` reports scenario-level progress ticks (`pct` + `stepCap`) off the main thread; `EvalLab.tsx` interpolates smoothly at 60fps via `requestAnimationFrame` and renders with GPU-composited `transform: scaleX(...)` so the bar advances continuously without stepping or stalling.
+- **Off-thread Web Worker + `<CallChip />` telemetry**: `benchWorker.ts` runs all 20 deterministic scenarios off the main thread; live execution state (`idle` / `running` / `done` / `error`) and millisecond runtime are surfaced in `01 Controls` via `<CallChip />` (see `7.13`) rather than a stepped progress bar.
 - **Seed tiers**: Browser selector offers `3 / 10 / 20 / 50` seeds (`20` matches `pnpm bench` report baseline; CLI remains uncapped) with instant `Stop` termination.
 - **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`) with `↺ Reset Baseline` and automatic baseline-delta indicators.
 - **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
+
+### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`)
+- **When to use**: Off-thread worker runs, async benchmarks, or command-style tasks where honest elapsed-time feedback is clearer than a determinate percentage bar.
+- **Geometry & Palette**: Square corners (`radius={0}`), `size={34}` (`font >= 12.5px` floor), `--rule-ctrl` border + `--shadow-btn`, `surfaceColor="var(--surface-solid)"`, `color="var(--ink)"`, Electric Violet `progressColor` (`#5227ff` light / `#a78bfa` dark), `--green` `doneColor`, `--red` `errorColor`.
+- **Zero-dependency glyph roll**: Built-in crisp square-cap SVG glyphs for `terminal` (`idle`/`running`), `check` (`done`), and `retry` (`error`), rolling vertically on state transitions. `running` wipes smoothly to `90%` over `expectedMs` and ticks a `requestAnimationFrame` millisecond timer; `done` completes to `100%` with a green wash; `error` freezes at the live matrix fraction, plays a `450ms` horizontal shake, and exposes `onRetry` via click or `Enter`/`Space`.
 
 ---
 

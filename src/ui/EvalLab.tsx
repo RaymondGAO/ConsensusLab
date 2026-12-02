@@ -10,8 +10,8 @@
  *   [ 06 Reproducibility & Raw CSV Data (collapsible)                           ]
  *
  * Opens in a clean standby state with the same Spotlight OnboardingTour as PoW Lab.
- * All benchmarks run off-thread in a Web Worker with scenario-level progress fed
- * into a 60fps requestAnimationFrame scaleX progress bar.
+ * All benchmarks run off-thread in a Web Worker with live execution telemetry
+ * displayed in a React Bits <CallChip /> in 01 Controls.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../engine/benchmarks";
 import type { RouteId } from "./Portal";
 import AnimatedContent from "./components/AnimatedContent";
+import CallChip, { type CallChipStatus } from "./components/CallChip";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour, type TourStep } from "./components/OnboardingTour";
 import { ShapeGrid } from "./components/ShapeGrid";
@@ -198,9 +199,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
   const [running, setRunning] = useState(false);
   const [compareUpdating, setCompareUpdating] = useState(false);
-  const [progressVisible, setProgressVisible] = useState(false);
-  const [displayPct, setDisplayPct] = useState(0);
-  const [progressLabel, setProgressLabel] = useState("Standby · Click Run Suite to start");
+  const [chipStatus, setChipStatus] = useState<CallChipStatus>("idle");
+  const [chipRunKey, setChipRunKey] = useState(0);
+  const [chipName, setChipName] = useState("bench");
+  const [chipArg, setChipArg] = useState("--seeds 3 · standby");
+  const [chipExpectedMs, setChipExpectedMs] = useState(1500);
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
 
@@ -215,79 +218,26 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const controlsRef = useRef<HTMLElement>(null);
   const workerRef = useRef<Worker | null>(null);
   const runIdRef = useRef(0);
-  const hideBarTimerRef = useRef<number | null>(null);
-
-  // Constant-velocity 60fps linear progress interpolator refs
-  const targetPctRef = useRef(0);
-  const capPctRef = useRef(0);
-  const displayPctRef = useRef(0);
-  const runStartRef = useRef(0);
-  const velRef = useRef(22); // %/sec initial estimate, auto-calibrated to real CPU throughput
-  const runningRef = useRef(false);
-  runningRef.current = running;
+  const lastRunRef = useRef<{ mode: "full" | "compare-only"; seeds: number; opts: CompareOptions }>({
+    mode: "full",
+    seeds: 3,
+    opts: COMPARE_BASELINE,
+  });
 
   const isBaseline =
     latencyMs === COMPARE_BASELINE.latencyMs &&
     nodeCount === COMPARE_BASELINE.nodeCount &&
     txLambda === COMPARE_BASELINE.txLambda;
 
-  // 60fps constant-velocity linear progress bar (auto-calibrated to real worker throughput)
-  useEffect(() => {
-    if (!progressVisible) return;
-    let raf = 0;
-    let last = performance.now();
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-
-      let cur = displayPctRef.current;
-      const tgt = targetPctRef.current;
-      const cap = capPctRef.current;
-      const elapsedSec = Math.max(0.08, (now - runStartRef.current) / 1000);
-
-      if (!runningRef.current && tgt >= 100) {
-        // Finish smoothly at a crisp steady pace once worker completes
-        const finishRate = Math.max(velRef.current * 1.4, (100 - cur) / 0.22, 45);
-        cur = Math.min(100, cur + finishRate * dt);
-      } else {
-        // Blend velocity smoothly toward measured worker rate (% / sec)
-        if (tgt >= 4) {
-          const measuredRate = tgt / elapsedSec;
-          velRef.current += (measuredRate - velRef.current) * Math.min(1, dt * 2.4);
-        }
-        // Proportional gentle steering keeps displayPct tracking tgt at constant visual speed
-        const error = tgt - cur;
-        const speed = Math.max(0.8, Math.min(160, velRef.current + error * 1.35));
-        const ceiling = Math.max(tgt, cap);
-        cur = Math.min(ceiling, cur + speed * dt);
-      }
-
-      cur = Math.max(0, Math.min(100, cur));
-      if (Math.abs(cur - displayPctRef.current) > 0.02) {
-        displayPctRef.current = cur;
-        setDisplayPct(cur);
-      }
-
-      if (runningRef.current || cur < 99.95) {
-        raf = requestAnimationFrame(tick);
-      }
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [progressVisible, running]);
-
   const stopWorker = useCallback(() => {
     if (workerRef.current) {
       workerRef.current.terminate();
       workerRef.current = null;
     }
-    if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
     setRunning(false);
     setCompareUpdating(false);
-    setProgressVisible(false);
-    setProgressLabel("Stopped");
+    setChipStatus("idle");
+    setChipArg(`--seeds ${lastRunRef.current.seeds} · stopped`);
   }, []);
 
   const launchWorker = useCallback(
@@ -296,33 +246,33 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
-      if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
 
       const nextRunId = ++runIdRef.current;
+      lastRunRef.current = { mode, seeds: nSeeds, opts };
+      const lat = opts.latencyMs ?? COMPARE_BASELINE.latencyMs;
+      const nodes = opts.nodeCount ?? COMPARE_BASELINE.nodeCount;
+      const tx = opts.txLambda ?? COMPARE_BASELINE.txLambda;
       const runIsBaseline =
-        (opts.latencyMs ?? COMPARE_BASELINE.latencyMs) === COMPARE_BASELINE.latencyMs &&
-        (opts.nodeCount ?? COMPARE_BASELINE.nodeCount) === COMPARE_BASELINE.nodeCount &&
-        (opts.txLambda ?? COMPARE_BASELINE.txLambda) === COMPARE_BASELINE.txLambda;
+        lat === COMPARE_BASELINE.latencyMs &&
+        nodes === COMPARE_BASELINE.nodeCount &&
+        tx === COMPARE_BASELINE.txLambda;
 
-      displayPctRef.current = 0;
-      targetPctRef.current = 0;
-      capPctRef.current = mode === "compare-only" ? 40 : Math.min(20, 60 / nSeeds);
-      runStartRef.current = performance.now();
-      // Initial speed estimate (%/sec) before first worker tick arrives (~0.45s/seed full, ~0.07s/seed compare)
-      velRef.current =
-        mode === "compare-only"
-          ? 100 / Math.max(0.25, nSeeds * 0.07)
-          : 100 / Math.max(1.2, nSeeds * 0.45);
-      setDisplayPct(0);
-      setProgressVisible(true);
       setRunning(true);
       setSuppressMiniBar(false);
-      if (mode === "compare-only") setCompareUpdating(true);
-      setProgressLabel(
+      setCompareUpdating(mode === "compare-only");
+      setChipName(mode === "compare-only" ? "compare" : "bench");
+      setChipArg(
         mode === "compare-only"
-          ? `Running custom comparison (${nSeeds} seeds)…`
-          : `Running ${nSeeds}-seed benchmark suite…`,
+          ? `${lat}ms · N=${nodes} · ${tx}tx/s`
+          : `--seeds ${nSeeds} · 20 scenarios`,
       );
+      setChipExpectedMs(
+        mode === "compare-only"
+          ? Math.max(450, Math.round(nSeeds * 140))
+          : Math.max(1200, Math.round(nSeeds * 450)),
+      );
+      setChipStatus("running");
+      setChipRunKey(nextRunId);
 
       const worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
         type: "module",
@@ -333,11 +283,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         const msg = e.data;
         if (msg.runId !== runIdRef.current) return;
 
-        if (msg.type === "progress") {
-          targetPctRef.current = Math.max(targetPctRef.current, msg.pct);
-          capPctRef.current = Math.max(capPctRef.current, msg.stepCap);
-          setProgressLabel(msg.label);
-        } else if (msg.type === "compare-ready") {
+        if (msg.type === "compare-ready") {
           setCompareRows(msg.compare);
           if (runIsBaseline) setBaselineCompare(msg.compare);
         } else if (msg.type === "done") {
@@ -349,21 +295,12 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             if (msg.pbft) setPbftRows(msg.pbft);
             setCompletedSeeds(nSeeds);
           }
-          targetPctRef.current = 100;
-          capPctRef.current = 100;
           setLastElapsedMs(msg.elapsedMs);
-          setProgressLabel(
-            msg.mode === "compare-only"
-              ? `Comparison updated in ${(msg.elapsedMs / 1000).toFixed(2)}s`
-              : `Completed ${nSeeds} seeds in ${(msg.elapsedMs / 1000).toFixed(2)}s`,
-          );
+          setChipStatus("done");
           setRunning(false);
           setCompareUpdating(false);
           worker.terminate();
           if (workerRef.current === worker) workerRef.current = null;
-          hideBarTimerRef.current = window.setTimeout(() => {
-            setProgressVisible(false);
-          }, 420);
         }
       };
 
@@ -371,8 +308,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         if (runIdRef.current === nextRunId) {
           setRunning(false);
           setCompareUpdating(false);
-          setProgressVisible(false);
-          setProgressLabel("Worker error — click Run Suite to retry");
+          setChipStatus("error");
         }
       };
 
@@ -387,6 +323,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     [],
   );
 
+  const retryLastRun = useCallback(() => {
+    const last = lastRunRef.current;
+    launchWorker(last.mode, last.seeds, last.opts);
+  }, [launchWorker]);
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
     return () => {
@@ -394,7 +335,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
-      if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
     };
   }, []);
 
@@ -429,6 +369,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     setSeeds(nextSeeds);
     if (completedSeeds > 0 || running) {
       launchWorker("full", nextSeeds, { latencyMs, nodeCount, txLambda });
+    } else {
+      setChipArg(`--seeds ${nextSeeds} · standby`);
     }
   };
 
@@ -502,7 +444,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const showPbft = view === "all" || view === "pbft";
   const hasSweeps = powRows.length > 0 && posRows.length > 0 && pbftRows.length > 0;
   const cliCmd = `pnpm bench -- --seeds ${seeds}`;
-  const roundedPct = Math.round(displayPct);
 
   return (
     <>
@@ -550,7 +491,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat mono">
-          {running ? `${roundedPct}%` : `${seeds} seeds`}
+          {running ? "Running…" : `${seeds} seeds`}
         </span>
         <TermButton variant="ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
           ↑ Controls
@@ -619,7 +560,28 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             n="01"
             title="Benchmark Controls"
             id="eval-ctrl-title"
-            meta={running ? `${progressLabel} (${roundedPct}%)` : progressLabel}
+            meta={
+              <CallChip
+                icon="terminal"
+                name={chipName}
+                argument={chipArg}
+                status={chipStatus}
+                runKey={chipRunKey}
+                expectedMs={chipExpectedMs}
+                size={34}
+                radius={0}
+                color="var(--ink)"
+                surfaceColor="var(--surface-solid)"
+                progressColor={isDark ? "#a78bfa" : "#5227ff"}
+                progressOpacity={isDark ? 0.16 : 0.12}
+                doneColor="var(--green)"
+                errorColor="var(--red)"
+                washOpacity={isDark ? 0.18 : 0.13}
+                shake={6}
+                showTimer
+                onRetry={retryLastRun}
+              />
+            }
           />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Benchmark actions">
@@ -653,13 +615,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 onChange={handleViewChange}
               />
             </div>
-          </div>
-
-          <div className={`eval-progress-track ${progressVisible ? "is-active" : ""}`} aria-hidden>
-            <div
-              className="eval-progress-fill"
-              style={{ transform: `scaleX(${(displayPct / 100).toFixed(4)})` }}
-            />
           </div>
         </section>
 
