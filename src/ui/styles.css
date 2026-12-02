@@ -1442,18 +1442,13 @@ h3 {
   overflow: hidden;
   --resize-dur: 0.62s;
   --resize-ease: var(--ease-glide);
+  /* Omit opacity/transform here so GSAP AnimatedContent drives entrance cleanly */
   transition:
     left 0.88s var(--ease-glide),
     top 0.88s var(--ease-glide),
     width var(--resize-dur) var(--resize-ease),
     height var(--resize-dur) var(--resize-ease),
-    opacity 0.42s var(--ease-glide),
-    transform 0.42s var(--ease-glide),
     border-color 0.45s var(--ease);
-  animation: cardEnter 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
-}
-.tour-card.no-css-enter {
-  animation: none;
 }
 .tour-card-inner {
   padding: 18px 20px 16px;
@@ -3468,39 +3463,44 @@ h3 {
 .eval-dev {
   margin-top: 14px;
 }
-.eval-drawer-toggle {
+.dev-drawer-toggle {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 0;
   margin: 0;
   border: none;
   background: transparent;
   color: var(--ink-2);
-  font: 500 13px/1.4 var(--sans);
+  font: 600 var(--text-body)/1.4 var(--sans);
   text-align: left;
   cursor: pointer;
   transition: color 0.18s var(--ease);
 }
-.eval-drawer-toggle:hover {
+.dev-drawer-toggle:hover {
   color: var(--ink);
 }
-.eval-drawer-toggle:focus-visible {
+.dev-drawer-toggle:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.eval-drawer-arrow {
-  display: inline-block;
-  font-size: 12.5px;
-  line-height: 1;
+.dev-drawer-arrow {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  display: block;
   transform: rotate(0deg);
+  transform-origin: center;
   transition: transform 0.36s var(--ease-glide);
 }
-.eval-drawer-arrow.is-open {
+.dev-drawer-arrow.is-open {
   transform: rotate(90deg);
 }
-.eval-drawer-collapse {
+.dev-drawer-title {
+  min-width: 0;
+}
+.dev-drawer-collapse {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
@@ -3510,17 +3510,17 @@ h3 {
     opacity 0.34s var(--ease),
     transform 0.38s var(--ease);
 }
-.eval-drawer-collapse.is-open {
+.dev-drawer-collapse.is-open {
   grid-template-rows: 1fr;
   opacity: 1;
   transform: translateY(0);
 }
-.eval-drawer-inner {
+.dev-drawer-inner {
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .eval-drawer-arrow,
-  .eval-drawer-collapse {
+  .dev-drawer-arrow,
+  .dev-drawer-collapse {
     transition: none;
   }
 }

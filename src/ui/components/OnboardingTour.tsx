@@ -127,7 +127,6 @@ interface Props {
   open: boolean;
   onFinish: () => void;
   steps?: readonly TourStep[];
-  useAnimatedEntrance?: boolean;
 }
 
 const WORD_MS = 60;
@@ -135,7 +134,7 @@ const PAD = 10;
 const GAP = 28;
 const GLIDE_MS = 880;
 
-export function OnboardingTour({ open, onFinish, steps, useAnimatedEntrance = false }: Props) {
+export function OnboardingTour({ open, onFinish, steps }: Props) {
   const activeSteps = steps && steps.length > 0 ? steps : TOUR_STEPS;
   const maskId = useId();
   const innerRef = useRef<HTMLDivElement>(null);
@@ -519,98 +518,82 @@ export function OnboardingTour({ open, onFinish, steps, useAnimatedEntrance = fa
         aria-hidden
       />
 
-      {/* Persistent morphing explanation card — smoothly glides & resizes across width, height, and position */}
-      {(() => {
-        const cardStyle = {
+      {/* Persistent morphing explanation card — unified AnimatedContent bottom-to-top entrance across all labs */}
+      <AnimatedContent
+        active={open}
+        trigger="mount"
+        distance={64}
+        direction="vertical"
+        duration={0.76}
+        ease="power3.out"
+        scale={0.97}
+        initialOpacity={0}
+        className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
+        style={{
           width: placement.cardW,
           height: cardH > 0 ? cardH : undefined,
           left: placement.cardLeft,
           top: placement.cardTop,
-        };
-        const cardInner = (
-          <div ref={innerRef} className="tour-card-inner">
-            <div className="tour-card-top">
-              <span className="tour-section mono">{step.section}</span>
-              <div className="tour-meta">
-                <span className="tour-step mono">
-                  {idx + 1} / {activeSteps.length}
-                </span>
-                <button
-                  className="tour-skip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    finishSmoothly();
-                  }}
-                >
-                  Skip
-                </button>
-              </div>
-            </div>
-
-            <h3 key={`title-${step.id}`} className="tour-title">
-              {step.title}
-            </h3>
-
-            <p className="tour-body">
-              <StreamingText
-                key={step.id}
-                text={step.body}
-                active={open && !closing}
-                gapMs={WORD_MS}
-                instant={instantReveal}
-                onComplete={() => setBodyComplete(true)}
-              />
-            </p>
-
-            {step.checklist && (
-              <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
-                {step.checklist.map((item, i) => (
-                  <li key={i}>{item}</li>
-                ))}
-              </ol>
-            )}
-
-            <div className="tour-footer">
-              <div className="tour-dots" aria-hidden>
-                {activeSteps.map((s, i) => (
-                  <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
-                ))}
-              </div>
-              <span className="tour-hint">
-                {!isComplete
-                  ? "Click anywhere to reveal all"
-                  : idx + 1 === activeSteps.length
-                    ? "Click anywhere to finish"
-                    : "Click anywhere to continue"}
+        }}
+      >
+        <div ref={innerRef} className="tour-card-inner">
+          <div className="tour-card-top">
+            <span className="tour-section mono">{step.section}</span>
+            <div className="tour-meta">
+              <span className="tour-step mono">
+                {idx + 1} / {activeSteps.length}
               </span>
+              <button
+                className="tour-skip"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  finishSmoothly();
+                }}
+              >
+                Skip
+              </button>
             </div>
           </div>
-        );
-        return useAnimatedEntrance ? (
-          <AnimatedContent
-            active={open}
-            trigger="mount"
-            distance={56}
-            direction="vertical"
-            duration={0.78}
-            ease="power3.out"
-            scale={0.96}
-            blur={4}
-            initialOpacity={0}
-            className={`tour-card t-resize no-css-enter ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
-            style={cardStyle}
-          >
-            {cardInner}
-          </AnimatedContent>
-        ) : (
-          <div
-            className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
-            style={cardStyle}
-          >
-            {cardInner}
+
+          <h3 key={`title-${step.id}`} className="tour-title">
+            {step.title}
+          </h3>
+
+          <p className="tour-body">
+            <StreamingText
+              key={step.id}
+              text={step.body}
+              active={open && !closing}
+              gapMs={WORD_MS}
+              instant={instantReveal}
+              onComplete={() => setBodyComplete(true)}
+            />
+          </p>
+
+          {step.checklist && (
+            <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
+              {step.checklist.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ol>
+          )}
+
+          <div className="tour-footer">
+            <div className="tour-dots" aria-hidden>
+              {activeSteps.map((s, i) => (
+                <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
+              ))}
+            </div>
+            <span className="tour-hint">
+              {!isComplete
+                ? "Click anywhere to reveal all"
+                : idx + 1 === activeSteps.length
+                  ? "Click anywhere to finish"
+                  : "Click anywhere to continue"}
+            </span>
           </div>
-        );
-      })()}
+        </div>
+      </AnimatedContent>
     </div>
   );
 }

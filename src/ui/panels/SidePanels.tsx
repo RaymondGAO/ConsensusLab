@@ -3,6 +3,7 @@
  */
 import { useRef } from "react";
 import { minerIdOf, minerMark } from "../colors";
+import { CollapsibleDrawer } from "../components/CollapsibleDrawer";
 import { NumberPopIn } from "../components/NumberPopIn";
 import { SectionHead } from "../components/Term";
 import type { SimController } from "../sim/controller";
@@ -174,8 +175,7 @@ export function DevDrawer({ sim }: { sim: SimController }) {
     .slice(-40)
     .map((e) => `${e.t.toFixed(1)}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`);
   return (
-    <details className="panel dev">
-      <summary>Developer View — Raw metrics and event log</summary>
+    <CollapsibleDrawer title="Developer View — Raw metrics and event log">
       <div className="dev-grid">
         <div>
           <h3>Metrics</h3>
@@ -201,6 +201,6 @@ export function DevDrawer({ sim }: { sim: SimController }) {
           <pre className="log">{events.join("\n")}</pre>
         </div>
       </div>
-    </details>
+    </CollapsibleDrawer>
   );
 }
