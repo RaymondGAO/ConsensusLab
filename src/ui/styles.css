@@ -474,8 +474,9 @@ h3 {
   border: var(--rule-ctrl);
   border-radius: 0;
   box-shadow: var(--shadow-lift);
-  font: 500 var(--text-meta)/1.35 var(--sans);
-  white-space: nowrap;
+  font: 500 var(--text-meta)/1.4 var(--sans);
+  white-space: pre;
+  text-align: left;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.14s var(--ease) 0s, transform 0.14s var(--ease) 0s;
@@ -483,10 +484,29 @@ h3 {
 .t-tip-wrap:hover::after,
 .t-tip-wrap:has(:focus-visible)::after,
 .t-tip-host:hover::after,
-.t-tip-host:has(:focus-visible)::after {
+.t-tip-host:has(:focus-visible)::after,
+.t-tip-host:focus-visible::after {
   opacity: 1;
   transform: translate(-50%, 0);
   transition-delay: 0.12s;
+}
+.t-tip-left::after {
+  left: 0;
+  transform: translate(0, -4px);
+}
+.t-tip-left:hover::after,
+.t-tip-left:has(:focus-visible)::after,
+.t-tip-left:focus-visible::after {
+  transform: translate(0, 0);
+}
+.t-tip-label {
+  display: inline-block;
+  border-bottom: 1px dashed var(--border-mid);
+  cursor: help;
+}
+.t-tip-label:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .t-tip-wrap::after,

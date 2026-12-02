@@ -122,6 +122,7 @@ export function TermToggle(props: {
 /** macOS-style segmented control with elastic sliding pill matching Magnetic slider. */
 export function TermSelect<T extends string | number>(props: {
   label: string;
+  labelHint?: string;
   options: { value: T; label: string; hint?: string; danger?: boolean }[];
   value: T;
   onChange: (v: T) => void;
@@ -168,7 +169,13 @@ export function TermSelect<T extends string | number>(props: {
 
   return (
     <fieldset className="tselect" data-tour={props.tourId}>
-      <legend>{props.label}</legend>
+      <legend
+        className={props.labelHint ? "t-tip-host t-tip-label" : undefined}
+        data-tip={props.labelHint || undefined}
+        tabIndex={props.labelHint ? 0 : undefined}
+      >
+        {props.label}
+      </legend>
       <div ref={optsRef} className="tselect-opts">
         {pill.width > 0 && (
           <span

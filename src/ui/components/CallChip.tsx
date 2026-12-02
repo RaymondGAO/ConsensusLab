@@ -7,7 +7,8 @@ export type CallChipStatus = 'idle' | 'running' | 'done' | 'error';
 export interface CallChipProps {
   icon?: 'terminal' | ReactNode;
   name?: string;
-  argument?: string;
+  argument?: ReactNode;
+  argumentLabel?: string;
   status?: CallChipStatus;
   runKey?: number | string;
   expectedMs?: number;
@@ -92,6 +93,7 @@ export default function CallChip({
   icon = 'terminal',
   name = 'bash',
   argument = 'npm test',
+  argumentLabel,
   status = 'running',
   runKey = 0,
   expectedMs = 2500,
@@ -200,10 +202,12 @@ export default function CallChip({
       write(performance.now() - startedAt);
     };
   }, [status, runKey]);
+  const argText = argumentLabel ?? (typeof argument === 'string' || typeof argument === 'number' ? String(argument) : '');
+
   useEffect(() => {
     const ms = showTimer && clock.current.ms ? Math.round(clock.current.ms) : 0;
     const when = status === 'done' && ms ? ` in ${ms} ms` : status === 'error' && ms ? ` after ${ms} ms` : '';
-    setAnnounce(`${name} ${argument}, ${WORDS[status] ?? status}${when}`);
+    setAnnounce(`${name} ${argText}, ${WORDS[status] ?? status}${when}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, runKey]);
 
@@ -265,7 +269,7 @@ export default function CallChip({
         <button
           type="button"
           className="call-chip__retry"
-          aria-label={`Retry ${name} ${argument}`}
+          aria-label={`Retry ${name} ${argText}`}
           onClick={() => onRetry()}
           onPointerDown={() => setPressed(true)}
           onPointerUp={() => setPressed(false)}

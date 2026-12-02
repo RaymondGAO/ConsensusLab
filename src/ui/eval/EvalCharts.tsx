@@ -629,7 +629,7 @@ export function CompareSummaryTable({ rows }: { rows: readonly CompareSummaryRow
                 <td className="eval-td-sans">{r.finalityType}</td>
                 <td className="eval-td-sans">{r.faultTolerance}</td>
                 <td>{r.avgTps.toFixed(2)}</td>
-                <td>{r.avgFinalityMs}ms</td>
+                <td>{r.avgFinalityMs > 0 ? `${r.avgFinalityMs}ms` : "N/A"}</td>
                 <td>{r.avgForks.toFixed(1)}</td>
                 <td>{r.avgReorgs.toFixed(1)}</td>
                 <td>{r.avgMsgsPerBlock.toFixed(1)}</td>

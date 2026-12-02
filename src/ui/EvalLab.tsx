@@ -221,6 +221,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [chipRunKey, setChipRunKey] = useState(0);
   const [chipName, setChipName] = useState("bench");
   const [chipArg, setChipArg] = useState("--seeds 3");
+  const [chipSeeds, setChipSeeds] = useState(3);
   const [chipExpectedMs, setChipExpectedMs] = useState(2850);
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
@@ -272,6 +273,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     setRunning(false);
     setCompareUpdating(false);
     setChipStatus("idle");
+    setChipName("bench");
+    setChipSeeds(lastRunRef.current.seeds);
     setChipArg(`--seeds ${lastRunRef.current.seeds}`);
   }, []);
 
@@ -297,6 +300,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       setSuppressMiniBar(false);
       setCompareUpdating(mode === "compare-only");
       setChipName(mode === "compare-only" ? "compare" : "bench");
+      setChipSeeds(nSeeds);
       setChipArg(
         mode === "compare-only"
           ? `${lat}ms · N=${nodes} · ${tx}tx/s`
@@ -447,6 +451,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     setSeeds(nextSeeds);
     if (!running) {
       setChipName("bench");
+      setChipSeeds(nextSeeds);
       setChipArg(`--seeds ${nextSeeds}`);
     }
   };
@@ -686,7 +691,16 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               className="eval-call-chip"
               icon="terminal"
               name={chipName}
-              argument={chipArg}
+              argument={
+                chipName === "bench" ? (
+                  <>
+                    --seeds <NumberPopIn value={chipSeeds} mode="char" />
+                  </>
+                ) : (
+                  <NumberPopIn value={chipArg} />
+                )
+              }
+              argumentLabel={chipArg}
               status={chipStatus}
               runKey={chipRunKey}
               expectedMs={chipExpectedMs}
@@ -743,18 +757,21 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <div className="eval-env-controls">
                 <TermSelect
                   label="Latency"
+                  labelHint="One-way message propagation delay between nodes"
                   options={LATENCY_OPTIONS}
                   value={latencyMs}
                   onChange={(v) => handleEnvChange(v, nodeCount, txLambda)}
                 />
                 <TermSelect
                   label="Nodes"
+                  labelHint="Committee size (N): total miners, validators, or PBFT replicas"
                   options={NODE_OPTIONS}
                   value={nodeCount}
                   onChange={(v) => handleEnvChange(latencyMs, v, txLambda)}
                 />
                 <TermSelect
                   label="Tx Rate"
+                  labelHint={"Transaction Arrival Rate (tx/s)\nIncoming user transactions per second"}
                   options={TX_OPTIONS}
                   value={txLambda}
                   onChange={(v) => handleEnvChange(latencyMs, nodeCount, v)}
@@ -794,25 +811,51 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                     </div>
                     <dl className="eval-kpi-metrics mono">
                       <div>
-                        <dt>Finality</dt>
+                        <dt
+                          className="t-tip-host t-tip-left t-tip-label"
+                          data-tip="Average time until a block is irreversibly confirmed"
+                          tabIndex={0}
+                        >
+                          Finality
+                        </dt>
                         <dd>
-                          <NumberPopIn value={row ? `${row.avgFinalityMs}ms` : "—"} />
+                          <NumberPopIn
+                            value={row ? (row.avgFinalityMs > 0 ? `${row.avgFinalityMs}ms` : "N/A") : "—"}
+                          />
                         </dd>
                       </div>
                       <div>
-                        <dt>TPS</dt>
+                        <dt
+                          className="t-tip-host t-tip-left t-tip-label"
+                          data-tip={"Transactions Per Second\nAverage user transactions confirmed per second"}
+                          tabIndex={0}
+                        >
+                          TPS
+                        </dt>
                         <dd>
                           <NumberPopIn value={row ? row.avgTps.toFixed(1) : "—"} />
                         </dd>
                       </div>
                       <div>
-                        <dt>Msgs / Blk</dt>
+                        <dt
+                          className="t-tip-host t-tip-left t-tip-label"
+                          data-tip={"Messages Per Block\nAverage network messages sent per produced block"}
+                          tabIndex={0}
+                        >
+                          Msgs / Blk
+                        </dt>
                         <dd>
                           <NumberPopIn value={row ? row.avgMsgsPerBlock.toFixed(0) : "—"} />
                         </dd>
                       </div>
                       <div>
-                        <dt>SHA-256 Hashes</dt>
+                        <dt
+                          className="t-tip-host t-tip-left t-tip-label"
+                          data-tip={"Secure Hash Algorithm 256-bit\nTotal mining hash attempts per run (energy proxy)"}
+                          tabIndex={0}
+                        >
+                          SHA-256 Hashes
+                        </dt>
                         <dd>
                           <NumberPopIn value={row ? row.avgHashes.toLocaleString("en-US") : "—"} />
                         </dd>
@@ -833,8 +876,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                       items={compareRows.map((r) => ({
                         protocol: r.protocol,
                         value: r.avgFinalityMs,
-                        label: `${r.avgFinalityMs}ms`,
-                        delta: !isBaseline
+                        label: r.avgFinalityMs > 0 ? `${r.avgFinalityMs}ms` : "N/A",
+                        delta: !isBaseline && r.avgFinalityMs > 0
                           ? formatDelta(r.avgFinalityMs, baselineMap.get(r.protocol)?.avgFinalityMs)
                           : null,
                         accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
