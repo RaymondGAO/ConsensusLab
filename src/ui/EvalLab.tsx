@@ -223,16 +223,18 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
 
   const [rawTab, setRawTab] = useState<RawTab>("compare");
+  const [rawOpen, setRawOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [dlBtnWidth, setDlBtnWidth] = useState<number | null>(null);
 
-  // Open Spotlight OnboardingTour on entry (matching PowLab, without auto-running benchmarks).
-  const [tourOpen, setTourOpen] = useState(true);
+  // Pause briefly after page entrance before opening the Spotlight OnboardingTour.
+  const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
   const [suppressMiniBar, setSuppressMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
   const dlMeasureRef = useRef<HTMLSpanElement>(null);
+  const tourTimerRef = useRef<number | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerBusyRef = useRef(false);
   const runIdRef = useRef(0);
@@ -381,7 +383,16 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
+    // Let the page panels land first, then present the welcome tour card smoothly
+    tourTimerRef.current = window.setTimeout(() => {
+      tourTimerRef.current = null;
+      setTourOpen(true);
+    }, 700);
     return () => {
+      if (tourTimerRef.current !== null) {
+        window.clearTimeout(tourTimerRef.current);
+        tourTimerRef.current = null;
+      }
       if (workerRef.current) {
         workerRef.current.terminate();
         workerRef.current = null;
@@ -405,6 +416,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     return () => io.disconnect();
   }, []);
 
+  const cancelPendingTour = () => {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+  };
+
   const finishTour = useCallback(() => {
     if (window.scrollY > 20) setSuppressMiniBar(true);
     setTourOpen(false);
@@ -412,6 +430,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   }, []);
 
   const openTour = () => {
+    cancelPendingTour();
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTourOpen(true);
   };
@@ -439,11 +458,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   };
 
   const runCompareOnly = () => {
+    cancelPendingTour();
     setAppliedCompareOpts({ latencyMs, nodeCount, txLambda });
     launchWorker("compare-only", seeds, { latencyMs, nodeCount, txLambda });
   };
 
   const runFullSuite = () => {
+    cancelPendingTour();
     setAppliedSeeds(seeds);
     setAppliedCompareOpts({ latencyMs, nodeCount, txLambda });
     launchWorker("full", seeds, { latencyMs, nodeCount, txLambda });
@@ -1003,57 +1024,72 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           </section>
         </AnimatedContent>
 
-        {/* 06 Reproducibility & Raw CSV Data (collapsible drawer matching PowLab DevDrawer) */}
-        <details className="panel dev eval-dev">
-          <summary>
-            06 · Reproducibility &amp; Raw CSV Data (CLI parity ·{" "}
-            {lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "standby"})
-          </summary>
+        {/* 06 Reproducibility & Raw CSV Data — smooth CSS Grid 0fr <-> 1fr drawer */}
+        <section className="panel dev eval-dev" aria-labelledby="eval-raw-toggle">
+          <button
+            id="eval-raw-toggle"
+            type="button"
+            className="eval-drawer-toggle"
+            aria-expanded={rawOpen}
+            onClick={() => setRawOpen((o) => !o)}
+          >
+            <span className={`eval-drawer-arrow ${rawOpen ? "is-open" : ""}`} aria-hidden>
+              ▸
+            </span>
+            <span>
+              06 · Reproducibility &amp; Raw CSV Data (CLI parity ·{" "}
+              {lastElapsedMs !== null ? `${(lastElapsedMs / 1000).toFixed(2)}s last run` : "standby"})
+            </span>
+          </button>
 
-          <div className="eval-repro-bar">
-            <div className="eval-repro-cmd mono">
-              <span className="muted">CLI Parity:</span> <code>{cliCmd}</code>
+          <div className={`eval-drawer-collapse ${rawOpen ? "is-open" : ""}`} aria-hidden={!rawOpen}>
+            <div className="eval-drawer-inner">
+              <div className="eval-repro-bar">
+                <div className="eval-repro-cmd mono">
+                  <span className="muted">CLI Parity:</span> <code>{cliCmd}</code>
+                </div>
+                <div className="eval-repro-actions">
+                  <TermButton variant="ghost" onClick={() => copyText("cli", cliCmd)}>
+                    {copiedKey === "cli" ? "Copied ✓" : "Copy CLI"}
+                  </TermButton>
+                  <TermButton variant="ghost" onClick={() => copyText("csv", activeCsv)} disabled={!activeCsv}>
+                    {copiedKey === "csv" ? "Copied ✓" : "Copy CSV"}
+                  </TermButton>
+                  <span ref={dlMeasureRef} className="eval-dl-measure" aria-hidden>
+                    ↓ Download {rawTab}.csv
+                  </span>
+                  <TermButton
+                    className="eval-dl-btn"
+                    style={dlBtnWidth ? { width: `${dlBtnWidth}px` } : undefined}
+                    onClick={exportCurrentCsv}
+                    disabled={!activeCsv}
+                  >
+                    ↓ Download&nbsp;
+                    <NumberPopIn value={rawTab} />
+                    .csv
+                  </TermButton>
+                  <TermButton onClick={exportAllZip} disabled={!compareRows.length}>
+                    ↓ Export All (.zip)
+                  </TermButton>
+                </div>
+              </div>
+
+              <div className="eval-repro-seeds mono">
+                <span>Seed ranges ({completedSeeds || seeds} seeds):</span>
+                <span>Compare 4000–{4000 + (completedSeeds || seeds) - 1}</span>
+                <span>PoW 1000–{1000 + (completedSeeds || seeds) - 1}</span>
+                <span>PoS 2000–{2000 + (completedSeeds || seeds) - 1}</span>
+                <span>PBFT 3000–{3000 + (completedSeeds || seeds) - 1}</span>
+              </div>
+
+              <div className="eval-raw-tabs">
+                <TermSelect label="Dataset" options={RAW_TABS} value={rawTab} onChange={setRawTab} />
+              </div>
+
+              <pre className="log">{activeCsv || "Run All to generate deterministic CSV rows."}</pre>
             </div>
-            <div className="eval-repro-actions">
-              <TermButton variant="ghost" onClick={() => copyText("cli", cliCmd)}>
-                {copiedKey === "cli" ? "Copied ✓" : "Copy CLI"}
-              </TermButton>
-              <TermButton variant="ghost" onClick={() => copyText("csv", activeCsv)} disabled={!activeCsv}>
-                {copiedKey === "csv" ? "Copied ✓" : "Copy CSV"}
-              </TermButton>
-              <span ref={dlMeasureRef} className="eval-dl-measure" aria-hidden>
-                ↓ Download {rawTab}.csv
-              </span>
-              <TermButton
-                className="eval-dl-btn"
-                style={dlBtnWidth ? { width: `${dlBtnWidth}px` } : undefined}
-                onClick={exportCurrentCsv}
-                disabled={!activeCsv}
-              >
-                ↓ Download&nbsp;
-                <NumberPopIn value={rawTab} />
-                .csv
-              </TermButton>
-              <TermButton onClick={exportAllZip} disabled={!compareRows.length}>
-                ↓ Export All (.zip)
-              </TermButton>
-            </div>
           </div>
-
-          <div className="eval-repro-seeds mono">
-            <span>Seed ranges ({completedSeeds || seeds} seeds):</span>
-            <span>Compare 4000–{4000 + (completedSeeds || seeds) - 1}</span>
-            <span>PoW 1000–{1000 + (completedSeeds || seeds) - 1}</span>
-            <span>PoS 2000–{2000 + (completedSeeds || seeds) - 1}</span>
-            <span>PBFT 3000–{3000 + (completedSeeds || seeds) - 1}</span>
-          </div>
-
-          <div className="eval-raw-tabs">
-            <TermSelect label="Dataset" options={RAW_TABS} value={rawTab} onChange={setRawTab} />
-          </div>
-
-          <pre className="log">{activeCsv || "Run All to generate deterministic CSV rows."}</pre>
-        </details>
+        </section>
 
         <footer className="colophon">
           <span>ConsensusLab · Cross-Protocol Evaluation</span>
@@ -1061,8 +1097,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         </footer>
       </div>
 
-      {/* Unified Spotlight OnboardingTour matching PowLab 1:1 */}
-      <OnboardingTour open={tourOpen} onFinish={finishTour} steps={EVAL_TOUR_STEPS} />
+      {/* Unified Spotlight OnboardingTour with delayed AnimatedContent entrance */}
+      <OnboardingTour
+        open={tourOpen}
+        onFinish={finishTour}
+        steps={EVAL_TOUR_STEPS}
+        useAnimatedEntrance
+      />
     </>
   );
 }
