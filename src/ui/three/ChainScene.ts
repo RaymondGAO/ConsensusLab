@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import type { Theme } from "../colors";
-import { blockLook, ghostCube, type Ghost, type SceneBlock } from "../canvas/drawChain";
+import { blockLook, type Ghost, type SceneBlock } from "../canvas/drawChain";
 import type { MinerCube, Packet } from "../canvas/drawMiners";
 
 interface BlockObj {
@@ -170,7 +170,7 @@ export class ChainScene {
     const look = blockLook(b, theme);
     const g = new THREE.Group();
     const lw = look.lineWidth;
-    if (look.shadow) g.add(this.rect(theme.shadow, b.w, b.h, 5, -5, 0));
+    if (look.shadow) g.add(this.rect(theme.shadow, b.w, b.h, 4, -4, 0));
     if (look.dashed) {
       if (look.fill) g.add(this.rect(look.fill, b.w, b.h, 0, 0, 2));
       g.add(this.dashedOutline(look.stroke, b.w - 1, b.h - 1));
@@ -229,11 +229,7 @@ export class ChainScene {
         this.scene.add(grp);
         this.ghosts.set(g.key, grp);
       }
-      // Size and place the cube in the space above the label (outer cube is 34 units at scale 1).
-      const cube = ghostCube(g);
-      grp.position.set(g.x, -cube.cy, 10);
-      grp.scale.setScalar(cube.size / 34);
-
+      grp.position.set(g.x, -(g.y - 10), 10);
       const spin = this.reduced ? 0 : realNow / 1000;
       const speed = 0.5 + g.miners.length * 0.25;
       const [outer, inner] = grp.children;
@@ -261,7 +257,7 @@ export class ChainScene {
         this.scene.add(cube);
         this.minerCubes.set(c.id, cube);
       }
-      const color = c.flash > 0 && c.flashInk ? c.flashInk : c.secret ? theme.red : theme.ink;
+      const color = c.secret ? theme.red : c.flash > 0 ? theme.paper : theme.ink;
       cube.material = this.line(color, false);
       cube.position.set(c.x, -c.y, 20);
       cube.scale.setScalar(c.size * 0.62 * (1 + 0.35 * c.flash));

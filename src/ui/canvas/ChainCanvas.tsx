@@ -53,7 +53,10 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       glCanvas.style.display = "none";
     }
     let theme: Theme = readTheme(wrap);
-    let frameNo = 0;
+    const mo = new MutationObserver(() => {
+      theme = readTheme(wrap);
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     let generation = sim.generation;
     let anim: MinerAnim = newMinerAnim();
     let candidates = new Map<number, number>();
@@ -88,7 +91,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const realNow = performance.now();
       const dt = Math.min(100, realNow - lastReal);
       lastReal = realNow;
-      if (frameNo++ % 30 === 0) theme = readTheme(wrap);
+
       if (generation !== sim.generation) {
         generation = sim.generation;
         viewRef.current = newViewState();
@@ -128,6 +131,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
     const off = sim.onFrame(draw);
     return () => {
       off();
+      mo.disconnect();
       ro.disconnect();
       gl?.dispose();
       glCanvas.remove();
@@ -190,8 +194,8 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
     const life = 2200;
     if (age > life) continue;
     const alpha = age < 160 ? age / 160 : age > life - 480 ? (life - age) / 480 : 1;
-    const text = `□ CHAIN SWITCHED — ${e.depth} BLOCKS THROWN AWAY`;
-    ctx.font = `700 12px ${MONO}`;
+    const text = `□ Chain switched — ${e.depth} blocks thrown away`;
+    ctx.font = `700 13.5px ${MONO}`;
     const w = ctx.measureText(text).width + 32;
     const x = W / 2 - w / 2;
     ctx.globalAlpha = alpha;
@@ -213,11 +217,10 @@ function drawBanners(ctx: CanvasRenderingContext2D, sim: SimController, theme: T
 }
 
 function drawPaused(ctx: CanvasRenderingContext2D, theme: Theme, W: number) {
-  ctx.font = `600 11px ${MONO}`;
+  ctx.font = `600 13.5px ${MONO}`;
   ctx.textAlign = "right";
   ctx.fillStyle = theme.ink2;
-  ctx.fillText("‖ PAUSED", W - 14, 48);
-
+  ctx.fillText("‖ Paused", W - 14, 48);
 }
 
 const KIND_TEXT: Record<BlockKind, string> = {

@@ -48,23 +48,20 @@ export function readTheme(el: Element): Theme {
   const v = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
   const dark = v("--is-dark", "0") === "1";
   const paper = v("--paper", dark ? "#0c0c0c" : "#f3f1ec");
-  const ink = v("--ink", dark ? "#f1efea" : "#0b0b0b");
-  // Brutalist: cards are paper, finality is solid ink, shadows are hard ink offsets.
   return {
     paper,
     paper2: v("--paper-2", dark ? "#171717" : "#e8e5de"),
-    card: paper,
-    cardFinal: ink,
-    shadow: ink,
-    ink,
+    card: v("--surface-solid", dark ? "#1a1a1a" : "#faf8f4"),
+    cardFinal: dark ? "#242422" : "#0b0b0b",
+    shadow: dark ? "#050505" : "#d8d4cb",
+    ink: v("--ink", dark ? "#f1efea" : "#0b0b0b"),
     ink2: v("--ink-2", dark ? "#9b978f" : "#5c5a56"),
-    ink3: v("--ink-3", dark ? "#3d3b38" : "#b3afa7"),
-    green: ink,
+    ink3: v("--ink-3", dark ? "#57544f" : "#a6a29a"),
+    green: v("--green", dark ? "#40916c" : "#2d6a4f"),
     red: v("--red", dark ? "#ff3b30" : "#e10600"),
-    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, ink)),
+    miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, dark ? "#f1efea" : "#0b0b0b")),
     dark,
   };
-
 }
 
 export function themeMiner(theme: Theme, id: number): string {

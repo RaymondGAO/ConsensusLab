@@ -15,8 +15,8 @@ export const BIG = { w: 162, h: 116 };
 export const SMALL = { w: 132, h: 74 };
 export const MINER_STRIP_H = 164;
 export const MAX_SIDE_LANES = 2;
-export const MONO = "'IBM Plex Mono', ui-monospace, Consolas, monospace";
-export const DISPLAY = "'Archivo', 'IBM Plex Mono', system-ui, sans-serif";
+export const MONO = "'SF Mono', ui-monospace, 'IBM Plex Mono', Menlo, monospace";
+export const DISPLAY = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Archivo', system-ui, sans-serif";
 
 export function laneY(lane: number): number {
   if (lane < 0) return 98;
@@ -34,17 +34,6 @@ export interface Hit {
   y: number;
   w: number;
   h: number;
-}
-
-/**
- * Where the spinning "mining" cube sits inside a ghost slot: centred in the
- * space above the label and marks, and small enough that its rotating
- * outline (about 1.7x its edge) never reaches the text.
- */
-export function ghostCube(g: Pick<Ghost, "y" | "h">): { cy: number; size: number } {
-  const top = g.y - g.h / 2 + 4;
-  const textTop = g.y + g.h / 2 - 36;
-  return { cy: (top + textTop) / 2, size: Math.min(34, (textTop - top) / 1.75) };
 }
 
 export interface Ghost {
@@ -210,9 +199,9 @@ export function drawChain(
   const hiddenLanes = f.placed.some((p) => p.lane > MAX_SIDE_LANES && p.col >= minCol && p.col <= maxCol);
   if (hiddenLanes) {
     fg.fillStyle = theme.ink2;
-    fg.font = `12px ${MONO}`;
+    fg.font = `13.5px ${MONO}`;
     fg.textAlign = "right";
-    fg.fillText("+ MORE FORKS OFF-CANVAS", W - 12, laneY(MAX_SIDE_LANES) + 42);
+    fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
   }
 }
 
@@ -234,7 +223,7 @@ function drawRuler(
   bg.moveTo(0, 22.5);
   bg.lineTo(W, 22.5);
   bg.stroke();
-  fg.font = `12px ${MONO}`;
+  fg.font = `13px ${MONO}`;
   fg.textAlign = "center";
   for (let c = Math.max(0, minCol); c <= maxCol; c++) {
     const x = Math.round(sx(c)) + 0.5;
@@ -297,13 +286,13 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
   rule(laneY(1) - SMALL.h / 2 - 14, true, theme.ink3);
 
   const label = (mark: string, text: string, y: number, color: string) => {
-    fg.font = `600 12px ${MONO}`;
+    fg.font = `600 13px ${MONO}`;
     fg.textAlign = "left";
     fg.textBaseline = "middle";
-    const t = `${mark} ${text.toUpperCase()}`;
+    const t = `${mark} ${text}`;
     const w = fg.measureText(t).width + 14;
     fg.fillStyle = theme.paper;
-    fg.fillRect(8, y - 9, w, 18);
+    fg.fillRect(8, y - 10, w, 20);
     fg.fillStyle = color;
     fg.fillText(t, 14, y);
     fg.textBaseline = "alphabetic";
@@ -332,12 +321,9 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
     bg.lineDashOffset = -realNow / 60;
     bg.strokeRect(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h);
     bg.setLineDash([]);
-    const cube = ghostCube(g);
-    const half = Math.min(12, cube.size / 2.4);
-    bg.translate(g.x, cube.cy);
+    bg.translate(g.x, g.y - 8);
     bg.rotate(realNow / 900);
-    bg.strokeRect(-half, -half, half * 2, half * 2);
-
+    bg.strokeRect(-12, -12, 24, 24);
     bg.restore();
   } else {
     // the cube itself is WebGL; keep the slot outline here
@@ -352,8 +338,8 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
   }
   fg.fillStyle = color;
   fg.textAlign = "center";
-  fg.font = `600 12px ${MONO}`;
-  fg.fillText(`MINING #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
+  fg.font = `600 13.5px ${MONO}`;
+  fg.fillText(`Mining #${String(g.height).padStart(3, "0")}`, g.x, g.y + g.h / 2 - 22);
   const n = g.miners.length;
   g.miners.forEach((id, i) => drawMark(fg, id, g.x + (i - (n - 1) / 2) * 14, g.y + g.h / 2 - 9, 8, theme));
 }
@@ -369,7 +355,7 @@ export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: 
   ctx.globalAlpha = look.alpha;
   if (look.shadow) {
     ctx.fillStyle = theme.shadow;
-    ctx.fillRect(x + 5, y + 5, b.w, b.h);
+    ctx.fillRect(x + 4, y + 4, b.w, b.h);
   }
   if (look.fill) {
     ctx.fillStyle = look.fill;
@@ -394,17 +380,18 @@ export interface BlockLook {
   text: string;
 }
 
-/** Shared style table for 2D and WebGL bodies: paper cards, ink finality, red secrets. */
+/** Shared style table for 2D and WebGL bodies (macOS Graphite light & dark). */
 export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
-  const lw = b.selected ? 3 : 2;
-  const finalText = theme.paper;
+  const lw = b.selected ? 3 : theme.dark ? 2.5 : 2;
+  const finalText = theme.dark ? theme.ink : theme.paper;
+  const darkBorder = "#a6a29a";
   switch (b.kind) {
     case "genesis":
-      return { fill: theme.cardFinal, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
+      return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
     case "main":
       return b.final
-        ? { fill: theme.cardFinal, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
-        : { fill: theme.card, stroke: theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
+        : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
     case "private":
       return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
     case "competing":
@@ -453,12 +440,12 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
 
   if (b.parent === null) {
     fg.fillStyle = look.text;
-    fg.font = `800 18px ${DISPLAY}`;
+    fg.font = `700 18px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText("GENESIS", left, y + 34);
+    fg.fillText("Genesis", left, y + 34);
     fg.font = `14px ${MONO}`;
-    fg.fillText("#000 · START", left, y + 64);
-    fg.fillText("ALICE · BOB", left, y + 90);
+    fg.fillText("#000 · Start", left, y + 64);
+    fg.fillText("Alice · Bob", left, y + 90);
     fg.restore();
     return;
   }
@@ -474,7 +461,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   }
   fg.fillStyle = look.text;
   fg.textAlign = "left";
-  fg.font = `800 ${small ? 14.5 : 18}px ${DISPLAY}`;
+  fg.font = `700 ${small ? 14.5 : 18}px ${DISPLAY}`;
   fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 17, y + (small ? 24 : 30));
 
   // confirmation / state badge
@@ -482,36 +469,38 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const badge =
     p.kind === "main"
       ? sb.final
-        ? "FINAL"
+        ? "Final"
         : `✓${conf}`
       : p.kind === "private"
-        ? "HIDDEN"
+        ? "Hidden"
         : p.kind === "orphan"
-          ? "ORPHAN"
+          ? "Orphan"
           : p.kind === "competing"
-            ? "FORK"
+            ? "Fork"
             : "";
-  fg.font = `700 ${small ? 13 : 14}px ${MONO}`;
+  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
   fg.textAlign = "right";
+  if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
   fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 30));
+  fg.fillStyle = look.text;
   fg.textAlign = "left";
 
   // hash: bold leading PoW zeros
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  fg.font = `700 ${small ? 13 : 14.5}px ${MONO}`;
+  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
   const head = b.id.slice(0, zeros);
   fg.fillText(head, left, y + (small ? 47 : 61));
   const hw = fg.measureText(head).width;
-  fg.font = `${small ? 13 : 14.5}px ${MONO}`;
+  fg.font = `${small ? 13.5 : 14.5}px ${MONO}`;
   fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.78);
   fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 47 : 61));
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
-  const victimName = st.stage !== "idle" ? st.victim.toUpperCase() : "";
+  const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
     if (sb.payment && st.stage !== "idle") {
-      fg.font = `700 13px ${MONO}`;
+      fg.font = `700 13.5px ${MONO}`;
       fg.fillStyle = theme.ink;
       fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 66);
     }
@@ -524,13 +513,12 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
     fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 94);
   } else if (sb.secretTx && st.stage !== "idle") {
     fg.font = `700 14px ${MONO}`;
-    fg.fillStyle = sb.final ? theme.paper : theme.red;
+    fg.fillStyle = sb.final ? theme.green : theme.red;
     fg.fillText(`↩ ${st.amount} → M${st.attacker}`, left, y + 94);
   } else {
     fg.font = `500 14px ${MONO}`;
     fg.globalAlpha = alpha * 0.82;
-    fg.fillText(userTxs === 0 ? "EMPTY" : `${userTxs} TX`, left, y + 94);
-
+    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 94);
   }
   fg.restore();
 }

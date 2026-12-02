@@ -1,74 +1,21 @@
 /**
- * ConsensusLab: interactive Proof-of-Work lab in monochrome brutalist "luxury terminal" style.
- *
- *   [ Header: ConsensusLab · Readouts · Tour · Theme      ]
- *   [ 01 Controls (single compact toolbar)                ]
- *   [ 02 Chain (Three.js + 2D)       ] [ 03 51% Attack    ]
- *   [ 04 Wallets (full-width horizontal strip)            ]
- *   [ 05 Waiting Room (narrow) ] [ 06 Event Log (wide)    ]
- *   [ Developer View (collapsible)                        ]
+ * ConsensusLab root router & continuous Loader -> Gate -> Portal 3D choreography:
+ *   - On the Portal route, runs the Loopsii-inspired architectural ColdIntro ->
+ *     PortalGate -> Portal over a single persistent fullscreen 8,400-particle
+ *     3D WebGL stage so the cube glides seamlessly from center to upper-right.
+ *   - Routes smoothly between Portal, PoW (live with particle IntroSplash),
+ *     PoS (partner slot), PBFT (partner slot), and Cross-Protocol Evaluation.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PoWConfig } from "../engine/protocols/pow";
-import { ChainCanvas } from "./canvas/ChainCanvas";
-import { minerMark } from "./colors";
-import { IntroSplash } from "./components/IntroSplash";
-import { NumberPopIn } from "./components/NumberPopIn";
-import { OnboardingTour } from "./components/OnboardingTour";
-import { ReversalOverlay } from "./components/ReversalOverlay";
-import { SectionHead, TermButton, TermMeter, TermSelect, TermToggle } from "./components/Term";
-import { AttackGuide } from "./panels/AttackGuide";
-import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
-import { useSimulation } from "./sim/useSimulation";
-import { Backdrop } from "./three/Backdrop";
-
-const ATTACKER_ID = 3;
-const VICTIM = "bob";
-const AMOUNT = 100;
-const HONEST_RATE = 1;
-const TX_RATE = 40;
-
-const attackerRate = (share: number) => Math.round(((3 * HONEST_RATE * share) / (1 - share)) * 100) / 100;
-
-const SHARES = [
-  { value: 0.25, label: "25%", hint: "Weak: the attack should fail" },
-  { value: 0.4, label: "40%", hint: "Under half" },
-  { value: 0.51, label: "51%", hint: "Just over half: a close race", danger: true },
-  { value: 0.67, label: "67%", hint: "Strong majority", danger: true },
-];
-
-function makeConfig(share: number, txOn: boolean): PoWConfig {
-  return {
-    seed: 42,
-    miners: [
-      { id: 0, hashrate: HONEST_RATE, address: "miner-0" },
-      { id: 1, hashrate: HONEST_RATE, address: "miner-1" },
-      { id: 2, hashrate: HONEST_RATE, address: "miner-2" },
-      { id: ATTACKER_ID, hashrate: attackerRate(share), address: `miner-${ATTACKER_ID}` },
-    ],
-    difficultyBits: 8,
-    txLambda: txOn ? TX_RATE : 0,
-    blockReward: 50,
-    maxBlockTx: 5,
-    genesisBalances: { alice: 100, bob: 100, carol: 100, [`miner-${ATTACKER_ID}`]: 1000 },
-    latencyMs: 8,
-    jitterMs: 4,
-    dropRate: 0,
-  };
-}
-
-// Speed is set in blocks per second on screen (log slider). Above about
-// 5 blocks/s nothing is readable, so that is the cap.
-const BPS_MIN = 0.2;
-const BPS_MAX = 5;
-const BPS_DEFAULT = 1;
-const toBps = (v: number) => BPS_MIN * Math.pow(BPS_MAX / BPS_MIN, v / 100);
-const fromBps = (b: number) => (Math.log(b / BPS_MIN) / Math.log(BPS_MAX / BPS_MIN)) * 100;
-/** Virtual ms per real ms that gives `bps` blocks per second for this network. */
-const speedFor = (bps: number, cfg: PoWConfig) =>
-  (bps * Math.pow(2, cfg.difficultyBits)) / (1000 * cfg.miners.reduce((s, m) => s + m.hashrate, 0));
+import { Portal, type RouteId } from "./Portal";
+import { PowLab } from "./PowLab";
+import { ColdIntro } from "./components/ColdIntro";
+import { PortalGate } from "./components/PortalGate";
+import { PlaceholderLab } from "./panels/PlaceholderLab";
+import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
 
 type ThemeName = "light" | "dark";
+
 function initialTheme(): ThemeName {
   try {
     const t = localStorage.getItem("cl-theme");
@@ -79,34 +26,44 @@ function initialTheme(): ThemeName {
   return "light";
 }
 
+function parseHash(): RouteId {
+  const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
+  if (h === "pow" || h === "pos" || h === "pbft" || h === "eval") return h;
+  return "portal";
+}
+
 export default function App() {
-  const [share, setShare] = useState(0.67);
-  const [txOn, setTxOn] = useState(true);
+  const [route, setRoute] = useState<RouteId>(parseHash);
+  const [transitioning, setTransitioning] = useState(false);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
-  // Play the particle intro splash on every page load/refresh (click anywhere to skip).
-  const [introOpen, setIntroOpen] = useState(true);
-  const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">("hidden");
-  const [tourOpen, setTourOpen] = useState(false);
-  const [showMiniBar, setShowMiniBar] = useState(false);
 
-  const controlsRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const startsOnPortal = parseHash() === "portal";
+  const [replayKey, setReplayKey] = useState(0);
+  const [introActive, setIntroActive] = useState(startsOnPortal);
+  const [gateRevealed, setGateRevealed] = useState(!startsOnPortal);
+  const [gateOpen, setGateOpen] = useState(startsOnPortal);
+  const [gateExiting, setGateExiting] = useState(false);
+  const [flightActive, setFlightActive] = useState(false);
 
-  const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
-  const [speedV, setSpeedV] = useState(() => fromBps(BPS_DEFAULT));
-  const bps = toBps(speedV);
+  const [gateCharge, setGateCharge] = useState(0);
+  const [hoveredMode, setHoveredMode] = useState<PortalMode>("idle");
 
-  // Always start pinned to the very top of the page on initial load.
+  const [gateCubeEl, setGateCubeEl] = useState<HTMLElement | null>(null);
+  const [portalStageEl, setPortalStageEl] = useState<HTMLElement | null>(null);
+
+  const flightTimerRef = useRef<number | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
       window.history.scrollRestoration = "manual";
     }
     window.scrollTo({ top: 0, behavior: "auto" });
+    return () => {
+      if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
+      if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    };
   }, []);
-
-  useEffect(() => {
-    sim.speed = speedFor(bps, sim.config);
-  }, [sim, bps, share]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -117,274 +74,164 @@ export default function App() {
     }
   }, [theme]);
 
-  // Keep simulation paused during the intro splash or onboarding tour.
   useEffect(() => {
-    if ((introOpen || tourOpen) && sim.running) {
-      sim.running = false;
-      refresh();
-    }
-  }, [introOpen, tourOpen, sim, refresh]);
-
-  // Show floating mini control pill whenever 01 Controls scrolls out of view.
-  useEffect(() => {
-    const el = controlsRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      ([entry]) => setShowMiniBar(!entry.isIntersecting),
-      { threshold: 0.05 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    const onHash = () => {
+      const next = parseHash();
+      setRoute(next);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const handleIntroFlyStart = useCallback(() => setIntroStage("flying"), []);
-  const handleIntroLanded = useCallback(() => setIntroStage("done"), []);
+  // Keep background scroll locked across the ENTIRE Gate + exit fade so neither Space repeat
+  // nor focus transitions can ever scroll the Portal down before it settles at y = 0.
+  useEffect(() => {
+    const lock = gateOpen && route === "portal";
+    if (lock) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      document.documentElement.style.overflow = "clip";
+      document.body.style.overflow = "clip";
+    } else {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+    return () => {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+    };
+  }, [gateOpen, route]);
 
-  const handleIntroComplete = useCallback(() => {
-    setIntroOpen(false);
-    setIntroStage("done");
-    setTourOpen(true);
+  // Prevent Space key (including key-repeat after holding Space on Gate) from scrolling Portal down.
+  useEffect(() => {
+    if (route !== "portal") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [route]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
   }, []);
 
-  const finishTour = useCallback(() => {
-    setTourOpen(false);
-    // Smoothly scroll back to the very top so 01 Controls & Play are ready.
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    refresh();
-  }, [refresh]);
+  const triggerFlightWindow = useCallback((ms = 1100) => {
+    if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
+    setFlightActive(true);
+    flightTimerRef.current = window.setTimeout(() => {
+      setFlightActive(false);
+    }, ms);
+  }, []);
 
-  const openTour = () => {
-    sim.running = false;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setTourOpen(true);
-    refresh();
-  };
+  const handleGateEnter = useCallback(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.scrollTo({ top: 0, behavior: "auto" });
+    setGateExiting(true);
+    triggerFlightWindow(1100);
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = window.setTimeout(() => {
+      setGateOpen(false);
+      setGateExiting(false);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 440);
+  }, [triggerFlightWindow]);
 
-  const togglePlay = () => {
-    const starting = !sim.running;
-    sim.running = starting;
-    refresh();
-    if (starting && stageRef.current) {
-      // Pin the top edge of 02 Chain & 03 51% Attack cleanly 10px from the viewport top,
-      // keeping 04 Wallets fully visible above the bottom edge.
-      const stageTop = window.scrollY + stageRef.current.getBoundingClientRect().top;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const targetY = Math.max(0, Math.min(maxScroll, stageTop - 10));
-      window.scrollTo({ top: targetY, behavior: "smooth" });
-    }
-  };
+  const returnToGate = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+    setHoveredMode("idle");
+    setGateCharge(0);
+    setGateExiting(false);
+    setIntroActive(false);
+    setGateRevealed(true);
+    setGateOpen(true);
+    setReplayKey((k) => k + 1);
+    triggerFlightWindow(950);
+  }, [triggerFlightWindow]);
 
-  const scrollToControls = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const navigate = useCallback(
+    (next: RouteId) => {
+      if (next === route) return;
+      setTransitioning(true);
+      window.setTimeout(() => {
+        setRoute(next);
+        window.location.hash = next === "portal" ? "" : `#${next}`;
+        window.scrollTo({ top: 0, behavior: "auto" });
+        setTransitioning(false);
+      }, 220);
+    },
+    [route],
+  );
 
-  const height = sim.engine.headOf(0)?.height ?? 0;
-
-  const setTx = (on: boolean) => {
-    setTxOn(on);
-    sim.engine.setTxLambda(on ? TX_RATE : 0);
-    sim.config = { ...sim.config, txLambda: on ? TX_RATE : 0 };
-    refresh();
-  };
-
-  const reset = (nextShare = share) => {
-    sim.reset(makeConfig(nextShare, txOn));
-    refresh();
-  };
+  const onPortalRoute = route === "portal";
+  const activeAnchor = gateOpen && !gateExiting ? gateCubeEl : portalStageEl;
 
   return (
     <>
-      <Backdrop sim={sim} />
-
-      {/* Floating mini control pill when 01 Controls is scrolled above the viewport */}
-      <div className={`mini-bar ${showMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
-        <TermButton variant="primary" onClick={togglePlay}>
-          {sim.running ? "‖ Pause" : "▶ Play"}
-        </TermButton>
-        <TermButton
-          onClick={() => {
-            sim.stepBlock();
-            refresh();
-          }}
-        >
-          ▸| Next
-        </TermButton>
-        <TermButton variant="ghost" onClick={() => reset()}>
-          ↺ Reset
-        </TermButton>
-        <span className="mini-divider" aria-hidden />
-        <span className="mini-stat mono">
-          <NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
-        </span>
-        <TermButton variant="ghost" onClick={scrollToControls}>
-          ↑ Controls
-        </TermButton>
+      <div className={`route-stage ${transitioning ? "is-switching" : ""}`}>
+        {onPortalRoute ? (
+          <Portal
+            theme={theme}
+            revealed={!gateOpen || gateExiting}
+            hoveredMode={hoveredMode}
+            onHoverMode={setHoveredMode}
+            onStageRef={setPortalStageEl}
+            onToggleTheme={toggleTheme}
+            onReplayGate={returnToGate}
+            onNavigate={navigate}
+          />
+        ) : route === "pow" ? (
+          <PowLab
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onNavigate={navigate}
+            skipIntro={false}
+          />
+        ) : (
+          <PlaceholderLab
+            moduleId={route}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onNavigate={navigate}
+          />
+        )}
       </div>
 
-      <div className={`app ${introStage === "hidden" ? "intro-hidden" : introStage === "flying" ? "intro-flying" : ""}`}>
-        <header className="masthead">
-          <div className="wordmark">
-            <h1 data-intro-target="wordmark">
-              Consensus<span className="wm-dot" aria-hidden />Lab
-            </h1>
-            <p>
-              Proof-of-Work, live. Watch miners race, blocks chain together, and a 51% attack rewrite history.
-            </p>
-          </div>
-          <div className="mast-meta">
-            <dl className="readout mono">
-              <div>
-                <dt>Protocol</dt>
-                <dd>PoW / SHA-256</dd>
-              </div>
-              <div>
-                <dt>Height</dt>
-                <dd>
-                  <NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
-                </dd>
-              </div>
-              <div>
-                <dt>Time</dt>
-                <dd>{(sim.simNow / 1000).toFixed(2)}s</dd>
-              </div>
-            </dl>
-            <div className="mast-actions">
-              <TermButton variant="ghost" onClick={openTour}>
-                ? Tour
-              </TermButton>
-              <TermButton variant="ghost" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-                {theme === "light" ? "◐ Dark" : "◑ Light"}
-              </TermButton>
-            </div>
-          </div>
-        </header>
+      {/* Persistent fullscreen 8,400-particle 3D cube shared across Gate -> Portal */}
+      {onPortalRoute && (
+        <PortalHeroScene
+          fullscreen
+          mode={gateOpen && !gateExiting ? "idle" : hoveredMode}
+          charge={gateOpen && !gateExiting ? gateCharge : 0}
+          assembled={gateRevealed}
+          anchorEl={activeAnchor}
+          flightActive={flightActive}
+        />
+      )}
 
-        <section ref={controlsRef} className="panel controls" aria-labelledby="controls-title" data-tour="controls">
-          <SectionHead n="01" title="Controls" id="controls-title" meta={sim.running ? "Running" : "Paused"} />
-          <div className="controls-bar">
-            <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
-              <TermButton variant="primary" onClick={togglePlay}>
-                {sim.running ? "‖ Pause" : "▶ Play"}
-              </TermButton>
-              <TermButton
-                onClick={() => {
-                  sim.stepBlock();
-                  refresh();
-                }}
-                title="Run until the next block is found"
-              >
-                ▸| Next
-              </TermButton>
-              <TermButton variant="ghost" onClick={() => reset()}>
-                ↺ Reset
-              </TermButton>
-            </div>
+      <PortalGate
+        open={gateOpen && onPortalRoute}
+        exiting={gateExiting}
+        revealed={gateRevealed}
+        replayKey={replayKey}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onChargeChange={setGateCharge}
+        onCubeSlotRef={setGateCubeEl}
+        onEnter={handleGateEnter}
+      />
 
-            <div className="controls-divider" aria-hidden />
-
-            <div className="controls-settings">
-              <TermMeter
-                label="Speed"
-                value={speedV}
-                onChange={setSpeedV}
-                readout={bps < 1 ? `1 BLK/${(1 / bps).toFixed(1)}S` : `${bps.toFixed(1)} BLK/S`}
-                tourId="ctrl-speed"
-              />
-
-              <TermToggle
-                label="Background Trading"
-                checked={txOn}
-                onChange={setTx}
-                tourId="ctrl-trading"
-              />
-              <TermSelect
-                label="Attacker Hashpower"
-                options={SHARES}
-                value={share}
-                onChange={(v) => {
-                  setShare(v);
-                  reset(v);
-                }}
-                tourId="ctrl-hashpower"
-              />
-            </div>
-          </div>
-        </section>
-
-        <main ref={stageRef} className="stage">
-          <section className="panel col-chain" aria-labelledby="chain-title" data-tour="chain">
-            <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" metaAlign="left" />
-            <ChainCanvas sim={sim} />
-          </section>
-          <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
-            <SectionHead n="03" title="51% Attack" id="guide-title" meta={attackMeta(sim)} />
-            <AttackGuide
-              sim={sim}
-              attackerId={ATTACKER_ID}
-              victim={VICTIM}
-              amount={AMOUNT}
-              txOn={txOn}
-              onTurnOffTx={() => setTx(false)}
-              refresh={refresh}
-            />
-          </section>
-          <Legend />
-        </main>
-
-        <Wallets sim={sim} victim={VICTIM} attacker={`miner-${ATTACKER_ID}`} />
-
-        <section className="bottom">
-          <Mempool sim={sim} />
-          <StoryFeed sim={sim} />
-        </section>
-
-        <DevDrawer sim={sim} />
-
-        <footer className="colophon">
-          <span>ConsensusLab — CSCI2730</span>
-          <span>Simulated coins · No real currency</span>
-        </footer>
-      </div>
-
-      <ReversalOverlay sim={sim} />
-      <IntroSplash open={introOpen} onFlyStart={handleIntroFlyStart} onLanded={handleIntroLanded} onComplete={handleIntroComplete} />
-      <OnboardingTour open={tourOpen} onFinish={finishTour} />
+      <ColdIntro
+        key={`cold-intro-${replayKey}`}
+        active={introActive && onPortalRoute}
+        targetEl={gateCubeEl}
+        onRevealStart={() => setGateRevealed(true)}
+        onComplete={() => setIntroActive(false)}
+      />
     </>
-  );
-}
-
-function attackMeta(sim: { engine: { attackStatus(): { stage: string } } }): string {
-  const stage = sim.engine.attackStatus().stage;
-  const step = { idle: 1, "payment-pending": 1, "payment-confirmed": 2, racing: 3, succeeded: 4 }[stage] ?? 1;
-  return step > 3 ? "Complete" : `Step ${step} of 3`;
-}
-
-function Legend() {
-  return (
-    <ul className="legend" aria-label="How to read the canvas">
-      {[0, 1, 2, 3].map((id) => (
-        <li key={id} className={id === ATTACKER_ID ? "red" : ""}>
-          <span className={`mk m${id}`}>{minerMark(id)}</span> M{id}
-          {id === ATTACKER_ID ? " Attacker" : ""}
-        </li>
-      ))}
-      <li>
-        <b className="mono">00…</b> PoW hash
-      </li>
-      <li>✓3 Confirmations</li>
-      <li>
-        <span className="sw solid" /> Final (6+ deep)
-      </li>
-      <li className="red">
-        <span className="sw dashed-red" /> Secret
-      </li>
-      <li>
-        <span className="sw hollow" /> Orphan
-      </li>
-      <li>
-        <span className="sw brackets" /> Payment
-      </li>
-      <li className="muted">Click any block for details</li>
-    </ul>
   );
 }

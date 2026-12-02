@@ -47,7 +47,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "ctrl-speed",
     section: "01 · Controls",
     title: "Block Speed",
-    body: "Drag across the cells to set how many blocks are found per second, from one every five seconds up to five a second. Slow down to inspect forks, or speed up to watch races unfold.",
+    body: "Drag or click this magnetic slider to snap between 0.5, 1.0, and 1.5 blocks per second — slow down to inspect forks or speed up to watch races unfold.",
   },
   {
     id: "trading",
@@ -97,8 +97,8 @@ export const TOUR_STEPS: TourStep[] = [
     id: "event-log",
     target: "event-log",
     section: "06 · Event Log",
-    title: "Plain-English Narration",
-    body: "Every mined block, fork, chain reorganization, and payment reversal is translated here into clear English. For raw counters and JSON logs, expand Developer View at the bottom.",
+    title: "Live Event Narration",
+    body: "Every mined block, fork, chain reorganization, and payment reversal is summarized here as clear, readable events. For raw counters and JSON logs, expand Developer View at the bottom.",
   },
   {
     id: "ready",
@@ -133,7 +133,7 @@ const GLIDE_MS = 880;
 
 export function OnboardingTour({ open, onFinish }: Props) {
   const maskId = useId();
-  const cardRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
   const [closing, setClosing] = useState(false);
   const [visibleWords, setVisibleWords] = useState(0);
@@ -355,10 +355,18 @@ export function OnboardingTour({ open, onFinish }: Props) {
   }, [docRect, docSize.h, vp.w, vp.h, vp.scrollY, cardH]);
 
   useLayoutEffect(() => {
-    if (!open || !cardRef.current) return;
-    const h = cardRef.current.offsetHeight;
-    if (h > 0 && Math.abs(h - cardH) > 2) setCardH(h);
-  }, [open, idx, step.checklist, cardH]);
+    const el = innerRef.current;
+    if (!open || !el) return;
+    const sync = () => {
+      const h = Math.ceil(el.offsetHeight);
+      if (h > 0) setCardH((prev) => (Math.abs(h - prev) > 1 ? h : prev));
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, idx, step.checklist, placement.cardW]);
 
   // Scroll clamping: keep the combined [target + card] inside the viewport.
   useEffect(() => {
@@ -402,7 +410,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
     window.setTimeout(() => {
       setClosing(false);
       onFinish();
-    }, reduced ? 0 : 340);
+    }, reduced ? 0 : 420);
   }, [closing, onFinish, reduced]);
 
   const advance = useCallback(() => {
@@ -459,8 +467,8 @@ export function OnboardingTour({ open, onFinish }: Props) {
                 y={cutout.top}
                 width={cutout.width}
                 height={cutout.height}
-                rx={12}
-                ry={12}
+                rx={0}
+                ry={0}
                 fill="black"
               />
             )}
@@ -488,7 +496,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
               y={placement.leader.y1 - 4}
               width={8}
               height={8}
-              rx={1.5}
+              rx={0}
               className="tour-anchor"
             />
             <circle cx={placement.leader.x2} cy={placement.leader.y2} r={3.5} className="tour-anchor" />
@@ -517,68 +525,70 @@ export function OnboardingTour({ open, onFinish }: Props) {
         aria-hidden
       />
 
-      {/* Persistent morphing explanation card — smoothly glides & resizes at 0.88s */}
+      {/* Persistent morphing explanation card — smoothly glides & resizes across width, height, and position */}
       <div
-        ref={cardRef}
-        className={`tour-card ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
+        className={`tour-card t-resize ${isRed ? "red" : ""} ${!docRect ? "centered" : ""}`}
         style={{
           width: placement.cardW,
+          height: cardH > 0 ? cardH : undefined,
           left: placement.cardLeft,
           top: placement.cardTop,
         }}
       >
-        <div className="tour-card-top">
-          <span className="tour-section mono">{step.section}</span>
-          <div className="tour-meta">
-            <span className="tour-step mono">
-              {idx + 1} / {TOUR_STEPS.length}
-            </span>
-            <button
-              className="tour-skip"
-              onClick={(e) => {
-                e.stopPropagation();
-                finishSmoothly();
-              }}
-            >
-              Skip
-            </button>
+        <div ref={innerRef} className="tour-card-inner">
+          <div className="tour-card-top">
+            <span className="tour-section mono">{step.section}</span>
+            <div className="tour-meta">
+              <span className="tour-step mono">
+                {idx + 1} / {TOUR_STEPS.length}
+              </span>
+              <button
+                className="tour-skip"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  finishSmoothly();
+                }}
+              >
+                Skip
+              </button>
+            </div>
           </div>
-        </div>
 
-        <h3 key={`title-${step.id}`} className="tour-title">
-          {step.title}
-        </h3>
+          <h3 key={`title-${step.id}`} className="tour-title">
+            {step.title}
+          </h3>
 
-        <p className={`tour-body ${instantReveal ? "instant" : ""}`}>
-          {words.map((word, i) => (
-            <span key={`${step.id}-${i}`} className={`tour-word ${i < visibleWords ? "shown" : ""}`}>
-              {word}
-              {i < words.length - 1 ? " " : ""}
+          <p className={`tour-body t-stream ${instantReveal ? "instant" : ""}`}>
+            {words.map((word, i) => (
+              <span key={`${step.id}-${i}`} className={`t-stream-w ${i < visibleWords ? "is-in" : ""}`}>
+                {word}
+                {i < words.length - 1 ? " " : ""}
+              </span>
+            ))}
+          </p>
+
+          {step.checklist && (
+            <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
+              {step.checklist.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ol>
+          )}
+
+          <div className="tour-footer">
+            <div className="tour-dots" aria-hidden>
+              {TOUR_STEPS.map((s, i) => (
+                <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
+              ))}
+            </div>
+            <span className="tour-hint">
+              {!isComplete
+                ? "Click anywhere to reveal all"
+                : idx + 1 === TOUR_STEPS.length
+                  ? "Click anywhere to finish"
+                  : "Click anywhere to continue"}
             </span>
-          ))}
-        </p>
-
-        {step.checklist && (
-          <ol className={`tour-checklist ${isComplete ? "shown" : ""} ${instantReveal ? "instant" : ""}`}>
-            {step.checklist.map((item, i) => (
-              <li key={i}>{item}</li>
-            ))}
-          </ol>
-        )}
-
-        <div className="tour-footer">
-          <div className="tour-dots" aria-hidden>
-            {TOUR_STEPS.map((s, i) => (
-              <i key={s.id} className={i === idx ? "active" : i < idx ? "done" : ""} />
-            ))}
           </div>
-          <span className="tour-hint">
-            {!isComplete
-              ? "Click anywhere to reveal all"
-              : idx + 1 === TOUR_STEPS.length
-                ? "Click anywhere to finish"
-                : "Click anywhere to continue"}
-          </span>
         </div>
       </div>
     </div>
