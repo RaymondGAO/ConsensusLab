@@ -183,33 +183,18 @@ function hash01(seed: number): number {
 }
 
 /**
- * Unified-height, high-legibility 3D particle silhouettes for each hovered module.
- * All 5 states (idle cube + pow/pos/pbft/eval) share a unified vertical envelope
- * (~[-0.86*half, +0.86*half]) while horizontal extents breathe naturally across
- * the wider rectangular Portal stage.
+ * Enlarged, uniform-density 3D particle silhouettes for each hovered module.
+ * Uses coprime index permutation so bright/medium/soft particle attributes mix
+ * evenly across every feature, plus strict length- and area-proportional sampling
+ * so every block, ring, edge, and pillar surface has balanced visual density
+ * while staying cleanly inside the Portal stage without overlapping neighbors.
  */
 function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, half: number): Float32Array {
   if (mode === "idle") return base;
   const out = new Float32Array(count * 3);
 
-  // 01 PoW: Crisp 3-block main chain + 2-block upper secret fork (5 larger blocks, 4 bridges)
-  const powBlocks: [number, number, number, number][] = [
-    [-0.96, -0.44, 0.0, 0.34],
-    [-0.08, -0.44, 0.0, 0.34],
-    [0.80, -0.44, 0.0, 0.34],
-    // Competing secret fork branching upward-right from block 2 and overtaking
-    [0.32, 0.44, 0.12, 0.33],
-    [1.14, 0.44, 0.16, 0.33],
-  ];
-  const powLinks: [number, number][] = [
-    [0, 1],
-    [1, 2],
-    [1, 3],
-    [3, 4],
-  ];
-
-  // 02 PoS & 04 Eval: 12 crisp edges of a unit cube/prism
-  const coreEdges: [number, number, number, number, number, number][] = [
+  // 12 crisp edges of a unit cube/prism
+  const unitEdges: [number, number, number, number, number, number][] = [
     [-1, -1, -1, 1, -1, -1],
     [-1, 1, -1, 1, 1, -1],
     [-1, -1, 1, 1, -1, 1],
@@ -224,13 +209,36 @@ function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, h
     [1, 1, -1, 1, 1, 1],
   ];
 
-  // 03 PBFT: Regular tetrahedron (4 replicas + 6 all-to-all broadcast beams) matched to unified height
-  const tetR = half * 0.94;
+  // 01 PoW: Bold 3-block main chain + 2-block upper secret fork (clean architectural cubes)
+  const powBlocks: [number, number, number, number][] = [
+    [-1.12, -0.50, 0.0, 0.34],
+    [-0.10, -0.50, 0.0, 0.34],
+    [0.92, -0.50, 0.0, 0.34],
+    [0.34, 0.50, 0.12, 0.33],
+    [1.30, 0.50, 0.16, 0.33],
+  ];
+  const powLinks: [number, number][] = [
+    [0, 1],
+    [1, 2],
+    [1, 3],
+    [3, 4],
+  ];
+  const powLinkLens = powLinks.map(([a, b]) =>
+    Math.hypot(
+      powBlocks[b][0] - powBlocks[a][0],
+      powBlocks[b][1] - powBlocks[a][1],
+      powBlocks[b][2] - powBlocks[a][2],
+    ),
+  );
+  const powLinkTotal = powLinkLens.reduce((s, v) => s + v, 0);
+
+  // 03 PBFT: Enlarged 4-replica Byzantine tetrahedron + 6 dense all-to-all beams
+  const tetR = half * 1.06;
   const pbftVerts: [number, number, number][] = [
-    [0, tetR * 0.86, 0],
-    [tetR * 1.02, -tetR * 0.36, 0],
-    [-tetR * 0.54, -tetR * 0.36, tetR * 0.84],
-    [-tetR * 0.54, -tetR * 0.36, -tetR * 0.84],
+    [0, tetR * 0.88, 0],
+    [tetR * 1.04, -tetR * 0.38, 0],
+    [-tetR * 0.56, -tetR * 0.38, tetR * 0.86],
+    [-tetR * 0.56, -tetR * 0.38, -tetR * 0.86],
   ];
   const pbftEdges: [number, number][] = [
     [0, 1],
@@ -241,57 +249,92 @@ function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, h
     [2, 3],
   ];
 
-  // 04 Eval: 3 architectural 3D pillars with explicit 12-edge wireframes + 6 full faces + baseline
-  const evalColsX = [-0.96 * half, 0, 0.96 * half];
-  const evalHeights = [0.62 * half, 1.12 * half, 1.64 * half];
-  const evalBaseY = -0.82 * half;
+  // 04 Eval: 3 enlarged architectural pillars with exact length/area-weighted uniform density
+  const evalColsX = [-1.08 * half, 0, 1.08 * half];
+  const evalHeights = [0.72 * half, 1.30 * half, 1.88 * half];
+  const evalBaseY = -0.94 * half;
+  const evalPw = 0.30 * half;
+  const evalPd = 0.30 * half;
+  const evalW = evalPw * 2;
+  const evalD = evalPd * 2;
+  // Exact total edge length & surface area per pillar for 100% uniform particle density
+  const evalEdgeTotals = evalHeights.map((h) => 4 * h + 4 * evalW + 4 * evalD);
+  const evalEdgeSum = evalEdgeTotals.reduce((s, v) => s + v, 0);
+  const evalFaceTotals = evalHeights.map((h) => 2 * (evalW * h) + 2 * (evalD * h) + 2 * (evalW * evalD));
+  const evalFaceSum = evalFaceTotals.reduce((s, v) => s + v, 0);
 
   for (let i = 0; i < count; i++) {
-    const r = i / count;
-    const bx = base[i * 3];
-    const by = base[i * 3 + 1];
-    const bz = base[i * 3 + 2];
+    // Coprime permutation mixes particle brightness/size evenly across all sub-shapes
+    const perm = (i * 7919) % count;
+    const r = perm / count;
     const u1 = hash01(i * 1.7 + 1);
     const u2 = hash01(i * 2.3 + 7);
     const u3 = hash01(i * 3.1 + 13);
+    const u4 = hash01(i * 4.7 + 19);
 
-    let x = bx;
-    let y = by;
-    let z = bz;
+    let x = base[i * 3];
+    let y = base[i * 3 + 1];
+    let z = base[i * 3 + 2];
 
     if (mode === "pow") {
-      // 01 PoW: Bold 3+2 forking chain
-      if (r < 0.80) {
-        const b = powBlocks[i % powBlocks.length];
-        const s = b[3];
-        x = b[0] * half + bx * s;
-        y = b[1] * half + by * s;
-        z = b[2] * half + bz * s;
+      // 01 PoW: Bold 3+2 forking chain with crisp 12-edge + 6-face architectural cubes
+      if (r < 0.84) {
+        const b = powBlocks[perm % powBlocks.length];
+        const bh = b[3] * half;
+        const cx = b[0] * half;
+        const cy = b[1] * half;
+        const cz = b[2] * half;
+        if (u4 < 0.48) {
+          const e = unitEdges[Math.floor(perm / powBlocks.length) % 12];
+          const j = 0.016;
+          x = cx + (e[0] + (e[3] - e[0]) * u1) * bh + (u2 - 0.5) * j;
+          y = cy + (e[1] + (e[4] - e[1]) * u1) * bh + (u3 - 0.5) * j;
+          z = cz + (e[2] + (e[5] - e[2]) * u1) * bh + (hash01(i * 5.9) - 0.5) * j;
+        } else {
+          const face = Math.floor(perm / powBlocks.length) % 6;
+          const u = (u1 * 2 - 1) * bh;
+          const v = (u2 * 2 - 1) * bh;
+          if (face === 0) { x = cx + bh; y = cy + u; z = cz + v; }
+          else if (face === 1) { x = cx - bh; y = cy + u; z = cz + v; }
+          else if (face === 2) { y = cy + bh; x = cx + u; z = cz + v; }
+          else if (face === 3) { y = cy - bh; x = cx + u; z = cz + v; }
+          else if (face === 4) { z = cz + bh; x = cx + u; y = cy + v; }
+          else { z = cz - bh; x = cx + u; y = cy + v; }
+        }
       } else {
-        const [aIdx, bIdx] = powLinks[i % powLinks.length];
+        // Length-weighted connecting bridges so every link has identical linear density
+        let pick = u4 * powLinkTotal;
+        let linkIdx = 0;
+        for (let k = 0; k < powLinkLens.length; k++) {
+          pick -= powLinkLens[k];
+          if (pick <= 0) {
+            linkIdx = k;
+            break;
+          }
+        }
+        const [aIdx, bIdx] = powLinks[linkIdx];
         const a = powBlocks[aIdx];
         const b = powBlocks[bIdx];
-        const t = u1;
-        const j = 0.048;
-        x = (a[0] + (b[0] - a[0]) * t) * half + (u2 - 0.5) * j;
-        y = (a[1] + (b[1] - a[1]) * t) * half + (u3 - 0.5) * j;
-        z = (a[2] + (b[2] - a[2]) * t) * half + (hash01(i * 4.3) - 0.5) * j;
+        const j = 0.044;
+        x = (a[0] + (b[0] - a[0]) * u1) * half + (u2 - 0.5) * j;
+        y = (a[1] + (b[1] - a[1]) * u1) * half + (u3 - 0.5) * j;
+        z = (a[2] + (b[2] - a[2]) * u1) * half + (hash01(i * 4.3) - 0.5) * j;
       }
     } else if (mode === "pos") {
-      // 02 PoS: Larger twin tilted staking rings + airy hollow wireframe core cube + 6 validator nodes
+      // 02 PoS: Enlarged twin tilted staking rings (circumference-weighted) + airy hollow cube + 6 nodes
+      const rOuter = half * 1.14;
+      const rInner = half * 1.00;
+      const outerFrac = rOuter / (rOuter + rInner);
       if (r < 0.28) {
-        const coreH = half * 0.42;
+        const coreH = half * 0.46;
         if (r < 0.21) {
-          // Crisp 12-edge hollow wireframe cube
-          const e = coreEdges[i % 12];
-          const t = u1;
-          const j = 0.022;
-          x = (e[0] + (e[3] - e[0]) * t) * coreH + (u2 - 0.5) * j;
-          y = (e[1] + (e[4] - e[1]) * t) * coreH + (u3 - 0.5) * j;
-          z = (e[2] + (e[5] - e[2]) * t) * coreH + (hash01(i * 4.1) - 0.5) * j;
+          const e = unitEdges[perm % 12];
+          const j = 0.02;
+          x = (e[0] + (e[3] - e[0]) * u1) * coreH + (u2 - 0.5) * j;
+          y = (e[1] + (e[4] - e[1]) * u1) * coreH + (u3 - 0.5) * j;
+          z = (e[2] + (e[5] - e[2]) * u1) * coreH + (hash01(i * 4.1) - 0.5) * j;
         } else {
-          // Light airy surface veil on the 6 faces (never heavy/solid)
-          const face = i % 6;
+          const face = perm % 6;
           const u = (u1 * 2 - 1) * coreH;
           const v = (u2 * 2 - 1) * coreH;
           if (face === 0) { x = coreH; y = u; z = v; }
@@ -301,18 +344,17 @@ function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, h
           else if (face === 4) { z = coreH; x = u; y = v; }
           else { z = -coreH; x = u; y = v; }
         }
-      } else if (r < 0.84) {
-        // Twin intersecting tilted staking rings (enlarged to match unified height)
-        const ring = i % 2;
+      } else if (r < 0.85) {
+        const isOuter = u4 < outerFrac;
         const ang = u1 * Math.PI * 2;
-        const rad = half * (ring === 0 ? 1.06 : 0.94) + (u2 - 0.5) * 0.08;
+        const rad = (isOuter ? rOuter : rInner) + (u2 - 0.5) * 0.075;
         const rx = Math.cos(ang) * rad;
-        const ry = (u3 - 0.5) * 0.045;
+        const ry = (u3 - 0.5) * 0.042;
         const rz = Math.sin(ang) * rad;
-        const tilt = ring === 0 ? 0.56 : -0.68;
+        const tilt = isOuter ? 0.56 : -0.68;
         const ct = Math.cos(tilt);
         const st = Math.sin(tilt);
-        if (ring === 0) {
+        if (isOuter) {
           x = rx;
           y = ry * ct - rz * st;
           z = ry * st + rz * ct;
@@ -322,12 +364,10 @@ function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, h
           z = rz;
         }
       } else {
-        // 6 bright validator node clusters on the outer staking ring
-        const node = i % 6;
+        const node = perm % 6;
         const ang = (node / 6) * Math.PI * 2;
-        const rad = half * 1.06;
-        const nx = Math.cos(ang) * rad;
-        const nz = Math.sin(ang) * rad;
+        const nx = Math.cos(ang) * rOuter;
+        const nz = Math.sin(ang) * rOuter;
         const ct = Math.cos(0.56);
         const st = Math.sin(0.56);
         const cx = nx;
@@ -335,69 +375,105 @@ function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, h
         const cz = nz * ct;
         const theta = u1 * Math.PI * 2;
         const phi = Math.acos(2 * u2 - 1);
-        const nr = half * 0.12 * Math.cbrt(u3);
+        const nr = half * 0.13 * Math.cbrt(u3);
         x = cx + nr * Math.sin(phi) * Math.cos(theta);
         y = cy + nr * Math.sin(phi) * Math.sin(theta);
         z = cz + nr * Math.cos(phi);
       }
     } else if (mode === "pbft") {
-      // 03 PBFT: 4-replica Byzantine tetrahedron with 6 dense O(N^2) broadcast beams
+      // 03 PBFT: Enlarged 4-replica Byzantine tetrahedron with 6 uniform-density broadcast beams
       if (r < 0.56) {
-        const v = pbftVerts[i % 4];
+        const v = pbftVerts[perm % 4];
         const theta = u1 * Math.PI * 2;
         const phi = Math.acos(2 * u2 - 1);
         const shell = u3 < 0.72 ? 1 : Math.cbrt(u3);
-        const sr = half * 0.25 * shell;
+        const sr = half * 0.28 * shell;
         x = v[0] + sr * Math.sin(phi) * Math.cos(theta);
         y = v[1] + sr * Math.sin(phi) * Math.sin(theta);
         z = v[2] + sr * Math.cos(phi);
       } else {
-        const [aIdx, bIdx] = pbftEdges[i % 6];
+        const [aIdx, bIdx] = pbftEdges[perm % 6];
         const a = pbftVerts[aIdx];
         const b = pbftVerts[bIdx];
-        const t = u1;
         const spread = 0.036;
-        x = a[0] + (b[0] - a[0]) * t + (u2 - 0.5) * spread;
-        y = a[1] + (b[1] - a[1]) * t + (u3 - 0.5) * spread;
-        z = a[2] + (b[2] - a[2]) * t + (hash01(i * 4.9) - 0.5) * spread;
+        x = a[0] + (b[0] - a[0]) * u1 + (u2 - 0.5) * spread;
+        y = a[1] + (b[1] - a[1]) * u1 + (u3 - 0.5) * spread;
+        z = a[2] + (b[2] - a[2]) * u1 + (hash01(i * 4.9) - 0.5) * spread;
       }
     } else if (mode === "eval") {
-      // 04 Evaluation: 3 complete architectural 3D pillars (50% 12-edges + 42% 6-faces + 8% baseline)
-      const pw = 0.26 * half;
-      const pd = 0.26 * half;
-      if (r < 0.50) {
-        const col = i % 3;
+      // 04 Evaluation: 3 enlarged architectural pillars with exact length/area-proportional density
+      if (r < 0.46) {
+        // Length-weighted pillar selection & edge selection
+        let pickCol = u4 * evalEdgeSum;
+        let col = 0;
+        for (let k = 0; k < 3; k++) {
+          pickCol -= evalEdgeTotals[k];
+          if (pickCol <= 0) {
+            col = k;
+            break;
+          }
+        }
         const cx = evalColsX[col];
         const h = evalHeights[col];
-        const e = coreEdges[Math.floor(i / 3) % 12];
-        const t = u1;
-        const j = 0.018;
-        const ex = (e[0] + (e[3] - e[0]) * t) * pw;
-        const ey = ((e[1] + (e[4] - e[1]) * t) * 0.5 + 0.5) * h;
-        const ez = (e[2] + (e[5] - e[2]) * t) * pd;
+        let pickEdge = hash01(i * 6.1 + 3) * evalEdgeTotals[col];
+        let edgeIdx = 0;
+        for (let k = 0; k < 12; k++) {
+          const elen = k < 4 ? evalW : k < 8 ? h : evalD;
+          pickEdge -= elen;
+          if (pickEdge <= 0) {
+            edgeIdx = k;
+            break;
+          }
+        }
+        const e = unitEdges[edgeIdx];
+        const j = 0.016;
+        const ex = (e[0] + (e[3] - e[0]) * u1) * evalPw;
+        const ey = ((e[1] + (e[4] - e[1]) * u1) * 0.5 + 0.5) * h;
+        const ez = (e[2] + (e[5] - e[2]) * u1) * evalPd;
         x = cx + ex + (u2 - 0.5) * j;
         y = evalBaseY + ey + (u3 - 0.5) * j;
         z = ez + (hash01(i * 5.3) - 0.5) * j;
-      } else if (r < 0.92) {
-        const col = i % 3;
+      } else if (r < 0.93) {
+        // Area-weighted pillar selection & face selection so short/tall pillars have identical density
+        let pickCol = u4 * evalFaceSum;
+        let col = 0;
+        for (let k = 0; k < 3; k++) {
+          pickCol -= evalFaceTotals[k];
+          if (pickCol <= 0) {
+            col = k;
+            break;
+          }
+        }
         const cx = evalColsX[col];
         const h = evalHeights[col];
-        const face = Math.floor(i / 3) % 6;
-        let lx = (u1 * 2 - 1) * pw;
+        const sideW = evalW * h;
+        const sideD = evalD * h;
+        const capA = evalW * evalD;
+        let pickFace = hash01(i * 6.7 + 5) * evalFaceTotals[col];
+        let face = 0;
+        const faceAreas = [sideD, sideD, sideW, sideW, capA, capA];
+        for (let k = 0; k < 6; k++) {
+          pickFace -= faceAreas[k];
+          if (pickFace <= 0) {
+            face = k;
+            break;
+          }
+        }
+        let lx = (u1 * 2 - 1) * evalPw;
         let ly = u2 * h;
-        let lz = (u3 * 2 - 1) * pd;
-        if (face === 0) lx = pw;
-        else if (face === 1) lx = -pw;
-        else if (face === 2) lz = pd;
-        else if (face === 3) lz = -pd;
+        let lz = (u3 * 2 - 1) * evalPd;
+        if (face === 0) lx = evalPw;
+        else if (face === 1) lx = -evalPw;
+        else if (face === 2) lz = evalPd;
+        else if (face === 3) lz = -evalPd;
         else if (face === 4) ly = h;
         else ly = 0;
         x = cx + lx;
         y = evalBaseY + ly;
         z = lz;
       } else {
-        // Crisp horizontal reference axis beneath all 3 pillars
-        x = (u1 * 2 - 1) * half * 1.38;
+        // Clean horizontal reference axis beneath all 3 pillars
+        x = (u1 * 2 - 1) * half * 1.50;
         y = evalBaseY - 0.04 * half + (u2 - 0.5) * 0.024;
         z = (u3 - 0.5) * 0.14 * half;
       }
@@ -631,7 +707,7 @@ export function PortalHeroScene({
             const boxPx = Math.min(rect.width, rect.height);
             const worldBox = (boxPx / viewH) * visH;
             tgtScale = isPortal
-              ? Math.max(0.40, Math.min(1.04, worldBox / 3.25))
+              ? Math.max(0.42, Math.min(1.08, worldBox / 3.12))
               : Math.max(0.42, Math.min(1.22, worldBox / 2.86));
 
             const centerX = rect.left + rect.width * 0.5;

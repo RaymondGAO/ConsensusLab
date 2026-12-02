@@ -141,12 +141,12 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 - **Strict 0ms hard anchor lock (zero scroll lag, zero overlap)**:
   - Smooth exponential position/scale glide (`k = 5.2`) is allowed **ONLY** while `flightActive === true` (Gate ↔ Portal spatial transition).
   - Once settled (`flightActive === false`), `root.position` and `root.scale` MUST hard-lock directly to `anchorEl.getBoundingClientRect()` with **0ms damping** so scrolling keeps the 3D scene rigidly pinned inside `.portal-hero-stage` with zero lag and zero overlap onto surrounding cards.
-  - Gate stage: `worldBox / 2.86` (clamped `0.42..1.22`); Portal stage: `worldBox / 3.25` (clamped `0.40..1.04`). Returning from any lab sub-page (`PoW / PoS / PBFT / Eval`) back to Portal MUST trigger a particle nebula re-gather into the cube (`assembled: false -> true`).
-- **Unified-Height Protocol Silhouettes (all 5 states — `idle` cube + `pow / pos / pbft / eval` — share a unified vertical envelope `±0.86·half` while horizontal extents breathe naturally across the wider Portal stage)**:
-  - `pow` (Signal Red): Bold 3-block canonical chain + 2-block upper-right secret attacker fork (5 enlarged blocks, 4 thick bridges).
-  - `pos` (Honest Green): Enlarged twin intersecting tilted staking rings + airy hollow 12-edge wireframe core cube + 6 bright validator node clusters.
-  - `pbft` (Cyan-Teal): 4-replica Byzantine regular tetrahedron + 6 dense pairwise `O(N²)` broadcast beams.
-  - `eval` (Electric Violet): 3 complete architectural 3D pillars of distinct heights (`50%` explicit 12-edge wireframes + `42%` full 6-face coverage + `8%` horizontal baseline) so every edge and face stays 100% complete at every angle.
+  - Gate stage: `worldBox / 2.86` (clamped `0.42..1.22`); Portal stage: `worldBox / 3.12` (clamped `0.42..1.08`). Returning from any lab sub-page (`PoW / PoS / PBFT / Eval`) back to Portal MUST trigger a particle nebula re-gather into the cube (`assembled: false -> true`).
+- **Enlarged, Uniform-Density Protocol Silhouettes** (coprime index permutation `perm = (i * 7919) % count` mixes brightness/size evenly across all sub-parts, and length/area-proportional sampling guarantees uniform density without overflowing `.portal-hero-stage`):
+  - `pow` (Signal Red): Bold 3-block canonical chain + 2-block upper-right secret attacker fork (explicit 12-edge + 6-face architectural cubes + length-weighted connecting bridges).
+  - `pos` (Honest Green): Enlarged twin intersecting tilted staking rings (circumference-weighted for equal ring density) + airy hollow 12-edge wireframe core cube + 6 bright validator node clusters.
+  - `pbft` (Cyan-Teal): Enlarged 4-replica Byzantine regular tetrahedron + 6 uniform-density pairwise `O(N²)` broadcast beams.
+  - `eval` (Electric Violet): 3 enlarged architectural 3D pillars of distinct heights with strict **edge-length-weighted** 12-edge wireframes (`46%`) + **surface-area-weighted** 6-face coverage (`47%`) + crisp horizontal baseline (`7%`), ensuring 100% uniform density and zero missing edges/faces across all 3 heights.
 
 ---
 
