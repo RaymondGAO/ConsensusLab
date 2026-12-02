@@ -499,6 +499,16 @@ h3 {
 .t-tip-left:focus-visible::after {
   transform: translate(0, 0);
 }
+.t-tip-right::after {
+  left: auto;
+  right: 0;
+  transform: translate(0, -4px);
+}
+.t-tip-right:hover::after,
+.t-tip-right:has(:focus-visible)::after,
+.t-tip-right:focus-visible::after {
+  transform: translate(0, 0);
+}
 .t-tip-label {
   display: inline-block;
   border-bottom: 1px dashed var(--border-mid);

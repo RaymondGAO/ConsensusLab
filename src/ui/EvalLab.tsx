@@ -133,7 +133,7 @@ const SEED_OPTIONS = [
 ];
 
 const LATENCY_OPTIONS = [
-  { value: 15, label: "15ms", hint: "Report baseline network latency" },
+  { value: 15, label: "15ms", hint: "Report baseline network latency", hintAlign: "left" as const },
   { value: 60, label: "60ms", hint: "Regional WAN latency" },
   { value: 120, label: "120ms", hint: "High cross-continent latency" },
 ];
@@ -147,7 +147,7 @@ const NODE_OPTIONS = [
 const TX_OPTIONS = [
   { value: 5, label: "5 tx/s", hint: "Light transaction workload" },
   { value: 10, label: "10 tx/s", hint: "Report baseline workload" },
-  { value: 25, label: "25 tx/s", hint: "Heavy transaction workload" },
+  { value: 25, label: "25 tx/s", hint: "Heavy transaction workload", hintAlign: "right" as const },
 ];
 
 const RAW_TABS: { value: RawTab; label: string }[] = [
@@ -758,6 +758,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 <TermSelect
                   label="Latency"
                   labelHint="One-way message propagation delay between nodes"
+                  labelTipAlign="left"
                   options={LATENCY_OPTIONS}
                   value={latencyMs}
                   onChange={(v) => handleEnvChange(v, nodeCount, txLambda)}
@@ -765,6 +766,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 <TermSelect
                   label="Nodes"
                   labelHint="Committee size (N): total miners, validators, or PBFT replicas"
+                  labelTipAlign="left"
                   options={NODE_OPTIONS}
                   value={nodeCount}
                   onChange={(v) => handleEnvChange(latencyMs, v, txLambda)}
@@ -772,6 +774,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 <TermSelect
                   label="Tx Rate"
                   labelHint={"Transaction Arrival Rate (tx/s)\nIncoming user transactions per second"}
+                  labelTipAlign="left"
                   options={TX_OPTIONS}
                   value={txLambda}
                   onChange={(v) => handleEnvChange(latencyMs, nodeCount, v)}
@@ -799,9 +802,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               </div>
             </div>
 
-              {/* 3 Protocol KPI Summary Cards */}
+              {/* 3 Protocol KPI Summary Cards — metric definitions live on the first (PoW) card only */}
               <div className="eval-kpi-grid">
-                {compareCards.map(({ row, accent, tag }) => (
+                {compareCards.map(({ row, accent, tag }) => {
+                  const showMetricTips = accent === "red";
+                  return (
                   <div key={tag} className={`eval-kpi-card accent-${accent}`}>
                     <div className="eval-kpi-top">
                       <strong className="eval-kpi-name">
@@ -812,9 +817,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                     <dl className="eval-kpi-metrics mono">
                       <div>
                         <dt
-                          className="t-tip-host t-tip-left t-tip-label"
-                          data-tip="Average time until a block is irreversibly confirmed"
-                          tabIndex={0}
+                          className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
+                          data-tip={showMetricTips ? "Average time until a block is irreversibly confirmed" : undefined}
+                          tabIndex={showMetricTips ? 0 : undefined}
                         >
                           Finality
                         </dt>
@@ -826,9 +831,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                       </div>
                       <div>
                         <dt
-                          className="t-tip-host t-tip-left t-tip-label"
-                          data-tip={"Transactions Per Second\nAverage user transactions confirmed per second"}
-                          tabIndex={0}
+                          className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
+                          data-tip={showMetricTips ? "Transactions Per Second\nAverage user transactions confirmed per second" : undefined}
+                          tabIndex={showMetricTips ? 0 : undefined}
                         >
                           TPS
                         </dt>
@@ -838,9 +843,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                       </div>
                       <div>
                         <dt
-                          className="t-tip-host t-tip-left t-tip-label"
-                          data-tip={"Messages Per Block\nAverage network messages sent per produced block"}
-                          tabIndex={0}
+                          className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
+                          data-tip={showMetricTips ? "Messages Per Block\nAverage network messages sent per produced block" : undefined}
+                          tabIndex={showMetricTips ? 0 : undefined}
                         >
                           Msgs / Blk
                         </dt>
@@ -850,9 +855,9 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                       </div>
                       <div>
                         <dt
-                          className="t-tip-host t-tip-left t-tip-label"
-                          data-tip={"Secure Hash Algorithm 256-bit\nTotal mining hash attempts per run (energy proxy)"}
-                          tabIndex={0}
+                          className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
+                          data-tip={showMetricTips ? "Secure Hash Algorithm 256-bit\nTotal mining hash attempts per run (energy proxy)" : undefined}
+                          tabIndex={showMetricTips ? 0 : undefined}
                         >
                           SHA-256 Hashes
                         </dt>
@@ -862,7 +867,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                       </div>
                     </dl>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* 2×2 Comparative SVG Bar Charts or clean Standby state */}

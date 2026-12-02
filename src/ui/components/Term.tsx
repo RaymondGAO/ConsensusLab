@@ -123,7 +123,8 @@ export function TermToggle(props: {
 export function TermSelect<T extends string | number>(props: {
   label: string;
   labelHint?: string;
-  options: { value: T; label: string; hint?: string; danger?: boolean }[];
+  labelTipAlign?: "center" | "left" | "right";
+  options: { value: T; label: string; hint?: string; hintAlign?: "center" | "left" | "right"; danger?: boolean }[];
   value: T;
   onChange: (v: T) => void;
   tourId?: string;
@@ -167,10 +168,13 @@ export function TermSelect<T extends string | number>(props: {
     };
   }, [activeIdx, props.options.length]);
 
+  const labelAlignClass =
+    props.labelTipAlign === "left" ? "t-tip-left" : props.labelTipAlign === "right" ? "t-tip-right" : "";
+
   return (
     <fieldset className="tselect" data-tour={props.tourId}>
       <legend
-        className={props.labelHint ? "t-tip-host t-tip-label" : undefined}
+        className={props.labelHint ? `t-tip-host t-tip-label ${labelAlignClass}`.trim() : undefined}
         data-tip={props.labelHint || undefined}
         tabIndex={props.labelHint ? 0 : undefined}
       >
@@ -187,13 +191,16 @@ export function TermSelect<T extends string | number>(props: {
             aria-hidden
           />
         )}
-        {props.options.map((o, i) => (
+        {props.options.map((o, i) => {
+          const optAlignClass =
+            o.hintAlign === "left" ? "t-tip-left" : o.hintAlign === "right" ? "t-tip-right" : "";
+          return (
           <label
             key={String(o.value)}
             ref={(el) => {
               itemRefs.current[i] = el;
             }}
-            className={`tselect-opt ${o.danger ? "danger" : ""} ${o.hint ? "t-tip-host" : ""}`.replace(/\s+/g, " ").trim()}
+            className={`tselect-opt ${o.danger ? "danger" : ""} ${o.hint ? `t-tip-host ${optAlignClass}` : ""}`.replace(/\s+/g, " ").trim()}
             data-tip={o.hint || undefined}
           >
             <input
@@ -205,7 +212,8 @@ export function TermSelect<T extends string | number>(props: {
             />
             <span className="tselect-face">{o.label}</span>
           </label>
-        ))}
+          );
+        })}
       </div>
     </fieldset>
   );
