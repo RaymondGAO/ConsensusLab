@@ -44,6 +44,7 @@ export default function App() {
   const [gateOpen, setGateOpen] = useState(startsOnPortal);
   const [gateExiting, setGateExiting] = useState(false);
   const [flightActive, setFlightActive] = useState(false);
+  const [portalGatherPending, setPortalGatherPending] = useState(false);
 
   const [gateCharge, setGateCharge] = useState(0);
   const [hoveredMode, setHoveredMode] = useState<PortalMode>("idle");
@@ -77,7 +78,15 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const next = parseHash();
-      setRoute(next);
+      setRoute((prev) => {
+        if (prev !== "portal" && next === "portal") {
+          setPortalGatherPending(true);
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => setPortalGatherPending(false));
+          });
+        }
+        return next;
+      });
       window.scrollTo({ top: 0, behavior: "auto" });
     };
     window.addEventListener("hashchange", onHash);
@@ -156,14 +165,19 @@ export default function App() {
   const navigate = useCallback(
     (next: RouteId) => {
       if (next === route || transitioning) return;
+      const returningToPortal = route !== "portal" && next === "portal";
       setTransitioning(true);
       window.setTimeout(() => {
+        if (returningToPortal) setPortalGatherPending(true);
         setRoute(next);
         window.location.hash = next === "portal" ? "" : `#${next}`;
         window.scrollTo({ top: 0, behavior: "auto" });
-        // Give the newly mounted view one frame at opacity 0 before fading in cleanly
+        // Give the newly mounted view one frame at opacity 0 before fading in & triggering particle gather
         requestAnimationFrame(() => {
           setTransitioning(false);
+          if (returningToPortal) {
+            requestAnimationFrame(() => setPortalGatherPending(false));
+          }
         });
       }, 380);
     },
@@ -212,7 +226,7 @@ export default function App() {
           stageKind={isGateStage ? "gate" : "portal"}
           mode={isGateStage ? "idle" : hoveredMode}
           charge={isGateStage ? gateCharge : 0}
-          assembled={gateRevealed}
+          assembled={gateRevealed && !portalGatherPending}
           anchorEl={activeAnchor}
           flightActive={flightActive}
           fading={transitioning}

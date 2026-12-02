@@ -141,12 +141,12 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 - **Strict 0ms hard anchor lock (zero scroll lag, zero overlap)**:
   - Smooth exponential position/scale glide (`k = 5.2`) is allowed **ONLY** while `flightActive === true` (Gate ↔ Portal spatial transition).
   - Once settled (`flightActive === false`), `root.position` and `root.scale` MUST hard-lock directly to `anchorEl.getBoundingClientRect()` with **0ms damping** so scrolling keeps the 3D scene rigidly pinned inside `.portal-hero-stage` with zero lag and zero overlap onto surrounding cards.
-  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.55` (clamped `0.36..0.96`, tight halo `1.04..1.18·half`) so the idle purple cube keeps clean vertical breathing room.
-- **4 Minimalist, Complete Protocol Silhouettes (Y strictly within `[-0.82·half, +0.82·half]`, X up to `±1.42·half` across the wider rectangular Portal stage)**:
-  - `pow` (Signal Red): Stretched horizontal canonical chain (4 larger blocks) + longer upper-right secret attacker fork (3 blocks) with thicker connecting links.
-  - `pos` (Honest Green): Minimalist single tilted planetary staking ring + central octahedral finalized core + 4 bright validator nodes.
+  - Gate stage: `worldBox / 2.86` (clamped `0.42..1.22`); Portal stage: `worldBox / 3.25` (clamped `0.40..1.04`). Returning from any lab sub-page (`PoW / PoS / PBFT / Eval`) back to Portal MUST trigger a particle nebula re-gather into the cube (`assembled: false -> true`).
+- **Unified-Height Protocol Silhouettes (all 5 states — `idle` cube + `pow / pos / pbft / eval` — share a unified vertical envelope `±0.86·half` while horizontal extents breathe naturally across the wider Portal stage)**:
+  - `pow` (Signal Red): Bold 3-block canonical chain + 2-block upper-right secret attacker fork (5 enlarged blocks, 4 thick bridges).
+  - `pos` (Honest Green): Enlarged twin intersecting tilted staking rings + airy hollow 12-edge wireframe core cube + 6 bright validator node clusters.
   - `pbft` (Cyan-Teal): 4-replica Byzantine regular tetrahedron + 6 dense pairwise `O(N²)` broadcast beams.
-  - `eval` (Electric Violet): Crisp horizontal baseline + 3 wide, solid side-by-side 3D comparative pillars (low / medium / high) using surface-filled prisms for 100% completeness at every rotation angle.
+  - `eval` (Electric Violet): 3 complete architectural 3D pillars of distinct heights (`50%` explicit 12-edge wireframes + `42%` full 6-face coverage + `8%` horizontal baseline) so every edge and face stays 100% complete at every angle.
 
 ---
 
@@ -351,8 +351,9 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   4. Re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so landing at the masthead `<h1>` has strictly `0px` shift.
 
 ### 7.11 Modal Card Pattern (`OnboardingTour` & `ReversalOverlay`)
-- **Look**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark), `cardEnter` (`0.46s–0.78s var(--ease-glide)`).
-- **Structure**: Top mono label + `×` dismiss → bold display title → concise 2-sentence explanation → optional compact mono stat strip → footer hint + primary/danger `TermButton`.
+- **Look & Entrance**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark). First-appearance entrance (`Welcome` tour card and `ReversalOverlay`) MUST use the Portal-matched rising `cardEnter` (`translateY(52px) scale(0.985) -> 0`, `0.72s cubic-bezier(0.16, 1, 0.3, 1)`).
+- **Zero-Lag Dismissal**: Clicking `Skip` / close immediately sets `pointer-events: none` on the overlay and fades out cleanly in `180ms` so underlying controls are interactive without perceptible delay.
+- **Structure**: Top mono label + `×` / `Skip` dismiss → bold display title → `<StreamingText />` body explanation → optional compact mono stat strip / checklist → footer hint + primary/danger `TermButton`.
 
 ---
 
