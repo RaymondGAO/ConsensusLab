@@ -217,6 +217,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
   const controlsRef = useRef<HTMLElement>(null);
   const workerRef = useRef<Worker | null>(null);
+  const workerBusyRef = useRef(false);
   const runIdRef = useRef(0);
   const lastRunRef = useRef<{ mode: "full" | "compare-only"; seeds: number; opts: CompareOptions }>({
     mode: "full",
@@ -234,6 +235,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       workerRef.current.terminate();
       workerRef.current = null;
     }
+    workerBusyRef.current = false;
     setRunning(false);
     setCompareUpdating(false);
     setChipStatus("idle");
@@ -242,7 +244,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
 
   const launchWorker = useCallback(
     (mode: "full" | "compare-only", nSeeds: number, opts: CompareOptions) => {
-      if (workerRef.current) {
+      // Only terminate if a previous run is still mid-flight; otherwise reuse the warm worker
+      if (workerRef.current && workerBusyRef.current) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
@@ -274,10 +277,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       setChipStatus("running");
       setChipRunKey(nextRunId);
 
-      const worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
-        type: "module",
-      });
-      workerRef.current = worker;
+      let worker = workerRef.current;
+      if (!worker) {
+        worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
+          type: "module",
+        });
+        workerRef.current = worker;
+      }
+      workerBusyRef.current = true;
 
       worker.onmessage = (e: MessageEvent<BenchWorkerMessage>) => {
         const msg = e.data;
@@ -299,12 +306,16 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           setChipStatus("done");
           setRunning(false);
           setCompareUpdating(false);
-          worker.terminate();
-          if (workerRef.current === worker) workerRef.current = null;
+          workerBusyRef.current = false;
         }
       };
 
       worker.onerror = () => {
+        if (workerRef.current === worker) {
+          worker.terminate();
+          workerRef.current = null;
+        }
+        workerBusyRef.current = false;
         if (runIdRef.current === nextRunId) {
           setRunning(false);
           setCompareUpdating(false);
@@ -335,6 +346,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         workerRef.current.terminate();
         workerRef.current = null;
       }
+      workerBusyRef.current = false;
     };
   }, []);
 
