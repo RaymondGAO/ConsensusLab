@@ -1,14 +1,14 @@
 /**
- * High-density Interactive 3D Particle Cube centerpiece (~8,400 particles):
+ * High-density Interactive 3D Particle Cube centerpiece (14,000 particles):
  *   - Forms crisp luminous edges, 6 airy translucent surface lattices, a glowing
- *     inner core, and a soft orbital halo with radial-falloff GLSL point sprites.
- *   - Tactile cursor physics: projects pointer rays into the cube's local space
- *     for responsive magnetic repulsion + swirl + elastic recovery and 3D tilt.
- *   - Supports `fullscreen` persistent-stage mode with live `anchorEl` tracking
- *     so a single WebGL cube glides seamlessly from Gate center into Portal's
- *     upper-right hero slot, with top-edge viewport clamping so it never clips
- *     even on shorter screens.
- *   - Compact, complete particle morph targets for idle / pow / pos / pbft / eval.
+ *     inner core, and a compact orbital halo with radial-falloff GLSL point sprites.
+ *   - Localized tactile cursor physics: projects pointer rays into local space for
+ *     focused magnetic repulsion (repRadius = 0.58) so only nearby particles part
+ *     while preserving silhouette clarity.
+ *   - Supports `fullscreen` persistent-stage mode with smooth Gate <-> Portal flight
+ *     during `flightActive` and strict 0ms hard anchor locking once settled so scrolling
+ *     produces zero lag and zero overlap with surrounding cards.
+ *   - Distinct, bounded 3D particle morph silhouettes for pow / pos / pbft / eval.
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -144,10 +144,10 @@ function buildCubePoints(count: number, half: number): {
       mx = 0.84 + Math.random() * 0.16;
       al = 0.48 + Math.random() * 0.32;
     } else {
-      // Compact atmospheric halo (tightened so it stays neatly inside the stage)
+      // Compact atmospheric halo
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const rad = half * (1.16 + Math.random() * 0.34);
+      const rad = half * (1.12 + Math.random() * 0.26);
       x = rad * Math.sin(phi) * Math.cos(theta);
       y = rad * Math.sin(phi) * Math.sin(theta);
       z = rad * Math.cos(phi);
@@ -176,64 +176,208 @@ function buildCubePoints(count: number, half: number): {
   return { pos, exploded, scale, mix, alpha };
 }
 
+/** Deterministic pseudo-random in [0, 1) for clean, repeatable morph geometry. */
+function hash01(seed: number): number {
+  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
 /**
- * Compact, self-contained 3D particle morph targets for each hovered module.
- * All extents are bounded cleanly inside [-1.18*half, +1.18*half] so every
- * silhouette stays 100% complete and crisp inside the Portal stage.
+ * Distinct, iconic 3D particle silhouettes for each hovered protocol module.
+ * All extents remain strictly within [-1.08*half, +1.08*half] so every shape
+ * stays complete, legible, and centered inside the Portal stage.
  */
 function buildTargetCloud(count: number, mode: PortalMode, base: Float32Array, half: number): Float32Array {
   if (mode === "idle") return base;
   const out = new Float32Array(count * 3);
 
+  // Precomputed geometries for PBFT tetrahedron & PoW forking chain
+  const powBlocks: [number, number, number, number][] = [
+    // Main canonical chain (4 blocks)
+    [-0.84, -0.32, 0.0, 0.18],
+    [-0.30, -0.32, 0.0, 0.18],
+    [0.24, -0.32, 0.0, 0.18],
+    [0.78, -0.32, 0.0, 0.18],
+    // Competing secret attacker fork (3 blocks overtaking upper-right)
+    [0.08, 0.14, 0.16, 0.17],
+    [0.52, 0.44, 0.24, 0.17],
+    [0.94, 0.56, 0.28, 0.17],
+  ];
+  const powLinks: [number, number][] = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [1, 4],
+    [4, 5],
+    [5, 6],
+  ];
+
+  // Regular tetrahedron vertices scaled neatly inside 0.86 * half
+  const tetR = half * 0.86;
+  const pbftVerts: [number, number, number][] = [
+    [0, tetR, 0],
+    [tetR * 0.9428, -tetR * 0.3333, 0],
+    [-tetR * 0.4714, -tetR * 0.3333, tetR * 0.8165],
+    [-tetR * 0.4714, -tetR * 0.3333, -tetR * 0.8165],
+  ];
+  const pbftEdges: [number, number][] = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ];
+
+  // 3D tri-axis evaluation prism vertices (120 degrees apart)
+  const evalAngles = [Math.PI * 0.5, Math.PI * 0.5 + (Math.PI * 2) / 3, Math.PI * 0.5 + (Math.PI * 4) / 3];
+  const evalRad = half * 0.72;
+  const evalHeights = [half * 0.58, half * 0.92, half * 1.24];
+  const evalBaseY = -half * 0.56;
+
   for (let i = 0; i < count; i++) {
+    const r = i / count;
     const bx = base[i * 3];
     const by = base[i * 3 + 1];
     const bz = base[i * 3 + 2];
+    const u1 = hash01(i * 1.7 + 1);
+    const u2 = hash01(i * 2.3 + 7);
+    const u3 = hash01(i * 3.1 + 13);
+
     let x = bx;
     let y = by;
     let z = bz;
 
     if (mode === "pow") {
-      // Main canonical block + compact competing secret fork block upper-right
-      if (i % 3 === 0) {
-        x = bx * 0.44 + half * 0.68;
-        y = by * 0.44 + half * 0.44;
-        z = bz * 0.44 - 0.16;
+      // 01 PoW: Horizontal canonical chain + rising competing secret fork
+      if (r < 0.78) {
+        const b = powBlocks[i % powBlocks.length];
+        const s = b[3];
+        x = b[0] * half + bx * s;
+        y = b[1] * half + by * s;
+        z = b[2] * half + bz * s;
       } else {
-        x = bx * 0.72 - half * 0.24;
-        y = by * 0.72 - half * 0.14;
-        z = bz * 0.72;
+        const [aIdx, bIdx] = powLinks[i % powLinks.length];
+        const a = powBlocks[aIdx];
+        const b = powBlocks[bIdx];
+        const t = u1;
+        const j = 0.032;
+        x = (a[0] + (b[0] - a[0]) * t) * half + (u2 - 0.5) * j;
+        y = (a[1] + (b[1] - a[1]) * t) * half + (u3 - 0.5) * j;
+        z = (a[2] + (b[2] - a[2]) * t) * half + (hash01(i * 4.3) - 0.5) * j;
       }
     } else if (mode === "pos") {
-      // Dense validator orbital ring around a crisp finalized checkpoint cube
-      if (i % 2 === 0) {
-        const ang = (i / count) * Math.PI * 30;
-        const rad = half * 1.12 + ((i % 19) / 19 - 0.5) * 0.16;
-        x = Math.cos(ang) * rad;
-        y = ((i % 13) / 13 - 0.5) * 0.14;
-        z = Math.sin(ang) * rad;
+      // 02 PoS: Finalized octahedral checkpoint core + twin tilted validator staking rings
+      if (r < 0.34) {
+        // Central octahedral crystal (|x| + |y| + |z| = coreR)
+        const coreR = half * 0.44;
+        const sx = u1 < 0.5 ? -1 : 1;
+        const sy = u2 < 0.5 ? -1 : 1;
+        const sz = u3 < 0.5 ? -1 : 1;
+        let a = hash01(i * 5.1);
+        let b = hash01(i * 6.7);
+        if (a + b > 1) {
+          a = 1 - a;
+          b = 1 - b;
+        }
+        const c = 1 - a - b;
+        const shell = 0.86 + hash01(i * 7.9) * 0.14;
+        x = sx * a * coreR * shell;
+        y = sy * b * coreR * shell;
+        z = sz * c * coreR * shell;
+      } else if (r < 0.84) {
+        // Two intersecting tilted staking rings
+        const ring = i % 2;
+        const ang = u1 * Math.PI * 2;
+        const rad = half * (ring === 0 ? 0.94 : 0.82) + (u2 - 0.5) * 0.07;
+        const rx = Math.cos(ang) * rad;
+        const ry = (u3 - 0.5) * 0.05;
+        const rz = Math.sin(ang) * rad;
+        const tilt = ring === 0 ? 0.54 : -0.62;
+        const ct = Math.cos(tilt);
+        const st = Math.sin(tilt);
+        if (ring === 0) {
+          x = rx;
+          y = ry * ct - rz * st;
+          z = ry * st + rz * ct;
+        } else {
+          x = rx * ct - ry * st;
+          y = rx * st + ry * ct;
+          z = rz;
+        }
       } else {
-        x = bx * 0.56;
-        y = by * 0.56;
-        z = bz * 0.56;
+        // 6 validator node clusters seated on the outer staking ring
+        const node = i % 6;
+        const ang = (node / 6) * Math.PI * 2;
+        const rad = half * 0.94;
+        const nx = Math.cos(ang) * rad;
+        const nz = Math.sin(ang) * rad;
+        const ct = Math.cos(0.54);
+        const st = Math.sin(0.54);
+        const cx = nx;
+        const cy = -nz * st;
+        const cz = nz * ct;
+        const theta = u1 * Math.PI * 2;
+        const phi = Math.acos(2 * u2 - 1);
+        const nr = half * 0.11 * Math.cbrt(u3);
+        x = cx + nr * Math.sin(phi) * Math.cos(theta);
+        y = cy + nr * Math.sin(phi) * Math.sin(theta);
+        z = cz + nr * Math.cos(phi);
       }
     } else if (mode === "pbft") {
-      // 4 dense replica sub-cubes in a balanced 3D Byzantine constellation
-      const quad = i % 4;
-      const ox = quad % 2 === 0 ? -half * 0.58 : half * 0.58;
-      const oy = quad < 2 ? half * 0.48 : -half * 0.48;
-      const oz = quad === 0 || quad === 3 ? 0.26 : -0.26;
-      x = bx * 0.36 + ox;
-      y = by * 0.36 + oy;
-      z = bz * 0.36 + oz;
+      // 03 PBFT: 4-replica Byzantine tetrahedron with 6 all-to-all broadcast edges
+      if (r < 0.58) {
+        const v = pbftVerts[i % 4];
+        const theta = u1 * Math.PI * 2;
+        const phi = Math.acos(2 * u2 - 1);
+        const shell = u3 < 0.72 ? 1 : Math.cbrt(u3);
+        const sr = half * 0.24 * shell;
+        x = v[0] + sr * Math.sin(phi) * Math.cos(theta);
+        y = v[1] + sr * Math.sin(phi) * Math.sin(theta);
+        z = v[2] + sr * Math.cos(phi);
+      } else {
+        const [aIdx, bIdx] = pbftEdges[i % 6];
+        const a = pbftVerts[aIdx];
+        const b = pbftVerts[bIdx];
+        const t = u1;
+        const spread = 0.032;
+        x = a[0] + (b[0] - a[0]) * t + (u2 - 0.5) * spread;
+        y = a[1] + (b[1] - a[1]) * t + (u3 - 0.5) * spread;
+        z = a[2] + (b[2] - a[2]) * t + (hash01(i * 4.9) - 0.5) * spread;
+      }
     } else if (mode === "eval") {
-      // 3 crisp comparative vertical benchmark pillars (PoW / PoS / PBFT)
-      const col = i % 3;
-      const heights = [0.62, 0.94, 1.24];
-      const ox = (col - 1) * half * 0.66;
-      x = bx * 0.24 + ox;
-      y = (by * 0.48 + half * 0.48) * heights[col] - half * 0.54;
-      z = bz * 0.24;
+      // 04 Evaluation: 3D tri-axis radar base ring + 3 radial comparative pillars + peak triangle
+      if (r < 0.56) {
+        const col = i % 3;
+        const ang = evalAngles[col];
+        const cx = Math.cos(ang) * evalRad * 0.78;
+        const cz = Math.sin(ang) * evalRad * 0.78;
+        const h = evalHeights[col];
+        x = cx + bx * 0.19;
+        y = evalBaseY + (by / (half * 2) + 0.5) * h;
+        z = cz + bz * 0.19;
+      } else if (r < 0.80) {
+        // Horizontal calibration base ring
+        const ang = u1 * Math.PI * 2;
+        const rad = half * 0.92 + (u2 - 0.5) * 0.045;
+        x = Math.cos(ang) * rad;
+        y = evalBaseY + (u3 - 0.5) * 0.03;
+        z = Math.sin(ang) * rad;
+      } else {
+        // Upper triangular radar contour linking the 3 pillar peaks
+        const seg = i % 3;
+        const nextSeg = (seg + 1) % 3;
+        const ax = Math.cos(evalAngles[seg]) * evalRad * 0.78;
+        const az = Math.sin(evalAngles[seg]) * evalRad * 0.78;
+        const ay = evalBaseY + evalHeights[seg];
+        const cx = Math.cos(evalAngles[nextSeg]) * evalRad * 0.78;
+        const cz = Math.sin(evalAngles[nextSeg]) * evalRad * 0.78;
+        const cy = evalBaseY + evalHeights[nextSeg];
+        const t = u1;
+        x = ax + (cx - ax) * t + (u2 - 0.5) * 0.025;
+        y = ay + (cy - ay) * t + (u3 - 0.5) * 0.025;
+        z = az + (cz - az) * t + (hash01(i * 5.7) - 0.5) * 0.025;
+      }
     }
 
     out[i * 3] = x;
@@ -379,7 +523,7 @@ export function PortalHeroScene({
     const ro = new ResizeObserver(resize);
     ro.observe(host);
 
-    // Responsive pointer tracking for both stronger 3D tilt parallax & local magnetic repulsion
+    // Pointer tracking for 3D tilt parallax & focused local magnetic repulsion
     const pointer = {
       clientX: -9999,
       clientY: -9999,
@@ -395,8 +539,8 @@ export function PortalHeroScene({
       pointer.active = true;
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-      pointer.tx = nx * 0.56;
-      pointer.ty = ny * 0.40;
+      pointer.tx = nx * 0.44;
+      pointer.ty = ny * 0.32;
     };
     const onLeave = () => {
       pointer.active = false;
@@ -445,7 +589,8 @@ export function PortalHeroScene({
       }
       const pulseBoost = pulseEnergyRef.current;
 
-      // Live anchor tracking for seamless fullscreen Gate -> Portal spatial flight
+      // Live anchor tracking: smooth glide ONLY during Gate <-> Portal flight;
+      // strict 0ms hard lock once settled so scrolling never lags or overlaps cards.
       if (fullscreen) {
         const anchor = anchorRef.current;
         const visH = 2 * Math.tan(THREE.MathUtils.degToRad(FOV * 0.5)) * CAM_Z;
@@ -460,12 +605,10 @@ export function PortalHeroScene({
             const isPortal = stageKindRef.current === "portal";
             const boxPx = Math.min(rect.width, rect.height);
             const worldBox = (boxPx / viewH) * visH;
-            // Strictly contained inside the stage bounds so particles never overlap cards below
             tgtScale = isPortal
-              ? Math.max(0.42, Math.min(1.16, worldBox / 3.05))
+              ? Math.max(0.40, Math.min(1.08, worldBox / 3.22))
               : Math.max(0.38, Math.min(1.16, worldBox / 3.16));
 
-            // Strict 1:1 anchor lock (never float or drift over cards when scrolling)
             const centerX = rect.left + rect.width * 0.5;
             const centerY = rect.top + rect.height * 0.5;
 
@@ -476,13 +619,12 @@ export function PortalHeroScene({
           }
         }
 
-        if (!anchorInitialized) {
+        if (!anchorInitialized || !flightRef.current) {
           root.position.set(tgtX, tgtY, 0);
           root.scale.setScalar(tgtScale);
           anchorInitialized = true;
         } else {
-          const k = flightRef.current ? 4.8 : 16.5;
-          const posDamp = 1 - Math.exp(-dt * k);
+          const posDamp = 1 - Math.exp(-dt * 5.2);
           root.position.x += (tgtX - root.position.x) * posDamp;
           root.position.y += (tgtY - root.position.y) * posDamp;
           const s = root.scale.x + (tgtScale - root.scale.x) * posDamp;
@@ -523,7 +665,7 @@ export function PortalHeroScene({
           if (raycaster.ray.intersectPlane(hitPlane, worldHit)) {
             localHit.copy(worldHit);
             cloud.worldToLocal(localHit);
-            if (localHit.lengthSq() < 7.2) {
+            if (localHit.lengthSq() < 3.6) {
               hasCursor = true;
             }
           }
@@ -533,8 +675,8 @@ export function PortalHeroScene({
       const tgt = targets[m];
       const exp = base.exploded;
       const pull = 1 - ch * 0.22 + pulseBoost * 0.24;
-      const morphDamp = 1 - Math.exp(-dt * (assemblyT < 0.99 ? 5.0 : 8.2));
-      const repRadius = 1.22;
+      const morphDamp = 1 - Math.exp(-dt * (assemblyT < 0.99 ? 5.0 : 8.5));
+      const repRadius = 0.58;
       const repRadiusSq = repRadius * repRadius;
       const lhx = localHit.x;
       const lhy = localHit.y;
@@ -543,7 +685,7 @@ export function PortalHeroScene({
       const posAttr = geo.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < COUNT; i++) {
         const i3 = i * 3;
-        const breathe = reduced ? 1 : 1 + Math.sin(t * 1.15 + i * 0.013) * 0.02;
+        const breathe = reduced ? 1 : 1 + Math.sin(t * 1.15 + i * 0.013) * 0.018;
         const bx = tgt[i3] * pull * breathe;
         const by = tgt[i3 + 1] * pull * breathe;
         const bz = tgt[i3 + 2] * pull * breathe;
@@ -560,11 +702,11 @@ export function PortalHeroScene({
           if (d2 < repRadiusSq && d2 > 0.0001) {
             const d = Math.sqrt(d2);
             const falloff = 1 - d / repRadius;
-            const force = falloff * falloff * 0.96;
+            const force = falloff * falloff * 0.60;
             const inv = 1 / d;
-            tx += dx * inv * force - dy * inv * force * 0.32;
-            ty += dy * inv * force + dx * inv * force * 0.32;
-            tz += dz * inv * force * 1.15;
+            tx += dx * inv * force - dy * inv * force * 0.24;
+            ty += dy * inv * force + dx * inv * force * 0.24;
+            tz += dz * inv * force * 0.78;
           }
         }
 

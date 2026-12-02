@@ -2,8 +2,9 @@
  * Transitions.dev — Streaming text:
  * Splits text into word spans (.t-stream-w) and resolves each word through
  * opacity + 1px blur every --stream-gap (default 60ms).
+ * Used as the unified body-text reveal across all modal, tour, and result cards.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 interface Props {
   text: string;
@@ -12,6 +13,7 @@ interface Props {
   gapMs?: number;
   instant?: boolean;
   className?: string;
+  onComplete?: () => void;
 }
 
 export function StreamingText({
@@ -21,20 +23,31 @@ export function StreamingText({
   gapMs = 60,
   instant = false,
   className = "",
+  onComplete,
 }: Props) {
   const words = useMemo(() => text.split(" "), [text]);
   const [shown, setShown] = useState(instant ? words.length : 0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const completedRef = useRef(false);
 
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    completedRef.current = false;
+
     if (!active) {
       setShown(0);
       return;
     }
     if (reduced || instant) {
       setShown(words.length);
+      if (!completedRef.current) {
+        completedRef.current = true;
+        onCompleteRef.current?.();
+      }
       return;
     }
+
     setShown(0);
     let intervalId = 0;
     const startTimer = window.setTimeout(() => {
@@ -42,7 +55,13 @@ export function StreamingText({
       intervalId = window.setInterval(() => {
         count += 1;
         setShown(count);
-        if (count >= words.length) window.clearInterval(intervalId);
+        if (count >= words.length) {
+          window.clearInterval(intervalId);
+          if (!completedRef.current) {
+            completedRef.current = true;
+            onCompleteRef.current?.();
+          }
+        }
       }, gapMs);
     }, delayMs);
 

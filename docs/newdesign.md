@@ -137,11 +137,16 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 
 ### 5.2 Interactive 14,000-Particle 3D Centerpiece (`PortalHeroScene.tsx`)
 - Single persistent fullscreen Three.js WebGL canvas shared across `ColdIntro -> PortalGate -> Portal` (zero unmount seam during Gate → Portal flight).
-- **Cursor physics**: local-space ray-plane projection with `repRadius = 1.22`, quadratic repulsion `force = falloff² * 0.96` + tangential swirl (`0.32`) + Z push (`1.15`), engagement bound `localHit.lengthSq() < 7.2`, and 3D tilt parallax (`0.56` X / `0.40` Y).
-- **Strict 1:1 anchor lock (zero overlap)**:
-  - The cube MUST track `.portal-hero-stage`'s exact bounding rect (`centerX`, `centerY`) without sticky/floating clamping so it NEVER drifts over the cards below during scrolling.
-  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.05` (clamped `0.42..1.16`), keeping the entire rotating cube cleanly inside the stage bounds.
-- **Compact hover morph bounds**: all 4 hover target clouds (`pow`, `pos`, `pbft`, `eval`) remain strictly inside `[-1.18·half, +1.18·half]` so every silhouette stays dense and complete.
+- **Focused local cursor physics**: local-space ray-plane projection with tightened `repRadius = 0.58`, quadratic repulsion `force = falloff² * 0.60` + tangential swirl (`0.24`) + Z push (`0.78`), engagement bound `localHit.lengthSq() < 3.6`, and 3D tilt parallax (`0.44` X / `0.32` Y) so only particles near the pointer part while the silhouette stays crisp.
+- **Strict 0ms hard anchor lock (zero scroll lag, zero overlap)**:
+  - Smooth exponential position/scale glide (`k = 5.2`) is allowed **ONLY** while `flightActive === true` (Gate ↔ Portal spatial transition).
+  - Once settled (`flightActive === false`), `root.position` and `root.scale` MUST hard-lock directly to `anchorEl.getBoundingClientRect()` with **0ms damping** so scrolling keeps the 3D scene rigidly pinned inside `.portal-hero-stage` with zero lag and zero overlap onto surrounding cards.
+  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.22` (clamped `0.40..1.08`).
+- **4 Protocol Morph Silhouettes (bounded strictly inside `[-1.08·half, +1.08·half]`)**:
+  - `pow` (Signal Red): 4-block horizontal canonical chain + rising 3-block secret attacker fork with connecting links.
+  - `pos` (Honest Green): Central octahedral finalized checkpoint core + twin tilted validator staking rings with 6 validator node clusters.
+  - `pbft` (Cyan-Teal): 4-replica Byzantine regular tetrahedron + all 6 pairwise `O(N²)` broadcast edges.
+  - `eval` (Electric Violet): Horizontal circular calibration ring + 3 radial 120° comparative pillars + upper triangular radar peak contour.
 
 ---
 
@@ -176,8 +181,8 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Act 2 (`0.00s → 1.65s`)**: Cube emblem reverse-erases (`0.47s`) → box morphs (`0.30s`, `0.80s`, `power3.inOut`) onto Gate's 3D cube slot → curtain slides upward `translate3d(0, -100%, 0)` (`0.60s`, `1.0s`, `power3.inOut`) → triggers `onRevealStart()` at `0.68s`.
 
 ### 7.2 React Bits `<ShapeGrid />` (`src/ui/components/ShapeGrid.tsx`)
-- **When to use**: Interactive Gate backdrop behind the 3D particle cube.
-- **Template**:
+- **When to use**: Both the interactive Gate backdrop (vivid rainbow, `excludePurple`) and the quiet Portal architectural backdrop (muted monochrome/violet, `rainbow={false}` — preferred over a second Three.js WebGL `Backdrop` to preserve GPU headroom and crisp contrast against the 14,000-particle 3D hero).
+- **Gate Template (Active)**:
 ```tsx
 <ShapeGrid
   shape="square"
@@ -197,7 +202,28 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   intro
 />
 ```
-- **Contract**: Always enable `excludePurple` (maps rainbow hues smoothly across `350° ↔ 210°`, excluding `215°–345°` indigo/violet/magenta) so background highlights never clash with the Electric Violet 3D cube and `HoldButton`.
+- **Portal Template (Quiet Architectural Continuation)**:
+```tsx
+<ShapeGrid
+  shape="square"
+  direction="diagonal"
+  cellSize={44}
+  speed={0.18}
+  lineColor={isDark ? "rgba(241, 239, 234, 0.055)" : "rgba(11, 11, 11, 0.045)"}
+  hoverColor={isDark ? "rgba(167, 139, 250, 0.24)" : "rgba(124, 92, 255, 0.16)"}
+  hoverFillColor={isDark ? "#a78bfa" : "#7c5cff"}
+  fillOpacity={0.045}
+  rainbow={false}
+  radius={1.15}
+  trail={0.45}
+  glow={0.1}
+  fade={0.85}
+  clickCascade={false}
+  intro={false}
+  paused={!revealed}
+/>
+```
+- **Contract**: On Gate, always enable `excludePurple` so rainbow highlights never clash with the Electric Violet 3D cube and `HoldButton`. On Portal, disable `rainbow` and `clickCascade` and pause when masked so the grid stays calm behind sharp-bordered module cards.
 
 ### 7.3 Vector `<StrokeText />` (`src/ui/components/StrokeText.tsx`)
 - **When to use**: Gate hero wordmark (`Consensus■Lab`). Plays **once** on reveal (`hoverRedraw={false}`).
@@ -249,34 +275,44 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Contract**: Centered label only (no `00%` text); mirrored light (`#ffffff` bg / `#1d1d1f` text) vs. dark (`#27272a` bg / `#f5f5f5` text) resting palette, flipping to `#ffffff` text inside the `#5227FF` liquid wave clip.
 
 ### 7.5 React Bits `<AnimatedContent />` (`src/ui/components/AnimatedContent.tsx`, GSAP)
-- **When to use**: Unified entrance for Portal hero headline and the 3+1 module cards (and future Eval/PoS/PBFT section grids).
+- **When to use (Page-Level Structural Entrance)**: Unified entrance for page headlines (staggered line-by-line via block `<span>` children, e.g. `stagger={0.14}`) and structural card grids (`portal-triad`, `04 Evaluation`, and future PoS/PBFT/Eval sections).
 - **Template**:
 ```tsx
 <AnimatedContent
-  className="portal-triad"
+  className="portal-headline-lines"
   active={revealed}
   trigger="mount"
-  distance={64}
+  distance={48}
   direction="vertical"
-  duration={0.85}
+  duration={0.82}
   ease="power3.out"
   initialOpacity={0}
-  scale={0.985}
-  blur={0}
-  delay={0.28}
-  stagger={0.09}
+  delay={0.12}
+  stagger={0.14}
 >
-  {cards}
+  <span className="portal-headline-line">Three consensus engines.</span>
+  <span className="portal-headline-line">One live network.</span>
 </AnimatedContent>
 ```
 - **Contract**: Always gate with `active={revealed}` so elements wait for parent transitions, and rely on `settle()` (`clearProps: "filter,transform"`) so CSS `:hover` lift works cleanly after landing.
 
 ### 7.6 Transitions.dev `Streaming text` (`src/ui/components/StreamingText.tsx`)
-- **When to use**: Multi-sentence instructional body copy inside `OnboardingTour` (not on Portal headlines, which use `AnimatedContent`).
-- **Tokens**: `--stream-gap: 60ms`, `--stream-fade: 350ms`, `--stream-blur: 1px`, `--stream-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
+- **When to use (Unified Modal & Explanatory Card Body Reveal)**: Mandatory body-text reveal for **every** modal, onboarding tour, and event-result card (`OnboardingTour`, `ReversalOverlay`, and all future PoS/PBFT/Eval guide or outcome modals). Never use plain static body paragraphs inside explanatory cards, and never use `StreamingText` on Portal display headlines (which use `AnimatedContent`).
+- **Tokens**: `--stream-gap: 60ms` (or `42ms` for short alert modals), `--stream-fade: 350ms`, `--stream-blur: 1px`, `--stream-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
+- **Interaction Contract**:
+  1. Title enters with crisp `tourFadeIn` (`0.55s–0.60s`).
+  2. Body streams word-by-word via `<StreamingText text={...} active={...} gapMs={42..60} instant={instantReveal} onComplete={...} />`.
+  3. First click on the card (or `Space`/`Enter`) while streaming snaps all words to `100%` (`instant={true}`); secondary stat strips or checklists fade in smoothly on `onComplete`.
 - **Template**:
 ```tsx
-<StreamingText text={step.body} active={open} gapMs={45} />
+<StreamingText
+  text={body}
+  active={open && !closing}
+  delayMs={180}
+  gapMs={42}
+  instant={instantReveal}
+  onComplete={() => setBodyComplete(true)}
+/>
 ```
 
 ### 7.7 Transitions.dev `Card resize` (`.t-resize` + `ResizeObserver`)

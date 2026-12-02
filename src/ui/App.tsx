@@ -1,7 +1,7 @@
 /**
  * ConsensusLab root router & continuous Loader -> Gate -> Portal 3D choreography:
  *   - On the Portal route, runs the Loopsii-inspired architectural ColdIntro ->
- *     PortalGate -> Portal over a single persistent fullscreen 8,400-particle
+ *     PortalGate -> Portal over a single persistent fullscreen 14,000-particle
  *     3D WebGL stage so the cube glides seamlessly from center to upper-right.
  *   - Routes smoothly between Portal, PoW (live with particle IntroSplash),
  *     PoS (partner slot), PBFT (partner slot), and Cross-Protocol Evaluation.
@@ -205,7 +205,7 @@ export default function App() {
         )}
       </div>
 
-      {/* Persistent fullscreen 8,400-particle 3D cube shared across Gate -> Portal */}
+      {/* Persistent fullscreen 14,000-particle 3D cube shared across Gate -> Portal */}
       {onPortalRoute && (
         <PortalHeroScene
           fullscreen

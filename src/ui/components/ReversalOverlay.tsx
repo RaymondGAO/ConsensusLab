@@ -2,10 +2,11 @@
  * Centered sharp-bordered "Payment Reversed" modal card matching OnboardingTour.
  * Triggered when the simulation emits a `reversed` fx event after a successful
  * 51% double-spend attack — clearly explains the chain reorganization using
- * real run metrics instead of a noisy full-screen shockwave.
+ * real run metrics and unified <StreamingText /> word-by-word reveal.
  */
 import { useCallback, useEffect, useState } from "react";
 import type { SimController } from "../sim/controller";
+import { StreamingText } from "./StreamingText";
 import { TermButton } from "./Term";
 
 interface ReversalSummary {
@@ -15,17 +16,33 @@ interface ReversalSummary {
   victimBalance: number;
 }
 
+const REVERSAL_BODY =
+  "Miner 3 released a longer private branch that replaced the public chain. Honest miners automatically switched to the heavier history, turning the blocks that confirmed Bob's payment into orphans and erasing the 100-coin transfer.";
+
 export function ReversalOverlay({ sim }: { sim: SimController }) {
   const [summary, setSummary] = useState<ReversalSummary | null>(null);
   const [exiting, setExiting] = useState(false);
+  const [instantReveal, setInstantReveal] = useState(false);
+  const [bodyComplete, setBodyComplete] = useState(false);
 
   const dismiss = useCallback(() => {
     setExiting(true);
     window.setTimeout(() => {
       setSummary(null);
       setExiting(false);
+      setInstantReveal(false);
+      setBodyComplete(false);
     }, 260);
   }, []);
+
+  const revealOrDismiss = useCallback(() => {
+    if (!bodyComplete && !instantReveal) {
+      setInstantReveal(true);
+      setBodyComplete(true);
+      return;
+    }
+    dismiss();
+  }, [bodyComplete, instantReveal, dismiss]);
 
   useEffect(() => {
     let lastReversalT = performance.now();
@@ -40,6 +57,8 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
           const winningHeight = sim.engine.headOf(0)?.height ?? 0;
 
           setExiting(false);
+          setInstantReveal(false);
+          setBodyComplete(false);
           setSummary({
             secretHeight: winningHeight,
             oldPublicHeight: Math.max(0, winningHeight - 1),
@@ -56,16 +75,21 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
   useEffect(() => {
     if (!summary) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+      if (e.key === "Escape") {
         e.preventDefault();
         dismiss();
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        revealOrDismiss();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [summary, dismiss]);
+  }, [summary, dismiss, revealOrDismiss]);
 
   if (!summary) return null;
+
+  const statsVisible = bodyComplete || instantReveal;
 
   return (
     <div
@@ -78,14 +102,23 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
       <div className="reversal-backdrop" aria-hidden />
       <article
         className="reversal-card"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!bodyComplete && !instantReveal) {
+            setInstantReveal(true);
+            setBodyComplete(true);
+          }
+        }}
       >
         <div className="tour-card-top">
           <span className="tour-section mono">03 · 51% ATTACK SUCCEEDED</span>
           <button
             type="button"
             className="tour-skip"
-            onClick={dismiss}
+            onClick={(e) => {
+              e.stopPropagation();
+              dismiss();
+            }}
             aria-label="Close reversal summary"
           >
             ×
@@ -97,10 +130,17 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
         </h2>
 
         <p className="reversal-card-body">
-          Miner 3 released a longer private branch that replaced the public chain. Honest miners automatically switched to the heavier history, turning the blocks that confirmed Bob&apos;s payment into orphans and erasing the 100-coin transfer.
+          <StreamingText
+            text={REVERSAL_BODY}
+            active={!exiting}
+            delayMs={180}
+            gapMs={42}
+            instant={instantReveal}
+            onComplete={() => setBodyComplete(true)}
+          />
         </p>
 
-        <dl className="reversal-stats mono">
+        <dl className={`reversal-stats mono ${statsVisible ? "is-shown" : ""}`}>
           <div>
             <dt>Winning Branch</dt>
             <dd>#{String(summary.secretHeight).padStart(3, "0")}</dd>
@@ -116,8 +156,16 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
         </dl>
 
         <div className="reversal-card-foot">
-          <span className="tour-hint mono">Click outside or press Esc to close</span>
-          <TermButton variant="danger" onClick={dismiss}>
+          <span className="tour-hint mono">
+            {statsVisible ? "Click outside or press Esc to close" : "Click card to reveal all"}
+          </span>
+          <TermButton
+            variant="danger"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismiss();
+            }}
+          >
             Inspect Chain
           </TermButton>
         </div>

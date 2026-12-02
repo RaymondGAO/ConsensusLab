@@ -1781,6 +1781,7 @@ h3 {
   letter-spacing: -0.024em;
   color: var(--red);
   margin: 4px 0 12px;
+  animation: tourFadeIn 0.55s var(--ease-glide) both;
 }
 .reversal-card-body {
   margin: 0 0 16px;
@@ -1796,6 +1797,13 @@ h3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
+}
+.reversal-stats.is-shown {
+  opacity: 1;
+  transform: translateY(0);
 }
 .reversal-stats dt {
   font-family: var(--sans);
@@ -2441,6 +2449,18 @@ h3 {
 
 /* --------------------------------------------------------- Portal Landing Page (3 + 1) */
 
+.portal-bg-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.42s var(--ease);
+}
+.portal-bg-grid.is-masked {
+  opacity: 0;
+}
+
 .portal-shell {
   position: relative;
   z-index: 1;
@@ -2496,6 +2516,10 @@ h3 {
   letter-spacing: -0.03em;
   line-height: 1.08;
   margin: 0;
+}
+.portal-headline-lines,
+.portal-headline-line {
+  display: block;
 }
 .portal-hero-stage {
   position: relative;

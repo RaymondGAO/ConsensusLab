@@ -10,6 +10,7 @@
  *   second click morphs smoothly to the next step.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { StreamingText } from "./StreamingText";
 
 export interface TourStep {
   id: string;
@@ -136,7 +137,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
   const [closing, setClosing] = useState(false);
-  const [visibleWords, setVisibleWords] = useState(0);
+  const [bodyComplete, setBodyComplete] = useState(false);
   const [instantReveal, setInstantReveal] = useState(false);
   const [docRect, setDocRect] = useState<DocRect | null>(null);
   const [animRect, setAnimRect] = useState<DocRect | null>(null);
@@ -151,8 +152,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
   );
 
   const step = TOUR_STEPS[idx];
-  const words = useMemo(() => step.body.split(" "), [step.body]);
-  const isComplete = visibleWords >= words.length;
+  const isComplete = bodyComplete || instantReveal || reduced;
 
   // Reset when reopened.
   useEffect(() => {
@@ -160,7 +160,7 @@ export function OnboardingTour({ open, onFinish }: Props) {
       setIdx(0);
       setClosing(false);
       setInstantReveal(reduced);
-      setVisibleWords(reduced ? TOUR_STEPS[0].body.split(" ").length : 0);
+      setBodyComplete(reduced);
       animRectRef.current = null;
       setAnimRect(null);
     }
@@ -200,22 +200,11 @@ export function OnboardingTour({ open, onFinish }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [open, docRect, reduced]);
 
-  // Word-by-word reveal timer for the active step.
+  // Reset completion flag whenever advancing to a new step.
   useEffect(() => {
-    if (!open || closing) return;
-    if (reduced || instantReveal) {
-      setVisibleWords(words.length);
-      return;
-    }
-    setVisibleWords(0);
-    let current = 0;
-    const timer = window.setInterval(() => {
-      current += 1;
-      setVisibleWords(current);
-      if (current >= words.length) window.clearInterval(timer);
-    }, WORD_MS);
-    return () => window.clearInterval(timer);
-  }, [open, idx, closing, words, reduced, instantReveal]);
+    if (!open) return;
+    setBodyComplete(reduced || instantReveal);
+  }, [open, idx, reduced, instantReveal]);
 
   const measureDoc = useCallback(() => {
     const vw = window.innerWidth;
@@ -417,16 +406,17 @@ export function OnboardingTour({ open, onFinish }: Props) {
     if (closing) return;
     if (!isComplete) {
       setInstantReveal(true);
-      setVisibleWords(words.length);
+      setBodyComplete(true);
       return;
     }
     if (idx + 1 >= TOUR_STEPS.length) {
       finishSmoothly();
     } else {
       setInstantReveal(false);
+      setBodyComplete(false);
       setIdx((i) => i + 1);
     }
-  }, [closing, isComplete, words.length, idx, finishSmoothly]);
+  }, [closing, isComplete, idx, finishSmoothly]);
 
   useEffect(() => {
     if (!open) return;
@@ -558,13 +548,15 @@ export function OnboardingTour({ open, onFinish }: Props) {
             {step.title}
           </h3>
 
-          <p className={`tour-body t-stream ${instantReveal ? "instant" : ""}`}>
-            {words.map((word, i) => (
-              <span key={`${step.id}-${i}`} className={`t-stream-w ${i < visibleWords ? "is-in" : ""}`}>
-                {word}
-                {i < words.length - 1 ? " " : ""}
-              </span>
-            ))}
+          <p className="tour-body">
+            <StreamingText
+              key={step.id}
+              text={step.body}
+              active={open && !closing}
+              gapMs={WORD_MS}
+              instant={instantReveal}
+              onComplete={() => setBodyComplete(true)}
+            />
           </p>
 
           {step.checklist && (
