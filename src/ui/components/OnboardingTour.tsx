@@ -37,7 +37,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Start, pause, step block by block, tune mining speed, toggle background traffic, or change the attacker's share of hashpower.",
+    body: "Start, pause, step block by block, tune mining speed, toggle background traffic, or change the attacker's share of hashpower. Hover any control or option for quick hints.",
   },
   {
     id: "playback",
@@ -73,7 +73,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "chain",
     section: "02 · Chain",
     title: "Live Blockchain & Miners",
-    body: "Three lanes: public chain in the center, forks and orphans below, attacker's hidden branch in red above. Click any block to inspect its SHA-256 hash, nonce, and transactions.",
+    body: "Three lanes: public chain in the center, forks and orphans below, attacker's hidden branch in red above. Hover or click any block to inspect its SHA-256 hash, nonce, and transactions.",
   },
   {
     id: "attack",

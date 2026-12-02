@@ -443,6 +443,58 @@ h3 {
   opacity: 0.7;
 }
 
+/* Fast Sharp Modern Tech hover/focus tooltip (replaces ~1s OS title delay) */
+.t-tip-wrap,
+.t-tip-host {
+  position: relative;
+}
+.t-tip-wrap {
+  display: inline-flex;
+}
+.t-tip-wrap:hover,
+.t-tip-wrap:focus-within,
+.t-tip-host:hover,
+.t-tip-host:focus-within {
+  z-index: 120;
+}
+.t-tip-wrap::after,
+.t-tip-host::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  z-index: 130;
+  width: max-content;
+  max-width: 260px;
+  padding: 5px 9px;
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: var(--rule-ctrl);
+  border-radius: 0;
+  box-shadow: var(--shadow-lift);
+  font: 500 var(--text-meta)/1.35 var(--mono);
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s var(--ease) 0s, transform 0.14s var(--ease) 0s;
+}
+.t-tip-wrap:hover::after,
+.t-tip-wrap:focus-within::after,
+.t-tip-host:hover::after,
+.t-tip-host:focus-within::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.12s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-tip-wrap::after,
+  .t-tip-host::after {
+    transition: none;
+  }
+}
+
 .tbtn:focus-visible,
 .link:focus-visible,
 .dev summary:focus-visible {

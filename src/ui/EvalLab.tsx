@@ -64,14 +64,14 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Run All & Seeds",
-    body: "Run All executes the shared comparison plus 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a fast check or 20 / 50 for report curves. CSV and ZIP exports sit in the bottom drawer.",
+    body: "Run All executes the shared comparison plus 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a fast check or 20 / 50 for report curves. Hover a seed count for runtime notes, or Scenarios above for the 20-case breakdown. CSV and ZIP exports sit in the bottom drawer.",
   },
   {
     id: "eval-env",
     target: "eval-env",
     section: "02 · Environment",
     title: "Shared Network Parameters",
-    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click Run Compare to re-run only the comparison and see deltas vs Baseline.",
+    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click Run Compare to re-run only the comparison and see deltas vs Baseline. Hover any option for its preset note.",
   },
   {
     id: "eval-compare",

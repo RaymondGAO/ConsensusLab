@@ -22,6 +22,7 @@ export function TermButton({
   feedback = "idle",
   className = "",
   style,
+  title,
   children,
   ...rest
 }: TermButtonProps) {
@@ -74,7 +75,7 @@ export function TermButton({
     morphWidth && morphState.width !== null ? { ...style, width: `${morphState.width}px` } : style;
   const content = morphWidth && typeof children === "string" ? <NumberPopIn value={children} /> : children;
 
-  return (
+  const button = (
     <button
       ref={btnRef}
       {...rest}
@@ -85,6 +86,13 @@ export function TermButton({
         {content}
       </span>
     </button>
+  );
+
+  if (!title) return button;
+  return (
+    <span className="t-tip-wrap" data-tip={title}>
+      {button}
+    </span>
   );
 }
 
@@ -178,8 +186,8 @@ export function TermSelect<T extends string | number>(props: {
             ref={(el) => {
               itemRefs.current[i] = el;
             }}
-            className={`tselect-opt ${o.danger ? "danger" : ""}`.trim()}
-            title={o.hint}
+            className={`tselect-opt ${o.danger ? "danger" : ""} ${o.hint ? "t-tip-host" : ""}`.replace(/\s+/g, " ").trim()}
+            data-tip={o.hint || undefined}
           >
             <input
               type="radio"
