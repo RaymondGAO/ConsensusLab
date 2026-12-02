@@ -267,7 +267,7 @@ export function IntroSplash({ open, onFlyStart, onLanded, onComplete }: Props) {
 
       const style = getComputedStyle(document.documentElement);
       const ink = style.getPropertyValue("--ink").trim() || "#0b0b0b";
-      const red = style.getPropertyValue("--red").trim() || "#e10600";
+      const red = style.getPropertyValue("--red").trim() || "#d9261c";
 
       const particles = sampleParticles(W, H, box);
 

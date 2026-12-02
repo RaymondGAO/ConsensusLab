@@ -1410,8 +1410,8 @@ h3 {
 .tour-ring.red {
   border-color: var(--red);
   box-shadow:
-    0 0 0 4px rgba(225, 6, 0, 0.16),
-    0 12px 30px rgba(225, 6, 0, 0.20);
+    0 0 0 4px rgba(217, 38, 28, 0.16),
+    0 12px 30px rgba(217, 38, 28, 0.20);
 }
 @keyframes ringPulse {
   0%,
@@ -1808,7 +1808,7 @@ h3 {
   border-radius: 0;
   box-shadow:
     0 6px 22px rgba(11, 11, 11, 0.16),
-    4px 4px 0 rgba(225, 6, 0, 0.18);
+    4px 4px 0 rgba(217, 38, 28, 0.18);
   padding: 20px 22px 18px;
   animation: cardEnter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -2736,10 +2736,7 @@ h3 {
   color: var(--cyan);
 }
 .portal-eval-card:hover .portal-cta {
-  color: #7c5cff;
-}
-:root[data-theme="dark"] .portal-eval-card:hover .portal-cta {
-  color: #a78bfa;
+  color: var(--violet);
 }
 
 /* Full-width 04 Evaluation card */
@@ -2859,12 +2856,12 @@ h3 {
 }
 .placeholder-visual.is-pbft {
   background:
-    radial-gradient(circle at 50% 50%, rgba(8, 145, 178, 0.14) 0%, transparent 72%),
+    radial-gradient(circle at 50% 50%, rgba(14, 116, 144, 0.14) 0%, transparent 72%),
     var(--surface-canvas);
 }
 .placeholder-visual.is-pos {
   background:
-    radial-gradient(circle at 50% 50%, rgba(36, 138, 61, 0.13) 0%, transparent 72%),
+    radial-gradient(circle at 50% 50%, rgba(45, 106, 79, 0.13) 0%, transparent 72%),
     var(--surface-canvas);
 }
 
@@ -3091,14 +3088,9 @@ h3 {
   color: var(--ink-2);
 }
 .eval-mode-badge.is-custom {
-  border-color: #7c5cff;
-  color: #5227ff;
-  background: rgba(82, 39, 255, 0.09);
-}
-:root[data-theme="dark"] .eval-mode-badge.is-custom {
-  border-color: #a78bfa;
-  color: #c4b5fd;
-  background: rgba(167, 139, 250, 0.14);
+  border-color: var(--violet);
+  color: var(--violet);
+  background: var(--violet-soft);
 }
 
 .eval-kpi-grid {
@@ -3251,10 +3243,7 @@ h3 {
   margin-left: 6px;
   font-size: var(--text-meta);
   font-weight: 600;
-  color: #5227ff;
-}
-:root[data-theme="dark"] .eval-bar-delta {
-  color: #a78bfa;
+  color: var(--violet);
 }
 .eval-bar-item.is-best .eval-bar-val {
   font-weight: 700;
@@ -3609,27 +3598,6 @@ h3 {
   margin-bottom: 10px;
 }
 
-.eval-guide-card {
-  border-color: var(--border-strong);
-  box-shadow:
-    0 6px 22px rgba(11, 11, 11, 0.16),
-    4px 4px 0 rgba(82, 39, 255, 0.18);
-}
-.eval-guide-card .tour-section {
-  color: #5227ff;
-}
-:root[data-theme="dark"] .eval-guide-card .tour-section {
-  color: #a78bfa;
-}
-.eval-guide-title {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: clamp(22px, 2.2vw, 26px);
-  letter-spacing: -0.024em;
-  color: var(--ink);
-  margin: 4px 0 12px;
-  animation: tourFadeIn 0.55s var(--ease-glide) both;
-}
 
 @media (max-width: 980px) {
   .eval-controls-row {

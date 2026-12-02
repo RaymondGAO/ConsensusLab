@@ -150,6 +150,8 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
   const [docSize, setDocSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight, scrollY: window.scrollY });
   const [cardH, setCardH] = useState(220);
+  const cardHRef = useRef(220);
+  cardHRef.current = cardH;
 
   const reduced = useMemo(
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
@@ -250,7 +252,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
     const fitsSide =
       r.height > vh * 0.45 && (vw - (r.left + r.width) >= 310 || r.left >= 310);
-    const tallFullWidth = !fitsSide && r.height + GAP + Math.max(cardH, 230) > vh - 32;
+    const tallFullWidth = !fitsSide && r.height + GAP + Math.max(cardHRef.current, 230) > vh - 32;
 
     const idealScrollY = tallFullWidth
       ? Math.max(0, Math.min(maxScroll, r.top - 22))
@@ -262,7 +264,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     if (Math.abs(idealScrollY - window.scrollY) > 12) {
       window.scrollTo({ top: idealScrollY, behavior: reduced ? "auto" : "smooth" });
     }
-  }, [open, idx, measureDoc, reduced, cardH]);
+  }, [open, idx, measureDoc, reduced]);
 
   // Keep vp.scrollY synced during smooth scrolls so docked/centered cards stay pinned cleanly.
   useEffect(() => {

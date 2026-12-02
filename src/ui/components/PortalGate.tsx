@@ -178,7 +178,7 @@ export function PortalGate({
       <footer className="portal-gate-bottom">
         <HoldButton
           doneLabel="Entered"
-          backgroundColor={isDark ? "#1a1a1a" : "#faf8f4"}
+          backgroundColor={isDark ? "#28282d" : "#faf8f4"}
           fillColor="#5227FF"
           textColor={isDark ? "#f1efea" : "#0b0b0b"}
           fillTextColor="#ffffff"

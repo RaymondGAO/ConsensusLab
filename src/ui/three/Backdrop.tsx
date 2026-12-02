@@ -82,7 +82,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
       uRipple: { value: new THREE.Vector3(0, 0, -10) },
       uPx: { value: dpr },
       uInk: { value: new THREE.Color(css("--ink", "#0b0b0b")) },
-      uRed: { value: new THREE.Color(css("--red", "#e10600")) },
+      uRed: { value: new THREE.Color(css("--red", "#d9261c")) },
       uRedAmt: { value: 0 },
       uAlpha: { value: 0.78 },
     };
@@ -185,7 +185,7 @@ export function Backdrop({ sim }: { sim: SimController }) {
     // follow theme changes
     const mo = new MutationObserver(() => {
       uniforms.uInk.value.set(css("--ink", "#0b0b0b"));
-      uniforms.uRed.value.set(css("--red", "#e10600"));
+      uniforms.uRed.value.set(css("--red", "#d9261c"));
       squareMat.color.set(css("--ink", "#0b0b0b"));
       if (reduced) frame();
     });

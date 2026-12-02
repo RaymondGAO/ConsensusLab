@@ -395,6 +395,10 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         window.clearTimeout(tourTimerRef.current);
         tourTimerRef.current = null;
       }
+      for (const id of Object.values(copyTimersRef.current)) {
+        if (id !== undefined) window.clearTimeout(id);
+      }
+      copyTimersRef.current = {};
       if (workerRef.current) {
         workerRef.current.terminate();
         workerRef.current = null;
@@ -690,8 +694,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               surfaceColor={isDark ? "#28282d" : "var(--surface-2)"}
               progressColor="currentColor"
               progressOpacity={0.08}
-              doneColor="#22c55e"
-              errorColor="#ef4444"
+              doneColor={isDark ? "#52b788" : "#2d6a4f"}
+              errorColor={isDark ? "#ff5a52" : "#d9261c"}
               washOpacity={0.14}
               shake={6}
               showTimer
