@@ -187,7 +187,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
       <Backdrop sim={sim} />
 
       <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
-        <TermButton variant="primary" onClick={togglePlay}>
+        <TermButton variant="primary" morphWidth onClick={togglePlay}>
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>
         <TermButton
@@ -251,7 +251,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
               <TermButton variant="ghost" onClick={openTour}>
                 ? Tour
               </TermButton>
-              <TermButton variant="ghost" onClick={onToggleTheme}>
+              <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
                 {theme === "light" ? "◐ Dark" : "◑ Light"}
               </TermButton>
             </div>
@@ -262,7 +262,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
           <SectionHead n="01" title="Controls" id="controls-title" meta={sim.running ? "Running" : "Paused"} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
-              <TermButton variant="primary" onClick={togglePlay}>
+              <TermButton variant="primary" morphWidth onClick={togglePlay}>
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
               <TermButton

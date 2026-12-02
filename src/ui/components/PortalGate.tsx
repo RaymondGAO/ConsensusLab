@@ -141,7 +141,7 @@ export function PortalGate({
 
       <header className="portal-gate-top">
         <div className="portal-gate-actions">
-          <TermButton variant="ghost" onClick={onToggleTheme}>
+          <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
             {theme === "light" ? "◐ Dark" : "◑ Light"}
           </TermButton>
           <TermButton variant="ghost" onClick={triggerEnter}>

@@ -131,7 +131,7 @@ export function Portal({
             <TermButton variant="ghost" onClick={onReplayGate}>
               ← Gate
             </TermButton>
-            <TermButton variant="ghost" onClick={onToggleTheme}>
+            <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
               {theme === "light" ? "◐ Dark" : "◑ Light"}
             </TermButton>
           </div>

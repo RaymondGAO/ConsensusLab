@@ -4,15 +4,86 @@
  * Native HTML controls underneath for full keyboard and screen-reader support.
  */
 import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { NumberPopIn } from "./NumberPopIn";
+
+export type TermButtonFeedback = "idle" | "success" | "error";
 
 type TermButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "primary" | "danger" | "ghost";
+  /** Smoothly morph button width when label length changes, with pop-in text for string labels. */
+  morphWidth?: boolean;
+  /** Semantic operation feedback state (fixed-Hue green for success, red for error). */
+  feedback?: TermButtonFeedback;
 };
 
-export function TermButton({ variant = "default", className = "", children, ...rest }: TermButtonProps) {
+export function TermButton({
+  variant = "default",
+  morphWidth = false,
+  feedback = "idle",
+  className = "",
+  style,
+  children,
+  ...rest
+}: TermButtonProps) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [morphState, setMorphState] = useState<{ width: number | null; ready: boolean }>({
+    width: null,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    if (!morphWidth) return;
+    const btn = btnRef.current;
+    const label = labelRef.current;
+    if (!btn || !label) return;
+
+    const measure = () => {
+      const labelW = label.getBoundingClientRect().width;
+      if (labelW <= 0) return;
+      const cs = window.getComputedStyle(btn);
+      const chromeW =
+        (parseFloat(cs.paddingLeft) || 0) +
+        (parseFloat(cs.paddingRight) || 0) +
+        (parseFloat(cs.borderLeftWidth) || 0) +
+        (parseFloat(cs.borderRightWidth) || 0);
+      const minW = parseFloat(cs.minWidth) || 0;
+      const nextW = Math.max(minW, Math.ceil(labelW + chromeW));
+      setMorphState((prev) => (prev.width === nextW ? prev : { width: nextW, ready: prev.ready }));
+    };
+
+    measure();
+    const raf = requestAnimationFrame(() => {
+      setMorphState((prev) => (prev.ready ? prev : { ...prev, ready: true }));
+    });
+
+    if (typeof ResizeObserver === "undefined") {
+      return () => cancelAnimationFrame(raf);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(label);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [morphWidth, children]);
+
+  const feedbackClass = feedback === "success" ? "is-success" : feedback === "error" ? "is-error" : "";
+  const morphClass = morphWidth ? `is-morphing ${morphState.ready ? "is-morph-ready" : ""}` : "";
+  const mergedStyle =
+    morphWidth && morphState.width !== null ? { ...style, width: `${morphState.width}px` } : style;
+  const content = morphWidth && typeof children === "string" ? <NumberPopIn value={children} /> : children;
+
   return (
-    <button {...rest} className={`tbtn ${variant} ${className}`}>
-      <span className="tbtn-label">{children}</span>
+    <button
+      ref={btnRef}
+      {...rest}
+      style={mergedStyle}
+      className={`tbtn ${variant} ${feedbackClass} ${morphClass} ${className}`.replace(/\s+/g, " ").trim()}
+    >
+      <span ref={labelRef} className="tbtn-label">
+        {content}
+      </span>
     </button>
   );
 }

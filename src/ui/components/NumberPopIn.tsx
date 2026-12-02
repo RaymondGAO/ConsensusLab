@@ -44,6 +44,7 @@ export function NumberPopIn({ value, className = "" }: Props) {
   }
 
   let changedIdx = 0;
+  const renderChar = (ch: string) => (ch === " " ? "\u00A0" : ch);
 
   return (
     <span
@@ -54,7 +55,7 @@ export function NumberPopIn({ value, className = "" }: Props) {
         if (!animating || i < samePrefix) {
           return (
             <span key={i} className="t-digit" data-same={animating ? "" : undefined}>
-              {ch}
+              {renderChar(ch)}
             </span>
           );
         }
@@ -69,10 +70,10 @@ export function NumberPopIn({ value, className = "" }: Props) {
           <span key={i} className="t-digit-slot" data-stagger={staggerAttr}>
             {oldCh !== "" && (
               <span className="t-digit-old" aria-hidden="true">
-                {oldCh}
+                {renderChar(oldCh)}
               </span>
             )}
-            <span className="t-digit">{ch}</span>
+            <span className="t-digit">{renderChar(ch)}</span>
           </span>
         );
       })}

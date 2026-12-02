@@ -13,7 +13,7 @@
  * All benchmarks run off-thread in a Web Worker with live execution telemetry
  * displayed in a React Bits <CallChip /> in 01 Controls.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   COMPARE_BASELINE,
   rowsToCsv,
@@ -30,7 +30,7 @@ import { CollapsibleDrawer } from "./components/CollapsibleDrawer";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour, type TourStep } from "./components/OnboardingTour";
 import { ShapeGrid } from "./components/ShapeGrid";
-import { SectionHead, TermButton, TermSelect } from "./components/Term";
+import { SectionHead, TermButton, TermSelect, type TermButtonFeedback } from "./components/Term";
 import {
   CompareBarCard,
   CompareSummaryTable,
@@ -224,8 +224,11 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
 
   const [rawTab, setRawTab] = useState<RawTab>("compare");
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [dlBtnWidth, setDlBtnWidth] = useState<number | null>(null);
+  const [copyStatus, setCopyStatus] = useState<Record<"cli" | "csv", TermButtonFeedback>>({
+    cli: "idle",
+    csv: "idle",
+  });
+  const copyTimersRef = useRef<Partial<Record<"cli" | "csv", number>>>({});
 
   // Pause briefly after page entrance before opening the Spotlight OnboardingTour.
   const [tourOpen, setTourOpen] = useState(false);
@@ -233,7 +236,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [suppressMiniBar, setSuppressMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
-  const dlMeasureRef = useRef<HTMLSpanElement>(null);
   const tourTimerRef = useRef<number | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerBusyRef = useRef(false);
@@ -496,25 +498,24 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
     downloadZip(`consensuslab-bench-${completedSeeds || seeds}seeds.zip`, entries);
   };
 
-  // Smoothly animate the 06 Download button width when switching dataset names
-  useLayoutEffect(() => {
-    const el = dlMeasureRef.current;
-    if (!el) return;
-    const measure = () => {
-      const textW = el.getBoundingClientRect().width;
-      if (textW > 0) setDlBtnWidth(Math.ceil(textW) + 30);
+  const copyText = (key: "cli" | "csv", text: string) => {
+    const setResult = (status: TermButtonFeedback) => {
+      setCopyStatus((prev) => ({ ...prev, [key]: status }));
+      const prevTimer = copyTimersRef.current[key];
+      if (prevTimer !== undefined) window.clearTimeout(prevTimer);
+      copyTimersRef.current[key] = window.setTimeout(() => {
+        setCopyStatus((prev) => (prev[key] === status ? { ...prev, [key]: "idle" } : prev));
+      }, 1600);
     };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [rawTab]);
 
-  const copyText = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1600);
+    if (!text || !navigator.clipboard?.writeText) {
+      setResult("error");
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => setResult("success"),
+      () => setResult("error"),
+    );
   };
 
   const baselineMap = useMemo(() => {
@@ -569,19 +570,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
         role="toolbar"
         aria-label="Quick evaluation controls"
       >
-        {running ? (
-          <TermButton variant="danger" onClick={stopWorker}>
-            ■ Stop
-          </TermButton>
-        ) : (
-          <TermButton
-            variant="primary"
-            className={suiteDirty ? "is-guided" : ""}
-            onClick={runFullSuite}
-          >
-            ▶ Run All
-          </TermButton>
-        )}
+        <TermButton
+          variant={running ? "danger" : "primary"}
+          morphWidth
+          className={!running && suiteDirty ? "is-guided" : ""}
+          onClick={running ? stopWorker : runFullSuite}
+        >
+          {running ? "■ Stop" : "▶ Run All"}
+        </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat eval-mini-stat mono">
           {running ? "Running…" : `${seeds} seeds`}
@@ -641,14 +637,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <TermButton variant="ghost" onClick={openTour}>
                 ? Tour
               </TermButton>
-              <TermButton variant="ghost" onClick={onToggleTheme}>
+              <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
                 {theme === "light" ? "◐ Dark" : "◑ Light"}
               </TermButton>
             </div>
           </div>
         </header>
 
-        {/* 01 Benchmark Controls — compact single-row bar */}
+        {/* 01 Benchmark Controls — symmetric 3-column grid row */}
         <section
           ref={controlsRef}
           className="panel controls eval-controls"
@@ -664,19 +660,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             </h2>
 
             <div className="eval-controls-mid" role="toolbar" aria-label="Benchmark actions">
-              {running ? (
-                <TermButton variant="danger" onClick={stopWorker}>
-                  ■ Stop
-                </TermButton>
-              ) : (
-                <TermButton
-                  variant="primary"
-                  className={suiteDirty ? "is-guided" : ""}
-                  onClick={runFullSuite}
-                >
-                  ▶ Run All
-                </TermButton>
-              )}
+              <TermButton
+                variant={running ? "danger" : "primary"}
+                morphWidth
+                className={!running && suiteDirty ? "is-guided" : ""}
+                onClick={running ? stopWorker : runFullSuite}
+              >
+                {running ? "■ Stop" : "▶ Run All"}
+              </TermButton>
               <TermSelect
                 label="Seeds"
                 options={SEED_OPTIONS}
@@ -1039,18 +1030,25 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <span className="muted">CLI Parity:</span> <code>{cliCmd}</code>
             </div>
             <div className="eval-repro-actions">
-              <TermButton variant="ghost" onClick={() => copyText("cli", cliCmd)}>
-                {copiedKey === "cli" ? "Copied ✓" : "Copy CLI"}
-              </TermButton>
-              <TermButton variant="ghost" onClick={() => copyText("csv", activeCsv)} disabled={!activeCsv}>
-                {copiedKey === "csv" ? "Copied ✓" : "Copy CSV"}
-              </TermButton>
-              <span ref={dlMeasureRef} className="eval-dl-measure" aria-hidden>
-                ↓ Download {rawTab}.csv
-              </span>
               <TermButton
-                className="eval-dl-btn"
-                style={dlBtnWidth ? { width: `${dlBtnWidth}px` } : undefined}
+                variant="ghost"
+                morphWidth
+                feedback={copyStatus.cli}
+                onClick={() => copyText("cli", cliCmd)}
+              >
+                {copyStatus.cli === "success" ? "Copied ✓" : copyStatus.cli === "error" ? "Failed ✕" : "Copy CLI"}
+              </TermButton>
+              <TermButton
+                variant="ghost"
+                morphWidth
+                feedback={copyStatus.csv}
+                onClick={() => copyText("csv", activeCsv)}
+                disabled={!activeCsv}
+              >
+                {copyStatus.csv === "success" ? "Copied ✓" : copyStatus.csv === "error" ? "Failed ✕" : "Copy CSV"}
+              </TermButton>
+              <TermButton
+                morphWidth
                 onClick={exportCurrentCsv}
                 disabled={!activeCsv}
               >

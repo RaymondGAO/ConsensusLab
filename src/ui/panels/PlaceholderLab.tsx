@@ -101,7 +101,7 @@ export function PlaceholderLab({ moduleId, theme, onToggleTheme, onNavigate }: P
             <TermButton variant="ghost" onClick={() => onNavigate("portal")}>
               ← Portal
             </TermButton>
-            <TermButton variant="ghost" onClick={onToggleTheme}>
+            <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
               {theme === "light" ? "◐ Dark" : "◑ Light"}
             </TermButton>
           </div>
