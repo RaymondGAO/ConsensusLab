@@ -1,0 +1,344 @@
+# ConsensusLab — New Design System (`Sharp Modern Tech`)
+
+> **Mandatory Reference**: Read and follow this document before adding or modifying any page, panel, control, canvas renderer, or motion choreography in ConsensusLab.
+>
+> The live source of truth for design tokens is [`src/ui/styles.css`](../src/ui/styles.css) (`:root` custom properties). Canvas and WebGL renderers read the same properties via `readTheme()` in [`src/ui/colors.ts`](../src/ui/colors.ts) and stay synced instantaneously via a `MutationObserver` on `document.documentElement[data-theme]`.
+
+---
+
+## 1. Direction: Sharp Modern Tech
+
+ConsensusLab blends the structural discipline of monochrome brutalism with the legibility, calm contrast, and tactile motion of a modern scientific instrument:
+
+- **Warm paper & deep ink.** Light mode uses `#f3f1ec` / `#0b0b0b`; dark mode uses `#0c0c0c` / `#f1efea`. Never introduce cool SaaS grey (`#f2f2f7`) as a base surface.
+- **Global square geometry.** Every panel, button, slider, switch, badge, tour spotlight, and modal uses `border-radius: 0`.
+- **Disciplined semantic colour.**
+  - **Signal Red** (`#e10600` / `#ff3b30`) is strictly reserved for the adversary: Miner 3, secret chain, double-spend reversal, slashing, and ≥51% attack controls.
+  - **Muted Honest Green** (`#2d6a4f` / `#40916c`) is reserved for finalized blocks, `Live` badges, and PoS module accents.
+  - **Cyan-Teal** (`#0e7490` / `#22d3ee`) is reserved for the PBFT module accent.
+  - **Electric Violet** (`#5227FF` / `#A78BFA`) is reserved for the architectural loader, Gate `StrokeText` / `HoldButton`, 3D particle centerpiece, and `04 Evaluation` highlights.
+- **3-tier border hierarchy.** Outer structural frames (`2px`), interactive controls (`1.5px`), and inner hairline dividers (`1px`) create clear depth without heavy visual noise.
+- **Natural sentence case & zero AI-filler copy.** Every visible sentence must convey concrete mechanism or state; avoid generic marketing prose or repetitive card descriptions.
+- **Honest visuals.** Every block hash, Merkle root, balance, orphan count, and attack metric reflects live deterministic engine state.
+
+---
+
+## 2. Design Tokens
+
+### 2.1 Colour Palette
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--paper` | `#f3f1ec` | `#0c0c0c` | Page background |
+| `--paper-2` | `#e8e5de` | `#171717` | Inset tracks, hover fills |
+| `--surface` | `rgba(247, 245, 240, 0.58)` | `rgba(22, 22, 22, 0.62)` | Translucent glass panels (`blur(4px)`) |
+| `--surface-canvas` | `rgba(243, 241, 236, 0.34)` | `rgba(12, 12, 12, 0.36)` | Chain canvas backing |
+| `--surface-solid` | `#faf8f4` | `#1a1a1a` | Solid buttons, modals, block cards, knobs |
+| `--surface-2` | `rgba(232, 229, 222, 0.68)` | `rgba(34, 34, 34, 0.72)` | Subtle sub-cards, wallet tiles, stat boxes |
+| `--ink` | `#0b0b0b` | `#f1efea` | Primary text, solid badges, honest miners |
+| `--ink-2` | `#5c5a56` | `#9b978f` | Secondary text, labels, hints |
+| `--ink-3` | `#a6a29a` | `#57544f` | Disabled text, orphan outlines |
+| `--red` / `--red-soft` | `#e10600` / `9%` | `#ff3b30` / `14%` | Adversary / reversal only |
+| `--green` / `--green-soft` | `#2d6a4f` / `11%` | `#40916c` / `16%` | Finalized state / Live / PoS |
+| `--cyan` / `--cyan-soft` | `#0e7490` / `11%` | `#22d3ee` / `14%` | PBFT module accent |
+| Electric Violet (entry) | `#5227FF` / `#C4B5FD` | `#5227FF` / `#A78BFA` | Loader curtain, Gate `HoldButton`, 3D cube, Eval |
+
+**Miner distinction (`--m0..--m3`)**: Honest miners (`0, 1, 2`) all use full `--ink` differentiated purely by geometric mark (`■ □ ▲`); the attacker (`3`) uses `--red` + `◆`. Never dim honest miners to low-contrast grey.
+
+### 2.2 3-Tier Border & Shadow Hierarchy
+
+| Tier | Token | Value | Use |
+|---|---|---|---|
+| **Tier 1 (Structural)** | `--rule` | `2px solid var(--border-strong)` | Masthead bottom rule, primary `.panel`, `.canvas-wrap`, `.mini-bar`, `.block-card`, `.tour-card`, `.reversal-card` |
+| **Tier 2 (Interactive)** | `--rule-ctrl` | `1.5px solid var(--border-mid)` | `TermButton`, `TermSelect` track, `TermToggle` track, `MagneticSlider` track, `HoldButton`, wallet tiles, stat boxes |
+| **Tier 3 (Divider)** | `--border` | `1px solid var(--border)` | Section heading underlines, list row separators, card spec dividers, ghost button borders |
+
+**Shadows**:
+- `--shadow`: subtle ambient lift on panels (`0 1px 2px ... , 0 4px 14px ...`).
+- `--shadow-btn`: crisp `2px 2px 0` hard offset on interactive buttons.
+- `--shadow-lift`: `3px 3px 0` sharp offset + soft depth on floating overlays (`BlockCard`, `MiniBar`, hovered Portal cards).
+- Glass blur: `4px` on `.panel`, `14px` on floating `.mini-bar`.
+
+### 2.3 Unified Typography & 6-Level Type Scale
+
+All text across Gate, Portal, PoW, and partner modules MUST use these font families and 6 semantic size tokens (defined in `:root`):
+
+| Token | Value | Weight / Tracking | Role |
+|---|---|---|---|
+| `--font-brand` | `"Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `800`, `-0.025em` | **Every `Consensus■Lab` wordmark** (Gate `StrokeText`, Portal header, PoW masthead, `IntroSplash`, `PlaceholderLab`) |
+| `--display` | `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Archivo", system-ui, sans-serif` | `600–700`, `-0.02em to -0.03em` | Portal hero headline, card titles, modal & section titles |
+| `--sans` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Archivo", system-ui, sans-serif` | `400–600` | Body prose, explanations, buttons, form controls |
+| `--mono` | `"SF Mono", "IBM Plex Mono", ui-monospace, Menlo, monospace` | `400–700`, `tabular-nums` | Hashes, block heights, metrics, numbered badges, specs |
+
+| Size Token | Value | Role |
+|---|---|---|
+| `--text-hero` | `clamp(38px, 4.2vw, 56px)` | Portal primary headline |
+| `--text-brand` | `clamp(26px, 2.4vw, 32px)` | Top-bar `Consensus■Lab` wordmark on every page |
+| `--text-title` | `20px` | Module card titles, Tour & Reversal modal titles |
+| `--text-section` | `15px` | Panel section headers (`01`–`06`), emphasized metrics |
+| `--text-body` | `14px` | Standard body copy, event logs, buttons, controls |
+| `--text-meta` | `12.5px` | Badges, spec labels, hints, colophon (**strict DOM minimum**) |
+
+**Hard floor**: Never use sub-`12.5px` DOM text anywhere in the UI. On scaled HTML5 canvases, keep logical font sizes `>= 13px–14.5px` so labels remain crisp on laptop screens.
+
+---
+
+## 3. Cross-Page Structural Invariants
+
+These invariants MUST hold across **Portal**, **PoW**, **PoS**, **PBFT**, and **Evaluation** so switching pages feels like one unified instrument:
+
+1. **Pixel-identical top-left brand & full-width horizontal rule**:
+   - Every outer shell (`.portal-shell`, `.app`) uses `max-width: 1640px; margin: 0 auto; padding: 14px 16px 32px;`.
+   - Every top header (`.portal-header`, `.masthead`) uses `padding-bottom: 14px; margin-bottom: 18px; border-bottom: var(--rule);` (`2px` full-width ink rule).
+   - Every top-left `Consensus■Lab` wordmark uses `font-family: var(--font-brand); font-weight: 800; font-size: var(--text-brand); letter-spacing: -0.025em; line-height: 1;` with one upright square `.wm-dot` (`0.19em × 0.19em`, `background: var(--red)`).
+   - **Result**: The top-left title and the horizontal header rule sit at the exact same coordinates on every route.
+2. **Portal layout discipline**:
+   - Centered `.portal-body` (`max-width: 1280px; padding: 0 24px`) aligns the left edge of the hero headline cleanly with the left border of card `01`.
+   - Hero grid (`1.24fr / 0.76fr`) gives the headline generous horizontal room (`max-width: 24ch`) and the unboxed 3D particle cube a prominent upper-right presence (`height: 310px`).
+   - Keep Portal cards free of filler paragraphs (only badge, title, 3-row spec table or 04 bar chart, and CTA) so the entire Portal fits cleanly in a single desktop viewport without scrolling.
+3. **Lab page layout discipline**:
+   - Number panels sequentially via `SectionHead`: `01 Controls`, `02 Chain`, `03 Attack / Scenario`, `04 Wallets / Validators`, `05 Waiting Room`, `06 Event Log`.
+   - Stage grid: fluid chain canvas + `300–344px` side guide; bottom row: `270–340px` waiting room + fluid event log; collapses to 1 column below `1120px`.
+   - Keep `01 Controls` to a single compact centered row at `>= 1120px`.
+
+---
+
+## 4. Core UI Components
+
+All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/components/Term.tsx) and wrap native accessible HTML elements:
+
+| Component | Spec | Notes |
+|---|---|---|
+| `TermButton` | `1.5px` `--rule-ctrl`, `--shadow-btn`, `min-height: 32px`, `14px` sans | Variants: `primary` (ink fill), `danger` (red fill, adversary actions only), `ghost` (transparent, `1px` border). |
+| `TermToggle` | Square-adapted spring sliding switch (`48×26px` track, `22×22px` knob) | Native `<input type="checkbox">`, uses `--mslider-snap-ease`. |
+| `TermSelect` | Square-adapted segmented control with `ResizeObserver`-measured elastic sliding block | Native `<input type="radio">`; `danger: true` highlights active text in `--red`. |
+| `MagneticSlider` | 3-stop magnetic slider (`0.5 / 1.0 / 1.5 BLK/S`) with `clip-path` fill | Square thumb (`22×22px`), 1:1 pointer drag + spring snap. |
+| `SectionHead` | Solid ink number badge (`01`–`06`, mono) + `--text-section` title + right meta | `filled={false}` for secondary/hollow badge. |
+| `BlockCard` | Solid paper, `--rule`, `--shadow-lift`, clamped inside canvas bounds | Hover preview; click pins; displays hash leading zeros, nonce, txs. |
+| `MiniBar` | Fixed top-center glass toolbar (`blur(14px)`, `--rule`) | Auto-shows when `01 Controls` scrolls out of view; suppressed during post-tour scroll-to-top. |
+| `OnboardingTour` | Centered/anchored sharp-bordered modal (`--rule`, `.red` on attack steps) | Uses `StreamingText` for body copy and `.t-resize` for smooth width/height morphing. |
+| `ReversalOverlay` | Centered sharp-bordered modal card (`2px solid var(--red)`, hard offset shadow) | Matches `OnboardingTour` DNA; displays real winning branch height, orphan count, Bob's balance, and `Inspect Chain` action. Dismisses via button, backdrop click, or `Esc`. |
+
+---
+
+## 5. Canvas & 3D Particle Language
+
+### 5.1 2D / WebGL Chain Vocabulary (`drawChain.ts`)
+- **Genesis**: solid `--ink` fill.
+- **Main, unconfirmed**: paper fill, `2px` `--ink` stroke, `✓n` confirmations.
+- **Main, final (`>= 6` deep)**: solid `--ink` fill + muted `--green` border + `Final` badge.
+- **Private (attacker)**: paper fill, `--red` dashed stroke, `Hidden` label.
+- **Competing fork**: paper fill, `--ink-2` dashed stroke, `Fork` label.
+- **Orphan**: hollow, `--ink-3` dashed stroke, `Orphan` label.
+- **Theme sync**: `ChainCanvas` observes `data-theme` via `MutationObserver` for instant `0ms` Light/Dark redraws.
+- **Miner 3 pulse**: when Miner 3 finds a block (public or secret), its miner card emits a crisp red highlight/glow pulse.
+
+### 5.2 Interactive 8,400-Particle 3D Centerpiece (`PortalHeroScene.tsx`)
+- Single persistent fullscreen Three.js WebGL canvas shared across `ColdIntro -> PortalGate -> Portal` (zero unmount seam during Gate → Portal flight).
+- **Cursor physics**: local-space ray-plane projection with `repRadius = 1.22`, quadratic repulsion `force = falloff² * 0.96` + tangential swirl (`0.32`) + Z push (`1.15`), engagement bound `localHit.lengthSq() < 7.2`, and 3D tilt parallax (`0.56` X / `0.40` Y).
+- **Stage scaling & safety clamp**:
+  - Gate stage: `worldBox / 3.24` (clamped `0.36..1.12`) for generous breathing room above `HoldButton`.
+  - Portal stage: `worldBox / 2.62` (clamped `0.45..1.34`) for a larger sculptural presence, with top-edge viewport clamping (`centerY >= minSafeY`) so scrolling toward `04` never clips the top of the particle cloud.
+- **Compact hover morph bounds**: all 4 hover target clouds (`pow`, `pos`, `pbft`, `eval`) remain strictly inside `[-1.18·half, +1.18·half]` so every silhouette stays dense and complete.
+
+---
+
+## 6. Page Transitions & Fluency Standards
+
+Every route change and overlay transition MUST obey these 6 fluency rules:
+
+1. **Unified 380ms cross-fade across routes (`Gate ↔ Portal ↔ PoW`)**:
+   - `.route-stage` and `.portal-gl-host--fixed` both transition `opacity` over `0.38s var(--ease)`.
+   - Navigating from `Portal → PoW` fades out the Portal UI **and** the 3D particle cube together (`380ms`) before mounting `PowLab` and starting `IntroSplash` particle gather — never snap-unmount WebGL canvases.
+2. **Never put `transform` on `.route-stage` or `.portal-shell.is-masked`**:
+   - CSS `transform` creates a containing block that breaks `position: fixed` descendants (`IntroSplash`, `PortalGate`, `MiniBar`) and causes 6px–14px landing/entry jumps. Use pure `opacity` for route/shell visibility.
+3. **Zero scrollbar width shift**:
+   - Set `scrollbar-gutter: stable` on `html`, and lock scrolling during `ColdIntro` / `PortalGate` with `overflow: clip` (never `overflow: hidden` without gutter reservation) until the Gate exit fade finishes.
+4. **Always land at `y = 0` on Portal & Lab entry**:
+   - Intercept `Space` keydown (including OS key-repeat and during exit fade) on Gate & Portal so holding `Space` never scrolls the page underneath.
+   - Blur the active button and call `window.scrollTo({ top: 0, behavior: "auto" })` on entry and exit completion.
+5. **GPU-composited properties only**:
+   - Animate `transform`, `opacity`, `clip-path`, and `filter` (short-lived). Never animate `top`/`left`/`margin` on high-frequency frames except inside isolated absolute loaders.
+6. **Universal `prefers-reduced-motion` compliance**:
+   - Every animation component MUST detect `(prefers-reduced-motion: reduce)` and degrade immediately to crisp static reveals.
+
+---
+
+## 7. Motion & Animation Module Templates
+
+Reuse these verified, zero-surprise modules whenever building new pages (PoS, PBFT, Evaluation) or refining existing flows.
+
+### 7.1 Loopsii-Inspired Architectural Loader (`src/ui/components/ColdIntro.tsx`)
+- **When to use**: Initial cold load / browser refresh on root Portal route ONLY (never when returning from Portal via `← Gate`).
+- **Act 1 (`0.00s → 1.98s`)**: Electric Violet curtain (`#C4B5FD` light / `#5227FF` dark) → 4 corner dots fly in **simultaneously** (`0.10s`, `1.0s`, `power3.inOut`, zero stagger) → vertical (`0.50s`) & horizontal (`0.60s`) full-bleed `1px` lines scale from center → `1px` frame fades in (`1.10s`) → **only after dots settle (`1.14s`)**, center isometric cube emblem fades in (`opacity: 0 → 1`) and draws via `strokeDashoffset` (`0.74s` linear; prevents premature round-cap dots). No percentage counter.
+- **Act 2 (`0.00s → 1.65s`)**: Cube emblem reverse-erases (`0.47s`) → box morphs (`0.30s`, `0.80s`, `power3.inOut`) onto Gate's 3D cube slot → curtain slides upward `translate3d(0, -100%, 0)` (`0.60s`, `1.0s`, `power3.inOut`) → triggers `onRevealStart()` at `0.68s`.
+
+### 7.2 React Bits `<ShapeGrid />` (`src/ui/components/ShapeGrid.tsx`)
+- **When to use**: Interactive Gate backdrop behind the 3D particle cube.
+- **Template**:
+```tsx
+<ShapeGrid
+  shape="square"
+  direction="diagonal"
+  lineColor={isDark ? "#2a2734" : "rgba(29, 29, 31, 0.075)"}
+  hoverColor={isDark ? "#ffffff" : "#7c5cff"}
+  hoverFillColor={isDark ? "#ffffff" : "#a78bfa"}
+  fillOpacity={0.1}
+  cellSize={40}
+  speed={0.5 + charge * 1.3}
+  rainbow
+  excludePurple
+  trail={0.5}
+  glow={0.2 + charge * 0.32}
+  fade={0.7}
+  clickCascade
+  intro
+/>
+```
+- **Contract**: Always enable `excludePurple` (maps rainbow hues smoothly across `350° ↔ 210°`, excluding `215°–345°` indigo/violet/magenta) so background highlights never clash with the Electric Violet 3D cube and `HoldButton`.
+
+### 7.3 Vector `<StrokeText />` (`src/ui/components/StrokeText.tsx`)
+- **When to use**: Gate hero wordmark (`Consensus■Lab`). Plays **once** on reveal (`hoverRedraw={false}`).
+- **Template**:
+```tsx
+<StrokeText
+  size="hero"
+  strokeColor="#A78BFA"
+  strokeWidth={1.4}
+  drawDuration={1.6}
+  fillDelay={0.2}
+  stagger={0.05}
+  fontSize={128}
+  fontWeight={800}
+  letterSpacing={-4}
+  hoverRedraw={false}
+/>
+```
+- **Contract**: Offscreen canvas glyph measurement MUST use `"Archivo"` at matching `fontWeight={800}` so SVG outline and solid wipe fill align with `--font-brand`.
+
+### 7.4 Transitions.dev `<HoldButton />` (`src/ui/components/HoldButton.tsx`)
+- **When to use**: Primary Gate entry trigger (pointer hold, `Space` hold, or quick click `<220ms` skip).
+- **Template**:
+```tsx
+<HoldButton
+  doneLabel="Entered"
+  backgroundColor={isDark ? "#27272a" : "#ffffff"}
+  fillColor="#5227FF"
+  textColor={isDark ? "#f5f5f5" : "#1d1d1f"}
+  fillTextColor="#ffffff"
+  size="md"
+  radius={0}
+  fillDirection="right"
+  holdTime={1300}
+  releaseTime={200}
+  pressScale={0.97}
+  wave
+  waveAmplitude={6}
+  glow
+  resetAfter={0}
+  externalHolding={spaceHeld}
+  onProgress={handleProgress}
+  onQuickClick={triggerEnter}
+  onHold={triggerEnter}
+>
+  Hold to enter the lab
+</HoldButton>
+```
+- **Contract**: Centered label only (no `00%` text); mirrored light (`#ffffff` bg / `#1d1d1f` text) vs. dark (`#27272a` bg / `#f5f5f5` text) resting palette, flipping to `#ffffff` text inside the `#5227FF` liquid wave clip.
+
+### 7.5 React Bits `<AnimatedContent />` (`src/ui/components/AnimatedContent.tsx`, GSAP)
+- **When to use**: Unified entrance for Portal hero headline and the 3+1 module cards (and future Eval/PoS/PBFT section grids).
+- **Template**:
+```tsx
+<AnimatedContent
+  className="portal-triad"
+  active={revealed}
+  trigger="mount"
+  distance={64}
+  direction="vertical"
+  duration={0.85}
+  ease="power3.out"
+  initialOpacity={0}
+  scale={0.985}
+  blur={0}
+  delay={0.28}
+  stagger={0.09}
+>
+  {cards}
+</AnimatedContent>
+```
+- **Contract**: Always gate with `active={revealed}` so elements wait for parent transitions, and rely on `settle()` (`clearProps: "filter,transform"`) so CSS `:hover` lift works cleanly after landing.
+
+### 7.6 Transitions.dev `Streaming text` (`src/ui/components/StreamingText.tsx`)
+- **When to use**: Multi-sentence instructional body copy inside `OnboardingTour` (not on Portal headlines, which use `AnimatedContent`).
+- **Tokens**: `--stream-gap: 60ms`, `--stream-fade: 350ms`, `--stream-blur: 1px`, `--stream-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
+- **Template**:
+```tsx
+<StreamingText text={step.body} active={open} gapMs={45} />
+```
+
+### 7.7 Transitions.dev `Card resize` (`.t-resize` + `ResizeObserver`)
+- **When to use**: Any card or modal whose content height/width changes between steps (`OnboardingTour`, collapsible attack guides, dynamic inspectors).
+- **Tokens**: `--resize-dur: 300ms` (or `0.62s` on Tour cards), `--resize-ease: var(--ease-glide)`.
+- **Pattern**:
+  1. Outer container has `.t-resize` (`overflow: hidden; transition: width var(--resize-dur) var(--resize-ease), height var(--resize-dur) var(--resize-ease); will-change: width, height;`).
+  2. Inner wrapper (`.tour-card-inner`) holds padding and dynamic content.
+  3. Attach a `ResizeObserver` to the inner wrapper and write its `offsetHeight` to the outer container's inline `height` so step switches morph smoothly without snapping.
+
+### 7.8 Transitions.dev `Number pop-in` (`src/ui/components/NumberPopIn.tsx`)
+- **When to use**: Live numeric readouts (block heights `#004`, wallet balances, pending counts, speed slider readouts).
+- **Tokens**: `--digit-dur: 600ms`, `--digit-exit-dur: 155ms`, `--digit-enter-delay: 50ms`, `--digit-stagger: 40ms`, `--digit-distance: 0.52em`, `--digit-blur: max(0.067em, 0.171em - 2.1px)`, `--digit-start-scale: 0.7`, `--digit-peak: 1.03`.
+- **DOM Contract**:
+  - Unchanged leading characters get `data-same` (stay still).
+  - Changed characters render inside `.t-digit-slot` containing `.t-digit-old` (exits upward in `155ms`) and `.t-digit` (springs in with `1.03` overshoot over `600ms`).
+- **Template**:
+```tsx
+<NumberPopIn value={`#${String(height).padStart(3, "0")}`} />
+```
+
+### 7.9 Transitions.dev `Magnetic slider` (`src/ui/components/MagneticSlider.tsx`)
+- **When to use**: Discrete-stop continuous sliders (e.g. `0.5 / 1.0 / 1.5 BLK/S` speed control).
+- **Tokens**: `--mslider-snap: 420ms`, `--mslider-grab: 180ms`, `--mslider-grab-scale: 1.06`, `--mslider-h: 26px`, `--mslider-thumb: 22px`, `--mslider-snap-ease: cubic-bezier(0.34, 1.45, 0.64, 1)`.
+- **Contract**: Square `0px` track and thumb; 1:1 pointer tracking while grabbed (`is-grabbed`), spring snap + `clip-path` fill on release (`is-snapping`).
+
+### 7.10 FLIP Particle Intro Splash (`src/ui/components/IntroSplash.tsx`)
+- **When to use**: Entering PoW Lab (and optionally future protocol labs) to anchor focus on the brand wordmark.
+- **Zero-shift contract**:
+  1. Target `<h1>` MUST have `data-intro-target="wordmark"` and contain plain text `"Consensus"` + `<span className="wm-dot" />` + `"Lab"`.
+  2. Canvas particle sampling MUST use `800 ${box.fontPx}px "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` matching `--font-brand`.
+  3. Always re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so any route fade or layout settlement yields strictly `0px` landing error.
+
+### 7.11 Modal Card Pattern (`OnboardingTour` & `ReversalOverlay`)
+- **Look**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark), `cardEnter` (`0.46s–0.78s var(--ease-glide)`).
+- **Structure**: Top mono label + `×` dismiss → bold display title → concise 2-sentence explanation → optional compact mono stat strip → footer hint + primary/danger `TermButton`.
+
+---
+
+## 8. Copy, Accessibility & Pre-Execution Checklist
+
+### Copy Rules
+- Short, concrete, present tense. Explain what the protocol did, not how to click a button.
+- No marketing buzzwords, no course tags, no redundant card blurbs when a spec table already states the metrics.
+- All code, comments, UI copy, tests, docs, and commit messages MUST be in clean English.
+
+### Accessibility Rules
+- Every interactive control wraps a native semantic HTML element with visible `:focus-visible` outline (`2px solid var(--ink)`).
+- Never rely on colour alone: pair red/green/cyan with shape (`◆`, `■`, `□`, `▲`), dash pattern, or explicit text badge (`Final`, `Hidden`, `Orphan`, `Live`).
+
+### Do / Don't Quick Reference
+
+| Do | Don't |
+|---|---|
+| Use `Archivo 800` (`--font-brand`) on every `Consensus■Lab` wordmark | Mix `SF Pro` and `Archivo` across different pages' brand headers |
+| Keep `1640px` shell, `14px 16px` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
+| Use the 6-level type scale (`--text-hero` .. `--text-meta`, `>= 12.5px`) | Hard-code stray `10.5px`, `11px`, `13.5px`, or `16.5px` sizes |
+| Use the 3-tier border system (`2px` / `1.5px` / `1px`) with `0px` square corners | Mix rounded pills (`12px` / `999px`) or uniform heavy black boxes everywhere |
+| Cross-fade routes + fullscreen WebGL (`380ms` pure `opacity`) | Put `transform` on `.route-stage` or snap-unmount 3D scenes |
+| Use `AnimatedContent` for Portal entrances & modal cards for major events (`ReversalOverlay`) | Add noisy full-screen zooming text or duplicate marketing paragraphs |
+
+### Pre-Execution Verification Checklist
+Before committing any UI or motion change:
+1. Checked tokens against `docs/newdesign.md` (no stray font sizes, border radii, or off-palette colours).
+2. Verified top-left `Consensus■Lab` + header rule alignment across Portal, PoW, and preview routes.
+3. Tested both **Light** and **Dark** themes.
+4. Verified `pnpm typecheck`, `node --import tsx --test tests/*.test.ts` (60/60 pass), `pnpm build`, and 0 non-English characters in `src/`, `scripts/`, `tests/`, `docs/`.
