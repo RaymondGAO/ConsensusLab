@@ -12,13 +12,13 @@
 
 ConsensusLab blends the structural discipline of monochrome brutalism with the legibility, calm contrast, and tactile motion of a modern scientific instrument:
 
-- **Warm paper & deep ink.** Light mode uses `#f3f1ec` / `#0b0b0b`; dark mode uses `#0c0c0c` / `#f1efea`. Never introduce cool SaaS grey (`#f2f2f7`) as a base surface.
+- **Warm paper & refined graphite.** Light mode uses warm paper `#f3f1ec` / `#0b0b0b`; dark mode uses warm graphite `#1a1a1c` / `#f1efea` (with uniform +3%–4% lightness steps across surface tiers instead of harsh near-black). Never introduce cool SaaS grey (`#f2f2f7`) as a base surface.
 - **Global square geometry.** Every panel, button, slider, switch, badge, tour spotlight, and modal uses `border-radius: 0`.
-- **Disciplined semantic colour.**
-  - **Signal Red** (`#e10600` / `#ff3b30`) is strictly reserved for the adversary: Miner 3, secret chain, double-spend reversal, slashing, and ≥51% attack controls.
-  - **Muted Honest Green** (`#2d6a4f` / `#40916c`) is reserved for finalized blocks, `Live` badges, and PoS module accents.
-  - **Cyan-Teal** (`#0e7490` / `#22d3ee`) is reserved for the PBFT module accent.
-  - **Electric Violet** (`#5227FF` / `#A78BFA`) is reserved for the architectural loader, Gate `StrokeText` / `HoldButton`, 3D particle centerpiece, and `04 Evaluation` highlights.
+- **Systematic fixed-Hue semantic colour.** Every accent keeps a constant Hue across Light and Dark modes, lifting lightness by a uniform `+18%–22%` in Dark mode for balanced contrast on graphite:
+  - **Electric Violet (`H ≈ 256°`)** (`#5227ff` / `#a78bfa`) — system entry loader, Gate `StrokeText` / `HoldButton`, 3D particle centerpiece, guided Run accents, and `04 Evaluation`.
+  - **Signal Red (`H ≈ 3°`)** (`#d9261c` / `#ff5a52`) — strictly reserved for the adversary: Miner 3, secret chain, double-spend reversal, slashing, and ≥51% attack controls.
+  - **Honest Green (`H ≈ 154°`)** (`#2d6a4f` / `#52b788`) — finalized blocks, `Live` badges, and PoS module accents.
+  - **Cyan-Teal (`H ≈ 193°`)** (`#0e7490` / `#22b8dc`) — PBFT module accent.
 - **3-tier border hierarchy.** Outer structural frames (`2px`), interactive controls (`1.5px`), and inner hairline dividers (`1px`) create clear depth without heavy visual noise.
 - **Natural sentence case & zero AI-filler copy.** Every visible sentence must convey concrete mechanism or state; avoid generic marketing prose or repetitive card descriptions.
 - **Honest visuals.** Every block hash, Merkle root, balance, orphan count, and attack metric reflects live deterministic engine state.
@@ -27,23 +27,23 @@ ConsensusLab blends the structural discipline of monochrome brutalism with the l
 
 ## 2. Design Tokens
 
-### 2.1 Colour Palette
+### 2.1 Colour Palette (Fixed-Hue Light ↔ Dark Mapping)
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--paper` | `#f3f1ec` | `#0c0c0c` | Page background |
-| `--paper-2` | `#e8e5de` | `#171717` | Inset tracks, hover fills |
-| `--surface` | `rgba(247, 245, 240, 0.80)` | `rgba(18, 18, 18, 0.80)` | **Tier A** primary glass panels & Portal cards (`0.80` + `blur(8px)`) |
-| `--surface-2` | `rgba(232, 229, 222, 0.88)` | `rgba(28, 28, 28, 0.88)` | **Tier B** nested sub-cards, wallet tiles, stat boxes (`0.88`) |
-| `--surface-solid` | `#faf8f4` | `#1a1a1a` | **Tier C** solid modals, buttons, block cards, knobs (`1.00`) |
-| `--surface-canvas` | `rgba(243, 241, 236, 0.42)` | `rgba(12, 12, 12, 0.42)` | Chain canvas backing (`0.42`) |
+| `--paper` | `#f3f1ec` | `#1a1a1c` | Page background (warm paper ↔ warm graphite) |
+| `--paper-2` | `#e8e5de` | `#232326` | Inset tracks, hover fills |
+| `--surface` | `rgba(247, 245, 240, 0.80)` | `rgba(31, 31, 35, 0.80)` | **Tier A** primary glass panels & Portal cards (`0.80` + `blur(8px)`) |
+| `--surface-2` | `rgba(232, 229, 222, 0.88)` | `rgba(40, 40, 45, 0.88)` | **Tier B** nested sub-cards, wallet tiles, stat boxes (`0.88`) |
+| `--surface-solid` | `#faf8f4` | `#28282d` | **Tier C** solid modals, buttons, block cards, knobs (`1.00`) |
+| `--surface-canvas` | `rgba(243, 241, 236, 0.42)` | `rgba(26, 26, 28, 0.42)` | Chain canvas backing (`0.42`) |
 | `--ink` | `#0b0b0b` | `#f1efea` | Primary text, solid badges, honest miners |
-| `--ink-2` | `#5c5a56` | `#9b978f` | Secondary text, labels, hints |
-| `--ink-3` | `#a6a29a` | `#57544f` | Disabled text, orphan outlines |
-| `--red` / `--red-soft` | `#e10600` / `9%` | `#ff3b30` / `14%` | Adversary / reversal only |
-| `--green` / `--green-soft` | `#2d6a4f` / `11%` | `#40916c` / `16%` | Finalized state / Live / PoS |
-| `--cyan` / `--cyan-soft` | `#0e7490` / `11%` | `#22d3ee` / `14%` | PBFT module accent |
-| Electric Violet (entry) | `#5227FF` / `#C4B5FD` | `#5227FF` / `#A78BFA` | Loader curtain, Gate `HoldButton`, 3D cube, Eval |
+| `--ink-2` | `#5c5a56` | `#a09c94` | Secondary text, labels, hints |
+| `--ink-3` | `#a6a29a` | `#625f59` | Disabled text, orphan outlines |
+| `--violet` / `--violet-soft` | `#5227ff` / `9%` | `#a78bfa` / `16%` | `H ≈ 256°` — System accent, Eval, 3D cube, guided CTA |
+| `--red` / `--red-soft` | `#d9261c` / `9%` | `#ff5a52` / `15%` | `H ≈ 3°` — Adversary / PoW attack / reversal only |
+| `--green` / `--green-soft` | `#2d6a4f` / `11%` | `#52b788` / `16%` | `H ≈ 154°` — Finalized state / Live / PoS |
+| `--cyan` / `--cyan-soft` | `#0e7490` / `11%` | `#22b8dc` / `15%` | `H ≈ 193°` — PBFT module accent |
 
 **Miner distinction (`--m0..--m3`)**: Honest miners (`0, 1, 2`) all use full `--ink` differentiated purely by geometric mark (`■ □ ▲`); the attacker (`3`) uses `--red` + `◆`. Never dim honest miners to low-contrast grey.
 
@@ -89,8 +89,8 @@ All text across Gate, Portal, PoW, and partner modules MUST use these font famil
 
 These invariants MUST hold across **Portal**, **PoW**, **PoS**, **PBFT**, and **Evaluation** so switching pages feels like one unified instrument:
 
-1. **Pixel-identical top-left brand, generous side breathing room & full-width horizontal rule**:
-   - Every outer shell (`.portal-shell`, `.app`) uses `max-width: 1360px; margin: 0 auto; padding: 14px clamp(28px, 4vw, 56px) 36px;` (Portal uses `18px` bottom padding to fit one desktop viewport; mobile `<= 720px` uses `14px 18px 28px`).
+1. **Pixel-identical top-left brand, balanced side margins & full-width horizontal rule**:
+   - Every outer shell (`.portal-shell`, `.app`) uses `max-width: 1440px; margin: 0 auto; padding: 14px clamp(22px, 3.2vw, 44px) 36px;` (Portal uses `18px` bottom padding to fit one desktop viewport; mobile `<= 720px` uses `14px 18px 28px`).
    - Every top header (`.portal-header`, `.masthead`) uses `padding-bottom: 14px; margin-bottom: 18px; border-bottom: var(--rule);` (`2px` full-width ink rule).
    - Every top-left `Consensus■Lab` wordmark uses `font-family: var(--font-brand); font-weight: 800; font-size: var(--text-brand); letter-spacing: -0.025em; line-height: 1;` with one upright square `.wm-dot` (`0.19em × 0.19em`, `background: var(--red)`).
    - **Result**: Every page shares generous horizontal margins over the architectural grid, and the top-left title and header rule sit at the exact same coordinates across Portal, PoW, PoS, PBFT, and Eval.
@@ -357,9 +357,9 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 
 ### 7.12 Cross-Protocol Evaluation Lab & Custom SVG Charts (`EvalLab.tsx`, `EvalCharts.tsx`, `benchWorker.ts`)
 - **Standby entry & Spotlight OnboardingTour**: Opens in a clean standby state (never auto-runs on mount) and launches the shared `OnboardingTour` component with Eval's 8-step tour (`steps={EVAL_TOUR_STEPS}`), preserving 100% motion parity with PoW Lab (`52px` rising `cardEnter`, `<StreamingText />`, `.t-resize`, `180ms` zero-lag Skip).
-- **Explicit manual execution (`Run All` vs `Run Compare`) & Guided CTA**: Changing `Seeds` in `01 Controls` or `Latency / Nodes / Tx Rate` in `02 Cross-Protocol Comparison` never auto-triggers a run; instead, pending changes highlight `▶ Run All` or `▶ Run Compare` with `.tbtn.is-guided` (Electric Violet pulse + subtle diagonal sheen). A warm reusable Web Worker runs off-thread with `<CallChip />` telemetry (see `7.13`).
-- **Seed tiers & fixed-width controls**: Browser selector offers `3 / 10 / 20 / 50` seeds (`20` matches `pnpm bench` report baseline; CLI remains uncapped); `↓ Export CSV` uses a fixed width so toolbar geometry never shifts.
-- **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`), `▶ Run Compare`, `↺ Reset`, and automatic baseline-delta indicators.
+- **Single-row `01 Benchmark Controls` & manual execution (`Run All` vs `Run Compare`)**: `01` aligns title, `▶ Run All`, `Seeds (3/10/20/50)`, and `<CallChip />` on one horizontal row. Changing `Seeds` or `02` environment controls never auto-triggers a run; pending changes highlight `▶ Run All` or `▶ Run Compare` with restrained `.tbtn.is-guided` (monochrome ink fill + `--violet` border + soft pulse ring). A warm reusable Web Worker runs off-thread and self-calibrates `ms/seed` for `<CallChip />`'s `expectedMs`.
+- **Consolidated `06 Raw Data` export**: All CSV / full `.zip` exports live in `06 Reproducibility & Raw CSV Data`. The single-dataset `↓ Download <name>.csv` button smoothly morphs width (`ResizeObserver` + `300ms` glide) while `<NumberPopIn />` animates the protocol characters.
+- **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`), `▶ Run Compare`, `↺ Reset`, `Baseline` / `vs Baseline` status, and automatic baseline-delta indicators.
 - **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
 
 ### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`, `src/ui/components/CallChip.css`)
@@ -385,7 +385,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 | Do | Don't |
 |---|---|
 | Use `Geist` (`400–800`) + `IBM Plex Mono` (`400–700`) offline across all pages & canvases | Rely on OS-divergent `SF Pro` / `Segoe UI` or mix mismatched brand fonts across routes |
-| Keep `1360px` shell, `14px clamp(28px, 4vw, 56px)` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
+| Keep `1440px` shell, `14px clamp(22px, 3.2vw, 44px)` padding, and `2px` header rule identical on every route | Shift top-left wordmark position or header rule thickness between pages |
 | Use the 6-level type scale (`--text-hero` .. `--text-meta`, `>= 12.5px`) | Hard-code stray `10.5px`, `11px`, `13.5px`, or `16.5px` sizes |
 | Use the 3-tier border system (`2px` / `1.5px` / `1px`) with `0px` square corners | Mix rounded pills (`12px` / `999px`) or uniform heavy black boxes everywhere |
 | Cross-fade routes + fullscreen WebGL (`380ms` pure `opacity`) | Put `transform` on `.route-stage` or snap-unmount 3D scenes |

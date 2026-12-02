@@ -20,16 +20,18 @@
   --border-strong: rgba(11, 11, 11, 0.88);
   --rule: 2px solid var(--border-strong);
   --rule-ctrl: 1.5px solid var(--border-mid);
+  --violet: #5227ff;
+  --violet-soft: rgba(82, 39, 255, 0.09);
   --green: #2d6a4f;
   --green-soft: rgba(45, 106, 79, 0.11);
   --cyan: #0e7490;
   --cyan-soft: rgba(14, 116, 144, 0.11);
-  --red: #e10600;
-  --red-soft: rgba(225, 6, 0, 0.09);
+  --red: #d9261c;
+  --red-soft: rgba(217, 38, 28, 0.09);
   --m0: #0b0b0b;
   --m1: #0b0b0b;
   --m2: #0b0b0b;
-  --m3: #e10600;
+  --m3: #d9261c;
   --is-dark: 0;
 
   --radius: 0px;
@@ -87,35 +89,37 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #0c0c0c;
-  --paper-2: #171717;
-  --surface: rgba(18, 18, 18, 0.80);
-  --surface-canvas: rgba(12, 12, 12, 0.42);
-  --surface-solid: #1a1a1a;
-  --surface-2: rgba(28, 28, 28, 0.88);
+  --paper: #1a1a1c;
+  --paper-2: #232326;
+  --surface: rgba(31, 31, 35, 0.80);
+  --surface-canvas: rgba(26, 26, 28, 0.42);
+  --surface-solid: #28282d;
+  --surface-2: rgba(40, 40, 45, 0.88);
   --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --ink: #f1efea;
-  --ink-2: #9b978f;
-  --ink-3: #57544f;
-  --border: rgba(241, 239, 234, 0.20);
-  --border-mid: rgba(241, 239, 234, 0.44);
-  --border-strong: rgba(241, 239, 234, 0.72);
-  --green: #40916c;
-  --green-soft: rgba(64, 145, 108, 0.16);
-  --cyan: #22d3ee;
-  --cyan-soft: rgba(34, 211, 238, 0.14);
-  --red: #ff3b30;
-  --red-soft: rgba(255, 59, 48, 0.14);
+  --ink-2: #a09c94;
+  --ink-3: #625f59;
+  --border: rgba(241, 239, 234, 0.18);
+  --border-mid: rgba(241, 239, 234, 0.40);
+  --border-strong: rgba(241, 239, 234, 0.68);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167, 139, 250, 0.16);
+  --green: #52b788;
+  --green-soft: rgba(82, 183, 136, 0.16);
+  --cyan: #22b8dc;
+  --cyan-soft: rgba(34, 184, 220, 0.15);
+  --red: #ff5a52;
+  --red-soft: rgba(255, 90, 82, 0.15);
   --m0: #f1efea;
   --m1: #f1efea;
   --m2: #f1efea;
-  --m3: #ff3b30;
+  --m3: #ff5a52;
   --is-dark: 1;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 18px rgba(0, 0, 0, 0.28);
-  --shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.38), 3px 3px 0 rgba(241, 239, 234, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.34), 3px 3px 0 rgba(241, 239, 234, 0.12);
   --shadow-btn: 2px 2px 0 rgba(241, 239, 234, 0.12);
-  --mslider-track: #262626;
+  --mslider-track: #2b2b30;
   --mslider-fill: #f1efea;
 }
 
@@ -190,9 +194,9 @@ h3 {
 .app {
   position: relative;
   z-index: 1;
-  max-width: 1360px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 14px clamp(28px, 4vw, 56px) 36px;
+  padding: 14px clamp(22px, 3.2vw, 44px) 36px;
   transition: opacity 0.45s var(--ease);
 }
 .app.intro-hidden {
@@ -2350,9 +2354,9 @@ h3 {
 }
 :root[data-theme="dark"] .portal-gate-glow {
   background:
-    radial-gradient(300px 250px at 50% 54%, rgba(12, 12, 12, 0.74), rgba(12, 12, 12, 0.28) 58%, transparent 82%),
+    radial-gradient(300px 250px at 50% 54%, rgba(26, 26, 28, 0.74), rgba(26, 26, 28, 0.28) 58%, transparent 82%),
     radial-gradient(660px 420px at 50% 52%, rgba(167, 139, 250, 0.16), transparent 70%),
-    radial-gradient(500px 340px at 50% 54%, rgba(82, 39, 255, 0.16), transparent 75%);
+    radial-gradient(500px 340px at 50% 54%, rgba(82, 39, 255, 0.14), transparent 75%);
 }
 .portal-gate-top,
 .portal-gate-header,
@@ -2467,9 +2471,9 @@ h3 {
 .portal-shell {
   position: relative;
   z-index: 1;
-  max-width: 1360px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 14px clamp(28px, 4vw, 56px) 18px;
+  padding: 14px clamp(22px, 3.2vw, 44px) 18px;
   transition: opacity 0.42s var(--ease);
 }
 .portal-shell.is-masked {
@@ -2804,17 +2808,34 @@ h3 {
   z-index: 1;
 }
 .eval-controls {
-  padding-bottom: 14px;
+  padding: 11px 18px;
 }
-.eval-controls .shead {
+.eval-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 22px;
+  flex-wrap: wrap;
+}
+.eval-controls-title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: var(--text-section);
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.eval-controls-mid {
+  display: flex;
+  align-items: center;
+  gap: 12px 22px;
   flex-wrap: wrap;
 }
 .eval-call-chip .call-chip__arg {
   min-width: 10ch;
   text-align: left;
-}
-.eval-export-btn {
-  min-width: 148px;
 }
 .eval-readout-seeds {
   min-width: 2.2ch;
@@ -2824,28 +2845,44 @@ h3 {
   text-align: center;
 }
 
-/* Guided Run CTA pulse when pending parameter changes await execution */
+/* Smooth width morphing download button (Card resize + NumberPopIn) */
+.eval-dl-btn {
+  overflow: hidden;
+  transition:
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.14s var(--ease),
+    box-shadow 0.14s var(--ease),
+    background 0.14s var(--ease),
+    border-color 0.14s var(--ease);
+}
+.eval-dl-btn .tbtn-label {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.eval-dl-measure {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  font: 500 13px/1 var(--sans);
+  white-space: nowrap;
+}
+
+/* Restrained guided Run CTA: keeps monochrome ink fill, adds subtle violet border + pulse */
 .tbtn.is-guided {
   position: relative;
   overflow: hidden;
-  border-color: #5227ff;
-  background: #5227ff;
-  color: #ffffff;
-  animation: evalGuidePulse 1.9s var(--ease) infinite;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--violet);
+  animation: evalGuidePulse 2.1s var(--ease) infinite;
 }
 .tbtn.is-guided:hover:not(:disabled) {
-  background: #4318e8;
-  border-color: #4318e8;
-  opacity: 1;
-}
-:root[data-theme="dark"] .tbtn.is-guided {
-  border-color: #a78bfa;
-  background: #6d28d9;
-  color: #ffffff;
-}
-:root[data-theme="dark"] .tbtn.is-guided:hover:not(:disabled) {
-  background: #7c3aed;
-  border-color: #c4b5fd;
+  background: var(--ink);
+  border-color: var(--violet);
+  opacity: 0.9;
 }
 .tbtn.is-guided::after {
   content: "";
@@ -2853,21 +2890,33 @@ h3 {
   inset: 0;
   background: linear-gradient(
     110deg,
-    transparent 24%,
-    rgba(255, 255, 255, 0.28) 50%,
-    transparent 76%
+    transparent 28%,
+    rgba(167, 139, 250, 0.26) 50%,
+    transparent 72%
   );
   transform: translateX(-130%);
-  animation: evalGuideSheen 2.2s var(--ease) infinite;
+  animation: evalGuideSheen 2.4s var(--ease) infinite;
   pointer-events: none;
 }
 @keyframes evalGuidePulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(82, 39, 255, 0.42), var(--shadow-btn);
+    box-shadow: 0 0 0 0 rgba(82, 39, 255, 0.32), var(--shadow-btn);
   }
   55% {
-    box-shadow: 0 0 0 6px rgba(82, 39, 255, 0), var(--shadow-btn);
+    box-shadow: 0 0 0 5px rgba(82, 39, 255, 0), var(--shadow-btn);
+  }
+}
+:root[data-theme="dark"] .tbtn.is-guided {
+  animation-name: evalGuidePulseDark;
+}
+@keyframes evalGuidePulseDark {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.38), var(--shadow-btn);
+  }
+  55% {
+    box-shadow: 0 0 0 5px rgba(167, 139, 250, 0), var(--shadow-btn);
   }
 }
 @keyframes evalGuideSheen {
@@ -2886,6 +2935,9 @@ h3 {
   }
   .tbtn.is-guided::after {
     display: none;
+  }
+  .eval-dl-btn {
+    transition: none;
   }
 }
 .eval-tooltip-trigger {

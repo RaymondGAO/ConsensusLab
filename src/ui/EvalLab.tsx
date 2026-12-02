@@ -13,7 +13,7 @@
  * All benchmarks run off-thread in a Web Worker with live execution telemetry
  * displayed in a React Bits <CallChip /> in 01 Controls.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   COMPARE_BASELINE,
   rowsToCsv,
@@ -41,6 +41,7 @@ import {
   PowLatencyChart,
 } from "./eval/EvalCharts";
 import type { BenchWorkerMessage, BenchWorkerRequest } from "./eval/benchWorker";
+import { downloadZip, type ZipEntry } from "./eval/zipCsv";
 
 type RawTab = "compare" | "pow" | "pos" | "pbft";
 
@@ -62,14 +63,14 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Benchmark Controls & Seeds",
-    body: "Click Run All to execute the shared-environment comparison plus all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT). Choose 3 Seeds for a fast interactive check, or raise to 20 or 50 Seeds and click Run All to smooth Monte Carlo variance before exporting CSV tables.",
+    body: "Click Run All to execute the shared-environment comparison plus all 20 deterministic scenarios (7 PoW + 6 PoS + 7 PBFT). Choose 3 Seeds for a quick check or raise to 20 / 50 Seeds; raw CSVs and a full ZIP export live in 06 Raw Data at the bottom.",
   },
   {
     id: "eval-env",
     target: "eval-env",
     section: "02 · Shared Environment",
     title: "Cross-Protocol Sandbox",
-    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). After picking your parameters, click Run Compare to re-run only the comparison and view percentage deltas against the report baseline.",
+    body: "Tune the three network conditions shared by all three protocols: Latency (15–120ms), Nodes (N = 4, 7, or 10), and Tx Rate (5–25 tx/s). After picking your parameters, click Run Compare to re-run only the comparison and inspect percentage deltas against Baseline.",
   },
   {
     id: "eval-compare",
@@ -107,8 +108,8 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     body: "The lab starts in standby so you can explore at your own pace. Here is the best sequence to inspect the full evaluation suite:",
     checklist: [
       "Click Run All in 01 Controls to compute the comparison and all 20 scenarios (7 PoW + 6 PoS + 7 PBFT).",
-      "In 02 Comparison, adjust Latency, Nodes, or Tx Rate, then click Run Compare to inspect baseline deltas.",
-      "Switch to 20 Seeds and click Run All for report-grade curves, then click Export CSV or open 06 Raw Data.",
+      "In 02 Comparison, adjust Latency, Nodes, or Tx Rate, then click Run Compare to inspect deltas vs Baseline.",
+      "Switch to 20 Seeds and click Run All for report-grade curves, then open 06 Raw Data to download CSVs or the full ZIP.",
     ],
   },
 ];
@@ -152,6 +153,24 @@ const RAW_TABS: { value: RawTab; label: string }[] = [
   { value: "pos", label: "pos.csv" },
   { value: "pbft", label: "pbft.csv" },
 ];
+
+function readStoredRate(key: string, fallback: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 10 ? n : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredRate(key: string, value: number): void {
+  try {
+    window.localStorage.setItem(key, String(Math.round(value)));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function downloadText(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
@@ -199,12 +218,13 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [chipRunKey, setChipRunKey] = useState(0);
   const [chipName, setChipName] = useState("bench");
   const [chipArg, setChipArg] = useState("--seeds 3");
-  const [chipExpectedMs, setChipExpectedMs] = useState(1500);
+  const [chipExpectedMs, setChipExpectedMs] = useState(2850);
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
   const [completedSeeds, setCompletedSeeds] = useState<number>(0);
 
   const [rawTab, setRawTab] = useState<RawTab>("compare");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [dlBtnWidth, setDlBtnWidth] = useState<number | null>(null);
 
   // Open Spotlight OnboardingTour on entry (matching PowLab, without auto-running benchmarks).
   const [tourOpen, setTourOpen] = useState(true);
@@ -212,9 +232,14 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const [suppressMiniBar, setSuppressMiniBar] = useState(false);
 
   const controlsRef = useRef<HTMLElement>(null);
+  const dlMeasureRef = useRef<HTMLSpanElement>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerBusyRef = useRef(false);
   const runIdRef = useRef(0);
+  const rateRef = useRef({
+    full: readStoredRate("consensuslab.eval.rate.full", 950),
+    compare: readStoredRate("consensuslab.eval.rate.compare", 140),
+  });
   const lastRunRef = useRef<{ mode: "full" | "compare-only"; seeds: number; opts: CompareOptions }>({
     mode: "full",
     seeds: 3,
@@ -273,8 +298,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
       );
       setChipExpectedMs(
         mode === "compare-only"
-          ? Math.max(450, Math.round(nSeeds * 140))
-          : Math.max(1200, Math.round(nSeeds * 450)),
+          ? Math.max(380, Math.round(nSeeds * rateRef.current.compare * 1.05))
+          : Math.max(1200, Math.round(nSeeds * rateRef.current.full * 1.05)),
       );
       setChipStatus("running");
       setChipRunKey(nextRunId);
@@ -303,6 +328,19 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             if (msg.pos) setPosRows(msg.pos);
             if (msg.pbft) setPbftRows(msg.pbft);
             setCompletedSeeds(nSeeds);
+          }
+          // Calibrate ms/seed from real CPU runtime so future CallChip wipes track accurately
+          if (msg.elapsedMs > 40 && nSeeds > 0) {
+            const measured = msg.elapsedMs / nSeeds;
+            if (msg.mode === "compare-only") {
+              const next = Math.max(30, Math.min(1800, rateRef.current.compare * 0.3 + measured * 0.7));
+              rateRef.current.compare = next;
+              writeStoredRate("consensuslab.eval.rate.compare", next);
+            } else {
+              const next = Math.max(120, Math.min(4500, rateRef.current.full * 0.3 + measured * 0.7));
+              rateRef.current.full = next;
+              writeStoredRate("consensuslab.eval.rate.full", next);
+            }
           }
           setLastElapsedMs(msg.elapsedMs);
           setChipStatus("done");
@@ -421,8 +459,36 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
   const exportCurrentCsv = () => {
     const content = activeCsv || rowsToCsv(compareRows);
     if (!content) return;
-    downloadText(`consensuslab-bench-${rawTab}-${seeds}seeds.csv`, content);
+    downloadText(`consensuslab-bench-${rawTab}-${completedSeeds || seeds}seeds.csv`, content);
   };
+
+  const exportAllZip = () => {
+    const entries: ZipEntry[] = [];
+    const add = (name: string, csv: string) => {
+      if (csv) entries.push({ name, content: csv });
+    };
+    add("compare.csv", rowsToCsv(compareRows));
+    add("pow.csv", rowsToCsv(powRows));
+    add("pos.csv", rowsToCsv(posRows));
+    add("pbft.csv", rowsToCsv(pbftRows));
+    if (entries.length === 0) return;
+    downloadZip(`consensuslab-bench-${completedSeeds || seeds}seeds.zip`, entries);
+  };
+
+  // Smoothly animate the 06 Download button width when switching dataset names
+  useLayoutEffect(() => {
+    const el = dlMeasureRef.current;
+    if (!el) return;
+    const measure = () => {
+      const textW = el.getBoundingClientRect().width;
+      if (textW > 0) setDlBtnWidth(Math.ceil(textW) + 30);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rawTab]);
 
   const copyText = (key: string, text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -495,9 +561,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
             ▶ Run All
           </TermButton>
         )}
-        <TermButton onClick={exportCurrentCsv} disabled={!compareRows.length}>
-          ↓ Export CSV
-        </TermButton>
         <span className="mini-divider" aria-hidden />
         <span className="mini-stat eval-mini-stat mono">
           {running ? "Running…" : `${seeds} seeds`}
@@ -564,43 +627,22 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
           </div>
         </header>
 
-        {/* 01 Benchmark Controls */}
+        {/* 01 Benchmark Controls — compact single-row bar */}
         <section
           ref={controlsRef}
           className="panel controls eval-controls"
           aria-labelledby="eval-ctrl-title"
           data-tour="eval-controls"
         >
-          <SectionHead
-            n="01"
-            title="Benchmark Controls"
-            id="eval-ctrl-title"
-            meta={
-              <CallChip
-                className="eval-call-chip"
-                icon="terminal"
-                name={chipName}
-                argument={chipArg}
-                status={chipStatus}
-                runKey={chipRunKey}
-                expectedMs={chipExpectedMs}
-                size={34}
-                radius={0}
-                color="var(--ink)"
-                surfaceColor={isDark ? "#27272a" : "var(--surface-2)"}
-                progressColor="currentColor"
-                progressOpacity={0.08}
-                doneColor="#22c55e"
-                errorColor="#ef4444"
-                washOpacity={0.14}
-                shake={6}
-                showTimer
-                onRetry={retryLastRun}
-              />
-            }
-          />
-          <div className="controls-bar">
-            <div className="control-group" role="toolbar" aria-label="Benchmark actions">
+          <div className="eval-controls-row">
+            <h2 id="eval-ctrl-title" className="eval-controls-title">
+              <span className="shead-badge mono" aria-hidden>
+                01
+              </span>
+              <span>Benchmark Controls</span>
+            </h2>
+
+            <div className="eval-controls-mid" role="toolbar" aria-label="Benchmark actions">
               {running ? (
                 <TermButton variant="danger" onClick={stopWorker}>
                   ■ Stop
@@ -614,18 +656,6 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                   ▶ Run All
                 </TermButton>
               )}
-              <TermButton
-                className="eval-export-btn"
-                onClick={exportCurrentCsv}
-                disabled={!compareRows.length}
-              >
-                ↓ Export CSV
-              </TermButton>
-            </div>
-
-            <div className="controls-divider" aria-hidden />
-
-            <div className="controls-settings">
               <TermSelect
                 label="Seeds"
                 options={SEED_OPTIONS}
@@ -633,6 +663,28 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 onChange={handleSeedsChange}
               />
             </div>
+
+            <CallChip
+              className="eval-call-chip"
+              icon="terminal"
+              name={chipName}
+              argument={chipArg}
+              status={chipStatus}
+              runKey={chipRunKey}
+              expectedMs={chipExpectedMs}
+              size={34}
+              radius={0}
+              color="var(--ink)"
+              surfaceColor={isDark ? "#28282d" : "var(--surface-2)"}
+              progressColor="currentColor"
+              progressOpacity={0.08}
+              doneColor="#22c55e"
+              errorColor="#ef4444"
+              washOpacity={0.14}
+              shake={6}
+              showTimer
+              onRetry={retryLastRun}
+            />
           </div>
         </section>
 
@@ -659,8 +711,8 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
                 compareUpdating
                   ? "Updating comparison…"
                   : isBaseline
-                    ? `Report Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
-                    : `Custom Sandbox · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                    ? `Baseline · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
+                    : `Custom · ${latencyMs}ms · N=${nodeCount} · ${txLambda} tx/s`
               }
             />
 
@@ -688,7 +740,7 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               </div>
               <div className="eval-env-actions">
                 <span className={`eval-mode-badge mono ${isBaseline ? "" : "is-custom"}`}>
-                  {compareUpdating ? "Updating…" : compareDirty ? "Pending Run" : isBaseline ? "Report Baseline" : "Custom vs Baseline"}
+                  {compareUpdating ? "Updating…" : compareDirty ? "Pending Run" : isBaseline ? "Baseline" : "vs Baseline"}
                 </span>
                 <TermButton
                   variant="primary"
@@ -969,8 +1021,21 @@ export function EvalLab({ theme, onToggleTheme, onNavigate }: Props) {
               <TermButton variant="ghost" onClick={() => copyText("csv", activeCsv)} disabled={!activeCsv}>
                 {copiedKey === "csv" ? "Copied ✓" : "Copy CSV"}
               </TermButton>
-              <TermButton onClick={exportCurrentCsv} disabled={!activeCsv}>
+              <span ref={dlMeasureRef} className="eval-dl-measure" aria-hidden>
                 ↓ Download {rawTab}.csv
+              </span>
+              <TermButton
+                className="eval-dl-btn"
+                style={dlBtnWidth ? { width: `${dlBtnWidth}px` } : undefined}
+                onClick={exportCurrentCsv}
+                disabled={!activeCsv}
+              >
+                ↓ Download&nbsp;
+                <NumberPopIn value={rawTab} />
+                .csv
+              </TermButton>
+              <TermButton onClick={exportAllZip} disabled={!compareRows.length}>
+                ↓ Export All (.zip)
               </TermButton>
             </div>
           </div>
