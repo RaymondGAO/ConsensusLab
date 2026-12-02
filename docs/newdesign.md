@@ -33,10 +33,10 @@ ConsensusLab blends the structural discipline of monochrome brutalism with the l
 |---|---|---|---|
 | `--paper` | `#f3f1ec` | `#0c0c0c` | Page background |
 | `--paper-2` | `#e8e5de` | `#171717` | Inset tracks, hover fills |
-| `--surface` | `rgba(247, 245, 240, 0.58)` | `rgba(22, 22, 22, 0.62)` | Translucent glass panels (`blur(4px)`) |
-| `--surface-canvas` | `rgba(243, 241, 236, 0.34)` | `rgba(12, 12, 12, 0.36)` | Chain canvas backing |
-| `--surface-solid` | `#faf8f4` | `#1a1a1a` | Solid buttons, modals, block cards, knobs |
-| `--surface-2` | `rgba(232, 229, 222, 0.68)` | `rgba(34, 34, 34, 0.72)` | Subtle sub-cards, wallet tiles, stat boxes |
+| `--surface` | `rgba(247, 245, 240, 0.80)` | `rgba(18, 18, 18, 0.80)` | **Tier A** primary glass panels & Portal cards (`0.80` + `blur(8px)`) |
+| `--surface-2` | `rgba(232, 229, 222, 0.88)` | `rgba(28, 28, 28, 0.88)` | **Tier B** nested sub-cards, wallet tiles, stat boxes (`0.88`) |
+| `--surface-solid` | `#faf8f4` | `#1a1a1a` | **Tier C** solid modals, buttons, block cards, knobs (`1.00`) |
+| `--surface-canvas` | `rgba(243, 241, 236, 0.42)` | `rgba(12, 12, 12, 0.42)` | Chain canvas backing (`0.42`) |
 | `--ink` | `#0b0b0b` | `#f1efea` | Primary text, solid badges, honest miners |
 | `--ink-2` | `#5c5a56` | `#9b978f` | Secondary text, labels, hints |
 | `--ink-3` | `#a6a29a` | `#57544f` | Disabled text, orphan outlines |
@@ -59,7 +59,7 @@ ConsensusLab blends the structural discipline of monochrome brutalism with the l
 - `--shadow`: subtle ambient lift on panels (`0 1px 2px ... , 0 4px 14px ...`).
 - `--shadow-btn`: crisp `2px 2px 0` hard offset on interactive buttons.
 - `--shadow-lift`: `3px 3px 0` sharp offset + soft depth on floating overlays (`BlockCard`, `MiniBar`, hovered Portal cards).
-- Glass blur: `4px` on `.panel`, `14px` on floating `.mini-bar`.
+- **Unified Surface Opacity & Blur Standard (Light = Dark)**: Every surface tier MUST share identical alpha values in Light and Dark themes (`0.80` + `blur(8px)` for primary `.panel`/cards, `0.88` for nested `--surface-2`, `1.00` for solid modals/controls, `0.42` for canvas backing, `blur(14px)` for floating `.mini-bar`) so Dark mode never looks foggy or mismatched.
 
 ### 2.3 Unified Typography & 6-Level Type Scale
 
@@ -141,12 +141,12 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 - **Strict 0ms hard anchor lock (zero scroll lag, zero overlap)**:
   - Smooth exponential position/scale glide (`k = 5.2`) is allowed **ONLY** while `flightActive === true` (Gate ↔ Portal spatial transition).
   - Once settled (`flightActive === false`), `root.position` and `root.scale` MUST hard-lock directly to `anchorEl.getBoundingClientRect()` with **0ms damping** so scrolling keeps the 3D scene rigidly pinned inside `.portal-hero-stage` with zero lag and zero overlap onto surrounding cards.
-  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.22` (clamped `0.40..1.08`).
-- **4 Protocol Morph Silhouettes (bounded strictly inside `[-1.08·half, +1.08·half]`)**:
-  - `pow` (Signal Red): 4-block horizontal canonical chain + rising 3-block secret attacker fork with connecting links.
-  - `pos` (Honest Green): Central octahedral finalized checkpoint core + twin tilted validator staking rings with 6 validator node clusters.
-  - `pbft` (Cyan-Teal): 4-replica Byzantine regular tetrahedron + all 6 pairwise `O(N²)` broadcast edges.
-  - `eval` (Electric Violet): Horizontal circular calibration ring + 3 radial 120° comparative pillars + upper triangular radar peak contour.
+  - Gate stage: `worldBox / 3.16` (clamped `0.38..1.16`); Portal stage: `worldBox / 3.55` (clamped `0.36..0.96`, tight halo `1.04..1.18·half`) so the idle purple cube keeps clean vertical breathing room.
+- **4 Minimalist, Complete Protocol Silhouettes (Y strictly within `[-0.82·half, +0.82·half]`, X up to `±1.42·half` across the wider rectangular Portal stage)**:
+  - `pow` (Signal Red): Stretched horizontal canonical chain (4 larger blocks) + longer upper-right secret attacker fork (3 blocks) with thicker connecting links.
+  - `pos` (Honest Green): Minimalist single tilted planetary staking ring + central octahedral finalized core + 4 bright validator nodes.
+  - `pbft` (Cyan-Teal): 4-replica Byzantine regular tetrahedron + 6 dense pairwise `O(N²)` broadcast beams.
+  - `eval` (Electric Violet): Crisp horizontal baseline + 3 wide, solid side-by-side 3D comparative pillars (low / medium / high) using surface-filled prisms for 100% completeness at every rotation angle.
 
 ---
 
@@ -202,28 +202,31 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   intro
 />
 ```
-- **Portal Template (Quiet Architectural Continuation)**:
+- **Portal Template (Quiet Architectural Continuation — 100% Geometry/Motion Parity with Gate)**:
 ```tsx
 <ShapeGrid
   shape="square"
   direction="diagonal"
-  cellSize={44}
-  speed={0.18}
+  cellSize={40}
+  lineWidth={1}
+  speed={0.5}
+  tiltX={0}
+  tiltY={0}
   lineColor={isDark ? "rgba(241, 239, 234, 0.055)" : "rgba(11, 11, 11, 0.045)"}
   hoverColor={isDark ? "rgba(167, 139, 250, 0.24)" : "rgba(124, 92, 255, 0.16)"}
   hoverFillColor={isDark ? "#a78bfa" : "#7c5cff"}
   fillOpacity={0.045}
   rainbow={false}
-  radius={1.15}
-  trail={0.45}
-  glow={0.1}
-  fade={0.85}
+  radius={1.5}
+  trail={0.5}
+  glow={0.14}
+  fade={0.7}
   clickCascade={false}
   intro={false}
   paused={!revealed}
 />
 ```
-- **Contract**: On Gate, always enable `excludePurple` so rainbow highlights never clash with the Electric Violet 3D cube and `HoldButton`. On Portal, disable `rainbow` and `clickCascade` and pause when masked so the grid stays calm behind sharp-bordered module cards.
+- **Contract**: On Gate, always enable `excludePurple` so rainbow highlights never clash with the Electric Violet 3D cube and `HoldButton`. On Portal, keep `cellSize`, `speed`, `radius`, `trail`, `fade`, `direction`, and `tilt` **identical** to Gate, changing ONLY opacity, `rainbow={false}`, `clickCascade={false}`, and subtle violet hover glow.
 
 ### 7.3 Vector `<StrokeText />` (`src/ui/components/StrokeText.tsx`)
 - **When to use**: Gate hero wordmark (`Consensus■Lab`). Plays **once** on reveal (`hoverRedraw={false}`).

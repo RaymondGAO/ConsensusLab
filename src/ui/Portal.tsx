@@ -92,23 +92,25 @@ export function Portal({
 
   return (
     <>
-      {/* Quiet architectural square grid backdrop (muted continuation of Gate's ShapeGrid) */}
+      {/* Quiet architectural square grid backdrop (same motion/geometry as Gate, muted contrast) */}
       <div className={`portal-bg-grid ${revealed ? "" : "is-masked"}`} aria-hidden>
         <ShapeGrid
           shape="square"
           direction="diagonal"
-          cellSize={44}
+          cellSize={40}
           lineWidth={1}
-          speed={0.18}
+          speed={0.5}
+          tiltX={0}
+          tiltY={0}
           lineColor={isDark ? "rgba(241, 239, 234, 0.055)" : "rgba(11, 11, 11, 0.045)"}
           hoverColor={isDark ? "rgba(167, 139, 250, 0.24)" : "rgba(124, 92, 255, 0.16)"}
           hoverFillColor={isDark ? "#a78bfa" : "#7c5cff"}
           fillOpacity={0.045}
           rainbow={false}
-          radius={1.15}
-          trail={0.45}
-          glow={0.1}
-          fade={0.85}
+          radius={1.5}
+          trail={0.5}
+          glow={0.14}
+          fade={0.7}
           clickCascade={false}
           intro={false}
           paused={!revealed}

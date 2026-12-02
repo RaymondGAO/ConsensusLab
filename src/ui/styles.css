@@ -7,10 +7,10 @@
   color-scheme: light;
   --paper: #f3f1ec;
   --paper-2: #e8e5de;
-  --surface: rgba(247, 245, 240, 0.58);
-  --surface-canvas: rgba(243, 241, 236, 0.34);
+  --surface: rgba(247, 245, 240, 0.80);
+  --surface-canvas: rgba(243, 241, 236, 0.42);
   --surface-solid: #faf8f4;
-  --surface-2: rgba(232, 229, 222, 0.68);
+  --surface-2: rgba(232, 229, 222, 0.88);
   --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   --ink: #0b0b0b;
   --ink-2: #5c5a56;
@@ -89,10 +89,10 @@
   color-scheme: dark;
   --paper: #0c0c0c;
   --paper-2: #171717;
-  --surface: rgba(22, 22, 22, 0.62);
-  --surface-canvas: rgba(12, 12, 12, 0.36);
+  --surface: rgba(18, 18, 18, 0.80);
+  --surface-canvas: rgba(12, 12, 12, 0.42);
   --surface-solid: #1a1a1a;
-  --surface-2: rgba(34, 34, 34, 0.72);
+  --surface-2: rgba(28, 28, 28, 0.88);
   --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --ink: #f1efea;
   --ink-2: #9b978f;
@@ -276,8 +276,8 @@ h3 {
 .panel {
   position: relative;
   background: var(--surface);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: var(--rule);
   border-radius: var(--radius);
   box-shadow: var(--panel-highlight), var(--shadow);
