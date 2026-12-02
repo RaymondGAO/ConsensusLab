@@ -44,7 +44,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "ctrl-playback",
     section: "01 · Controls",
     title: "Play, Next, and Reset",
-    body: "Play runs mining continuously. Next advances by one mined block at a time; Reset clears the chain back to genesis.",
+    body: "Play (or press Space) runs and pauses mining. Next advances by one mined block at a time; Reset clears the chain back to genesis.",
   },
   {
     id: "speed",

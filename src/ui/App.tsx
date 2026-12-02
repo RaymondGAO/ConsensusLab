@@ -113,18 +113,21 @@ export default function App() {
     };
   }, [gateOpen, route]);
 
-  // Prevent Space key (including key-repeat after holding Space on Gate) from scrolling Portal down.
+  // Prevent accidental Space page-scrolling across Portal, Eval, and preview routes
+  // (PoW Lab handles Space directly as its Play/Pause shortcut).
   useEffect(() => {
-    if (route !== "portal") return;
+    if (route === "pow") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (tag === "BUTTON" && !gateOpen) return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [route]);
+  }, [route, gateOpen]);
 
   const toggleTheme = useCallback(() => {
     setTheme((t) => (t === "light" ? "dark" : "light"));

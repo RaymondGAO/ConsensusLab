@@ -151,7 +151,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
     refresh();
   };
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     const starting = !sim.running;
     if (starting) setSuppressMiniBar(false);
     sim.running = starting;
@@ -162,7 +162,23 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
       const targetY = Math.max(0, Math.min(maxScroll, stageTop - 10));
       window.scrollTo({ top: targetY, behavior: "smooth" });
     }
-  };
+  }, [sim, refresh]);
+
+  // Space bar toggles Play/Pause in PoW Lab (without scrolling the page).
+  useEffect(() => {
+    if (introOpen || tourOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (document.querySelector(".reversal-overlay")) return;
+      e.preventDefault();
+      if (!e.repeat) togglePlay();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [introOpen, tourOpen, togglePlay]);
 
   const scrollToControls = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -187,7 +203,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
       <Backdrop sim={sim} />
 
       <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
-        <TermButton variant="primary" morphWidth onClick={togglePlay}>
+        <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>
         <TermButton
@@ -262,7 +278,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
           <SectionHead n="01" title="Controls" id="controls-title" meta={<NumberPopIn value={sim.running ? "Running" : "Paused"} />} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation" data-tour="ctrl-playback">
-              <TermButton variant="primary" morphWidth onClick={togglePlay}>
+              <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
               <TermButton
