@@ -94,5 +94,5 @@ export function downloadZip(filename: string, entries: readonly ZipEntry[]): voi
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

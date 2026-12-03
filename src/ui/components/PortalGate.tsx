@@ -1,8 +1,5 @@
 /**
  * Full-screen opening gate for ConsensusLab (strict 3-band non-overlapping layout):
- *   - Backdrop: React Bits <ShapeGrid /> drifting square grid with non-purple
- *     rainbow spotlight, click cascades, theme-adaptive contrast, radial intro
- *     synced with ColdIntro curtain lift, and drift/glow boost while charging.
  *   - Top band: GENESIS tag, theme toggle, and Skip button (slides down in sync
  *     with the Loopsii curtain reveal).
  *   - Header band: StrokeText "Consensus■Lab" (#A78BFA stroke -> left wipe fill,
@@ -13,8 +10,8 @@
  *     0.97 press scale, mirrored light/dark palette, Space hold + quick skip).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HoldButton } from "./HoldButton";
 import { ShapeGrid } from "./ShapeGrid";
+import { HoldButton } from "./HoldButton";
 import { StrokeText } from "./StrokeText";
 import { TermButton } from "./Term";
 
@@ -41,8 +38,8 @@ export function PortalGate({
   onCubeSlotRef,
   onEnter,
 }: Props) {
-  const [spaceHeld, setSpaceHeld] = useState(false);
   const [localCharge, setLocalCharge] = useState(0);
+  const [spaceHeld, setSpaceHeld] = useState(false);
   const enteredRef = useRef(false);
 
   const handleProgress = useCallback(
@@ -57,7 +54,6 @@ export function PortalGate({
     if (enteredRef.current) return;
     enteredRef.current = true;
     setSpaceHeld(false);
-    setLocalCharge(0);
     onChargeChange(0);
     onEnter();
   }, [onChargeChange, onEnter]);

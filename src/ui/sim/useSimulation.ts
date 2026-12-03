@@ -1,23 +1,21 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { PoWConfig } from "../../engine/protocols/pow";
 import { SimController } from "./controller";
 
-/**
- * Owns one SimController for the page. The canvas redraws every frame on
- * its own; React panels re-render ~10×/s via the returned `tick`.
- */
-export function useSimulation(config: PoWConfig, victim: string) {
+/** Keep the experiment for this session; suspend its animation loop off-route. */
+export function useSimulation(config: PoWConfig, victim: string, active: boolean) {
   const [sim] = useState(() => new SimController(config, victim));
   const [tick, setTick] = useState(0);
-
+  const refresh = useCallback(() => { sim.revision++; setTick(t => t + 1); }, [sim]);
   useEffect(() => {
+    if (!active) { sim.running = false; return; }
     sim.start();
-    const id = window.setInterval(() => setTick((t) => t + 1), 100);
-    return () => {
-      sim.stop();
-      window.clearInterval(id);
-    };
-  }, [sim]);
-
-  return { sim, tick, refresh: () => setTick((t) => t + 1) };
+    let last = "";
+    const id = window.setInterval(() => {
+      const snapshot = `${sim.revision}:${sim.running}:${sim.simNow}`;
+      if (snapshot !== last) { last = snapshot; setTick(t => t + 1); }
+    }, 100);
+    return () => { sim.stop(); window.clearInterval(id); };
+  }, [sim, active]);
+  return { sim, tick, refresh };
 }

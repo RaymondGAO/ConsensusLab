@@ -8,12 +8,13 @@
  *   [ 05 Waiting Room (narrow) ] [ 06 Event Log (wide)                 ]
  *   [ Developer View (collapsible)                                     ]
  */
+import { LabHeader } from "./components/LabHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PoWConfig } from "../engine/protocols/pow";
-import type { RouteId } from "./Portal";
+import type { RouteId } from "./navigation";
 import { ChainCanvas } from "./canvas/ChainCanvas";
 import { minerMark } from "./colors";
-import { IntroSplash } from "./components/IntroSplash";
+import { LabEntrance } from "./components/LabEntrance";
 import { MagneticSlider } from "./components/MagneticSlider";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour } from "./components/OnboardingTour";
@@ -22,7 +23,6 @@ import { SectionHead, TermButton, TermSelect, TermToggle } from "./components/Te
 import { AttackGuide } from "./panels/AttackGuide";
 import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
 import { useSimulation } from "./sim/useSimulation";
-import { Backdrop } from "./three/Backdrop";
 
 const ATTACKER_ID = 3;
 const VICTIM = "bob";
@@ -39,13 +39,6 @@ const SHARES = [
   { value: 0.67, label: "67%", hint: "Strong majority", hintAlign: "right" as const, danger: true },
 ];
 
-const NAV_OPTIONS: { value: RouteId; label: string }[] = [
-  { value: "portal", label: "Portal" },
-  { value: "pow", label: "PoW" },
-  { value: "pos", label: "PoS" },
-  { value: "pbft", label: "PBFT" },
-  { value: "eval", label: "Eval" },
-];
 
 function makeConfig(share: number, txOn: boolean): PoWConfig {
   return {
@@ -79,15 +72,13 @@ interface Props {
   theme: "light" | "dark";
   onToggleTheme: () => void;
   onNavigate: (route: RouteId) => void;
-  /** Skip the particle intro splash when arriving smoothly from the Portal. */
-  skipIntro?: boolean;
+  /** Suspend simulation work while another lab is visible. */
+  active: boolean;
 }
 
-export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: Props) {
+export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const [share, setShare] = useState(0.67);
   const [txOn, setTxOn] = useState(true);
-  const [introOpen, setIntroOpen] = useState(!skipIntro);
-  const [introStage, setIntroStage] = useState<"hidden" | "flying" | "done">(skipIntro ? "done" : "hidden");
   const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
   const [suppressMiniBar, setSuppressMiniBar] = useState(false);
@@ -95,7 +86,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
   const controlsRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLElement>(null);
 
-  const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM);
+  const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM, active);
   const [speedIdx, setSpeedIdx] = useState(1); // default 1.0 BLK/S
   const bps = SPEED_STOPS[speedIdx].value;
 
@@ -108,11 +99,11 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
   }, [sim, bps, share]);
 
   useEffect(() => {
-    if ((introOpen || tourOpen) && sim.running) {
+    if ((!active || tourOpen) && sim.running) {
       sim.running = false;
       refresh();
     }
-  }, [introOpen, tourOpen, sim, refresh]);
+  }, [active, tourOpen, sim, refresh]);
 
   useEffect(() => {
     const el = controlsRef.current;
@@ -128,13 +119,9 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
     return () => io.disconnect();
   }, []);
 
-  const handleIntroFlyStart = useCallback(() => setIntroStage("flying"), []);
-  const handleIntroLanded = useCallback(() => setIntroStage("done"), []);
-
-  const handleIntroComplete = useCallback(() => {
-    setIntroOpen(false);
-    setIntroStage("done");
-    setTourOpen(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTourOpen(true), 700);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const finishTour = useCallback(() => {
@@ -166,7 +153,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
 
   // Space bar toggles Play/Pause in PoW Lab (without scrolling the page).
   useEffect(() => {
-    if (introOpen || tourOpen) return;
+    if (!active || tourOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement | null;
@@ -178,7 +165,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [introOpen, tourOpen, togglePlay]);
+  }, [active, tourOpen, togglePlay]);
 
   const scrollToControls = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -200,9 +187,8 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
 
   return (
     <>
-      <Backdrop sim={sim} />
 
-      <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !introOpen && !tourOpen ? "visible" : ""}`} role="toolbar" aria-label="Quick simulation controls">
+      <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !tourOpen ? "visible" : ""}`} {...(!(active && showMiniBar && !suppressMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})} role="toolbar" aria-label="Quick simulation controls">
         <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>
@@ -226,28 +212,9 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
         </TermButton>
       </div>
 
-      <div className={`app ${introStage === "hidden" ? "intro-hidden" : introStage === "flying" ? "intro-flying" : ""}`}>
-        <header className="masthead">
-          <div className="wordmark">
-            <button
-              type="button"
-              className="wordmark-home-btn"
-              onClick={() => onNavigate("portal")}
-              title="Back to Portal"
-            >
-              <h1 data-intro-target="wordmark">
-                Consensus<span className="wm-dot" aria-hidden />Lab
-              </h1>
-            </button>
-          </div>
-          <div className="mast-meta">
-            <TermSelect
-              label="Module"
-              options={NAV_OPTIONS}
-              value="pow"
-              onChange={onNavigate}
-            />
-            <dl className="readout mono">
+      <LabEntrance active={active} className="app pow-app">
+        <LabHeader route={"pow"} theme={theme} onNavigate={onNavigate} onToggleTheme={onToggleTheme} onTour={openTour}>
+<dl className="readout mono">
               <div>
                 <dt>Protocol</dt>
                 <dd>PoW / SHA-256</dd>
@@ -263,16 +230,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
                 <dd>{(sim.simNow / 1000).toFixed(2)}s</dd>
               </div>
             </dl>
-            <div className="mast-actions">
-              <TermButton variant="ghost" onClick={openTour}>
-                ? Tour
-              </TermButton>
-              <TermButton variant="ghost" morphWidth onClick={onToggleTheme}>
-                {theme === "light" ? "◐ Dark" : "◑ Light"}
-              </TermButton>
-            </div>
-          </div>
-        </header>
+</LabHeader>
 
         <section ref={controlsRef} className="panel controls" aria-labelledby="controls-title" data-tour="controls">
           <SectionHead n="01" title="Controls" id="controls-title" meta={<NumberPopIn value={sim.running ? "Running" : "Paused"} />} />
@@ -359,11 +317,11 @@ export function PowLab({ theme, onToggleTheme, onNavigate, skipIntro = false }: 
           <span>ConsensusLab</span>
           <span>Simulated coins · No real currency</span>
         </footer>
-      </div>
+      </LabEntrance>
 
-      <ReversalOverlay sim={sim} />
-      <IntroSplash open={introOpen} onFlyStart={handleIntroFlyStart} onLanded={handleIntroLanded} onComplete={handleIntroComplete} />
-      <OnboardingTour open={tourOpen} onFinish={finishTour} />
+      <ReversalOverlay sim={sim} active={active} />
+
+      <OnboardingTour open={active && tourOpen} onFinish={finishTour} />
     </>
   );
 }
@@ -388,7 +346,7 @@ function Legend() {
       </li>
       <li>✓3 Confirmations</li>
       <li>
-        <span className="sw solid" /> Final (6+ deep)
+        <span className="sw solid" /> Confirmed (6+ deep)
       </li>
       <li className="red">
         <span className="sw dashed-red" /> Secret

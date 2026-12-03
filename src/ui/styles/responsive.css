@@ -1,0 +1,36 @@
+/* Accessible text remains atomic while its visual layer animates. */
+[hidden] { display: none !important; }
+.number-value { display: inline-block; }
+.dev-drawer-collapse, .dev-drawer-inner, .eval-section, .eval-repro-bar, .eval-repro-cmd { min-width: 0; max-width: 100%; }
+.dev-drawer-collapse { overflow: clip; }
+.eval-repro-cmd code { overflow-wrap: anywhere; white-space: normal; }
+.eval-raw-tabs { max-width: 100%; overflow-x: auto; }
+.eval-repro-actions { flex-wrap: wrap; min-width: 0; }
+.shead-left, .shead h2 { min-width: 0; }
+.shead-meta { overflow-wrap: anywhere; }
+.run-status { color: var(--ink-2); font-size: var(--text-meta); }
+.portal-header, .masthead { min-height: 58px; align-items: flex-start; }
+.masthead .wordmark, .portal-wordmark { flex-shrink: 0; }
+.canvas-scroll { overflow-x: auto; max-width: 100%; }
+@media (max-width: 720px) {
+  .shead { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .t-tip-wrap::after, .t-tip-host::after {
+    position: fixed;
+    top: auto;
+    bottom: 14px;
+    left: 18px;
+    right: 18px;
+    width: auto;
+    transform: none;
+  }
+  .shead-meta { text-align: left; white-space: normal; }
+  .eval-env-bar, .eval-env-controls, .eval-env-actions { flex-wrap: wrap; min-width: 0; }
+  .eval-repro-bar { flex-direction: column; align-items: stretch; }
+  .tselect { min-width: 0; max-width: 100%; }
+  .eval-raw-tabs .tselect { display: flex; }
+  .eval-raw-tabs .tselect-opts { flex-wrap: wrap; }
+  .eval-raw-tabs .tselect-pill { display: none; }
+  .canvas-wrap { min-width: 920px; }
+}
+
+.direction-down { --digit-distance: -18px; --digit-lift: -2px; }

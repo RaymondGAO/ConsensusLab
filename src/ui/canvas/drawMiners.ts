@@ -39,12 +39,9 @@ export function newMinerAnim(): MinerAnim {
   return { hash: new Map(), cubes: [], packets: [] };
 }
 
-const HEX = "0123456789abcdef";
-function randomGuess(len: number): string {
-  // Cosmetic only (not the engine RNG): first char never 0, so it reads as a miss.
-  let s = HEX[1 + Math.floor(Math.random() * 15)];
-  for (let i = 1; i < len; i++) s += HEX[Math.floor(Math.random() * 16)];
-  return s;
+// Decorative guesses never consume the seeded simulation RNG.
+function animationHash(): string {
+  return Array.from({ length: 6 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 }
 
 export function minerCardRects(n: number, W: number, H: number) {
@@ -67,7 +64,6 @@ export function drawMiners(
   simNow: number,
   realNow: number,
   fx: Fx[],
-  candidates: Map<number, number>,
 ): void {
   const { bg, fg } = L;
   const stripTop = H - MINER_STRIP_H;
@@ -81,14 +77,13 @@ export function drawMiners(
   fg.textAlign = "left";
   fg.fillStyle = theme.ink;
   fg.fillText(
-    W > 760 ? "■ Miners — racing to find a SHA-256 hash starting with 00…" : "■ Miners",
+    W > 760 ? "■ Miners — SHA-256 · rolling hashes are animation only" : "■ Miners · rolling hashes are animation only",
     12,
     stripTop + 20,
   );
 
   const rects = minerCardRects(f.miners.length, W, H);
   const rectOf = new Map(f.miners.map((m, i) => [m.id, rects[i]]));
-  const zeros = "0".repeat(Math.max(1, Math.floor(f.difficultyBits / 4)));
 
   // ---- pointers: miner → the block it is mining (orthogonal, dashed)
   for (const m of f.miners) {
@@ -233,17 +228,15 @@ export function drawMiners(
     fg.textAlign = "left";
 
     // target block height
-    void candidates;
-    void zeros;
     fg.font = `600 14.5px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
     fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 80);
 
-    // live hash guess
-    let h = anim.hash.get(m.id);
-    if (!h || realNow >= h.nextAt) {
-      h = { text: randomGuess(6), nextAt: realNow + 22 / Math.max(0.03, m.share) };
-      anim.hash.set(m.id, h);
+    // Keep the visual mining rhythm separate from the latest real engine attempt.
+    let guess = anim.hash.get(m.id);
+    if (!guess || realNow >= guess.nextAt) {
+      guess = { text: animationHash(), nextAt: realNow + 22 / Math.max(0.03, m.share) };
+      anim.hash.set(m.id, guess);
     }
     fg.font = `600 14.5px ${MONO}`;
     if (found) {
@@ -257,7 +250,10 @@ export function drawMiners(
       fg.fillText("Offline", Lx, r.y + 100);
     } else {
       fg.fillStyle = ink;
-      fg.fillText(`${h.text}… ✕`, Lx, r.y + 100);
+      fg.fillText(`${guess.text}… · demo`, Lx, r.y + 100);
+      fg.font = `500 13.5px ${MONO}`;
+      fg.fillStyle = sub;
+      fg.fillText(m.lastHash ? `Real ${m.lastHash.slice(0, 6)}…` : "Real: awaiting sample", Lx, r.y + 118);
     }
   }
 

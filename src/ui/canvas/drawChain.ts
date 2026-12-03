@@ -107,6 +107,13 @@ export function drawChain(
   drawLanes(bg, fg, f, theme, W);
 
   const visible = f.placed.filter((p) => p.col >= minCol && p.col <= maxCol && p.lane <= MAX_SIDE_LANES);
+  // Retain animation state only for blocks near the viewport, not the full history.
+  const visibleIds = new Set(visible.map((p) => p.block.id));
+  for (const id of view.yById.keys()) {
+    if (visibleIds.has(id)) continue;
+    view.yById.delete(id);
+    view.bornAt.delete(id);
+  }
 
   // ---- animated y (blocks glide smoothly between lanes on a reorg)
   const pos = new Map<string, { x: number; y: number }>();
@@ -469,7 +476,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const badge =
     p.kind === "main"
       ? sb.final
-        ? "Final"
+        ? "Confirmed"
         : `✓${conf}`
       : p.kind === "private"
         ? "Hidden"

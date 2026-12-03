@@ -219,40 +219,6 @@ export function TermSelect<T extends string | number>(props: {
   );
 }
 
-/** Sleek horizontal slider with subtle fill track and monospace readout. */
-export function TermMeter(props: {
-  label: string;
-  value: number;
-  min?: number;
-  max?: number;
-  readout: ReactNode;
-  onChange: (v: number) => void;
-  tourId?: string;
-}) {
-  const min = props.min ?? 0;
-  const max = props.max ?? 100;
-  const pct = Math.max(0, Math.min(100, ((props.value - min) / (max - min)) * 100));
-  return (
-    <label className="tmeter" data-tour={props.tourId}>
-      <span className="tmeter-label">{props.label}</span>
-      <span className="tmeter-track">
-        <span className="tmeter-bar" aria-hidden>
-          <span className="tmeter-fill" style={{ width: `${pct}%` }} />
-          <span className="tmeter-thumb" style={{ left: `${pct}%` }} />
-        </span>
-        <input
-          type="range"
-          min={min}
-          max={max}
-          value={props.value}
-          onChange={(e) => props.onChange(Number(e.target.value))}
-        />
-      </span>
-      <span className="tmeter-readout mono">{props.readout}</span>
-    </label>
-  );
-}
-
 /** Section header: numbered index + clean Title Case heading + optional meta. */
 export function SectionHead(props: {
   n: string;

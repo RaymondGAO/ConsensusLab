@@ -58,7 +58,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "ctrl-trading",
     section: "01 · Controls",
     title: "Background Trading",
-    body: "Generates random payments among Alice, Bob, and Carol. Switch it off so only the attack moves Bob's balance.",
+    body: "Generates random payments among Alice, Bob, and Carol. Switch it off to stop new arrivals; payments already waiting may still be mined.",
   },
   {
     id: "hashpower",

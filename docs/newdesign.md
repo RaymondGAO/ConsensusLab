@@ -2,9 +2,11 @@
 
 > **Mandatory Reference**: Read and follow this document before adding or modifying any page, panel, control, canvas renderer, or motion choreography in ConsensusLab.
 >
-> **Synchronized Adaptation & Zero-Regression Rule**: Whenever any visual, typography, spacing, border, or motion token is changed, **every coupled subsystem MUST be adapted in the same change** (CSS DOM styles, HTML5 Canvas 2D renderers, Three.js WebGL scenes, SVG `StrokeText` offscreen measurement, FLIP `IntroSplash` Range/font sampling, and `readTheme()`). Never allow a style update to introduce regressions such as particle gather shifts, landing jumps, or overlapping overlays.
+> **Synchronized Adaptation & Zero-Regression Rule**: Whenever any visual, typography, spacing, border, or motion token is changed, **every coupled subsystem MUST be adapted in the same change** (CSS DOM styles, HTML5 Canvas 2D renderers, Three.js WebGL scenes, SVG `StrokeText` offscreen measurement, `readTheme()`). Never allow a style update to introduce regressions such as particle gather shifts, landing jumps, or overlapping overlays.
 >
-> The live source of truth for design tokens is [`src/ui/styles.css`](../src/ui/styles.css) (`:root` custom properties). Canvas and WebGL renderers read the same properties via `readTheme()` in [`src/ui/colors.ts`](../src/ui/colors.ts) and stay synced instantaneously via a `MutationObserver` on `document.documentElement[data-theme]`.
+> Current approved behavior: keep Gate and Portal backdrops; use plain backgrounds on PoW, PoS, PBFT and Evaluation. PoW uses a restrained structural entrance, without a particle splash. Tours open once per lab in an app session; switching labs retains state, and PoW pauses off-route. Reset explicitly clears the PoW experiment.
+
+The live source of truth for design tokens is [`src/ui/styles.css`](../src/ui/styles.css) (an ordered stylesheet entry; `:root` custom properties are in `src/ui/styles/foundation.css`). Canvas and WebGL renderers read the same properties via `readTheme()` in [`src/ui/colors.ts`](../src/ui/colors.ts) and stay synced instantaneously via a `MutationObserver` on `document.documentElement[data-theme]`.
 
 ---
 
@@ -16,7 +18,7 @@ ConsensusLab blends the structural discipline of monochrome brutalism with the l
 - **Global square geometry.** Every panel, button, slider, switch, badge, tour spotlight, and modal uses `border-radius: 0`.
 - **Systematic fixed-Hue semantic colour.** Every accent keeps a constant Hue across Light and Dark modes, lifting lightness by a uniform `+18%–22%` in Dark mode for balanced contrast on graphite:
   - **Electric Violet (`H ≈ 256°`)** (`#5227ff` / `#a78bfa`) — system entry loader, Gate `StrokeText` / `HoldButton`, 3D particle centerpiece, guided Run accents, and `04 Evaluation`.
-  - **Signal Red (`H ≈ 3°`)** (`#d9261c` / `#ff5a52`) — strictly reserved for the adversary: Miner 3, secret chain, double-spend reversal, slashing, and ≥51% attack controls.
+  - **Signal Red (`H ≈ 3°`)** (`#d9261c` / `#ff5a52`) — adversarial state, errors, and PoW module identity: Miner 3, secret chain, double-spend reversal, slashing, and ≥51% attack controls.
   - **Honest Green (`H ≈ 154°`)** (`#2d6a4f` / `#52b788`) — finalized blocks, `Live` badges, and PoS module accents.
   - **Cyan-Teal (`H ≈ 193°`)** (`#0e7490` / `#22b8dc`) — PBFT module accent.
 - **3-tier border hierarchy.** Outer structural frames (`2px`), interactive controls (`1.5px`), and inner hairline dividers (`1px`) create clear depth without heavy visual noise.
@@ -67,7 +69,7 @@ All text across Gate, Portal, PoW, and partner modules MUST use these font famil
 
 | Token | Value | Weight / Tracking | Role |
 |---|---|---|---|
-| `--font-brand` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `800`, `-0.025em` | **Every `Consensus■Lab` wordmark** (Gate `StrokeText`, Portal header, PoW masthead, `IntroSplash`, `PlaceholderLab`) |
+| `--font-brand` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `800`, `-0.025em` | **Every `Consensus■Lab` wordmark** (Gate `StrokeText`, Portal header, PoW masthead, `PlaceholderLab`) |
 | `--display` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `600–700`, `-0.02em to -0.03em` | Portal hero headline, card titles, modal & section titles, Canvas 2D headers |
 | `--sans` | `"Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | `400–600` | Cross-platform body prose, explanations, buttons, form controls (bundled offline via `@fontsource/geist` so macOS, Windows, and Linux render identically) |
 | `--mono` | `"IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace` | `400–700`, `tabular-nums` | Cross-platform hashes, block heights, metrics, numbered badges, specs (bundled offline via `@fontsource/ibm-plex-mono`) |
@@ -111,9 +113,9 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 
 | Component | Spec | Notes |
 |---|---|---|
-| `TermButton` | `1.5px` `--rule-ctrl`, `--shadow-btn`, `min-height: 32px`, `14px` sans | Variants: `primary` (ink fill), `danger` (red fill, adversary actions only), `ghost` (transparent, `1px` border). **Mandatory dynamic-label & feedback standard**: Any button whose label length changes MUST set `morphWidth` (smooth `0.3s` `ResizeObserver` width morph + automatic `<NumberPopIn />` text transition); user-action outcomes MUST set `feedback="success"` (Honest Green `--green` / `--green-soft`) or `feedback="error"` (Signal Red `--red` / `--red-soft`) across Light & Dark modes. Passing `title` renders a fast single-line translucent glass tooltip (`--surface` + `blur(10px)`, `var(--sans)` `Geist`, `120ms` delay, `:has(:focus-visible)` so clicks never leave tooltips stuck). |
+| `TermButton` | `1.5px` `--rule-ctrl`, `--shadow-btn`, `min-height: 32px`, `14px` sans | Variants: `primary` (ink fill), `danger` (red fill, adversary actions only), `ghost` (transparent, `1px` border). **Mandatory dynamic-label & feedback standard**: Buttons whose changing label would shift adjacent controls use `morphWidth` (smooth `0.3s` `ResizeObserver` width morph + automatic `<NumberPopIn />` text transition); user-action outcomes MUST set `feedback="success"` (Honest Green `--green` / `--green-soft`) or `feedback="error"` (Signal Red `--red` / `--red-soft`) across Light & Dark modes. Passing `title` renders a fast translucent glass tooltip (long content wraps within the viewport) (`--surface` + `blur(10px)`, `var(--sans)` `Geist`, `120ms` delay, `:has(:focus-visible)` so clicks never leave tooltips stuck). |
 | `TermToggle` | Square-adapted spring sliding switch (`48×26px` track, `22×22px` knob) | Native `<input type="checkbox">`, uses `--mslider-snap-ease`. |
-| `TermSelect` | Square-adapted segmented control with `ResizeObserver`-measured elastic sliding block | Native `<input type="radio">`; `danger: true` highlights active text in `--red`; `hint` renders the same fast single-line `Geist` glass tooltip (`120ms` delay, `:has(:focus-visible)`). |
+| `TermSelect` | Square-adapted segmented control with `ResizeObserver`-measured elastic sliding block | Native `<input type="radio">`; `danger: true` highlights active text in `--red`; `hint` renders the same fast wrapping `Geist` glass tooltip (`120ms` delay, `:has(:focus-visible)`). |
 | `MagneticSlider` | 3-stop magnetic slider (`0.5 / 1.0 / 1.5 BLK/S`) with `clip-path` fill | Square thumb (`22×22px`), 1:1 pointer drag + spring snap. |
 | `SectionHead` | Solid ink number badge (`01`–`06`, mono) + `--text-section` title + right meta | `filled={false}` for secondary/hollow badge. |
 | `BlockCard` | Solid paper, `--rule`, `--shadow-lift`, clamped inside canvas bounds | Hover preview; click pins; displays hash leading zeros, nonce, txs. |
@@ -136,8 +138,8 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 - **Theme sync**: `ChainCanvas` observes `data-theme` via `MutationObserver` for instant `0ms` Light/Dark redraws.
 - **Miner 3 pulse**: when Miner 3 finds a block (public or secret), its miner card emits a crisp red highlight/glow pulse.
 
-### 5.2 Interactive 14,000-Particle 3D Centerpiece (`PortalHeroScene.tsx`)
-- Single persistent fullscreen Three.js WebGL canvas shared across `ColdIntro -> PortalGate -> Portal` (zero unmount seam during Gate → Portal flight).
+### 5.2 Interactive Adaptive Particle 3D Centerpiece (`PortalHeroScene.tsx`)
+- 14,000 particles on desktop and mobile, with pixel ratio capped at 2. Single persistent fullscreen Three.js WebGL canvas shared across `ColdIntro -> PortalGate -> Portal` (zero unmount seam during Gate → Portal flight).
 - **Focused local cursor physics**: local-space ray-plane projection with tightened `repRadius = 0.58`, quadratic repulsion `force = falloff² * 0.60` + tangential swirl (`0.24`) + Z push (`0.78`), engagement bound `localHit.lengthSq() < 3.6`, and 3D tilt parallax (`0.44` X / `0.32` Y) so only particles near the pointer part while the silhouette stays crisp.
 - **Strict 0ms hard anchor lock (zero scroll lag, zero overlap)**:
   - Smooth exponential position/scale glide (`k = 5.2`) is allowed **ONLY** while `flightActive === true` (Gate ↔ Portal spatial transition).
@@ -157,16 +159,16 @@ Every route change and overlay transition MUST obey these 6 fluency rules:
 
 1. **Unified 380ms cross-fade across routes (`Gate ↔ Portal ↔ PoW`)**:
    - `.route-stage` and `.portal-gl-host--fixed` both transition `opacity` over `0.38s var(--ease)`.
-   - Navigating from `Portal → PoW` fades out the Portal UI **and** the 3D particle cube together (`380ms`) before mounting `PowLab` and starting `IntroSplash` particle gather — never snap-unmount WebGL canvases.
+   - Navigating from `Portal → PoW` fades out the Portal UI **and** the 3D particle cube together (`380ms`) before mounting `PowLab` and the same restrained structural entrance as Evaluation — never snap-unmount WebGL canvases.
 2. **Never put `transform` on `.route-stage` or `.portal-shell.is-masked`**:
-   - CSS `transform` creates a containing block that breaks `position: fixed` descendants (`IntroSplash`, `PortalGate`, `MiniBar`) and causes 6px–14px landing/entry jumps. Use pure `opacity` for route/shell visibility.
+   - CSS `transform` creates a containing block that breaks `position: fixed` descendants (`PortalGate`, `MiniBar`) and causes 6px–14px landing/entry jumps. Use pure `opacity` for route/shell visibility.
 3. **Zero scrollbar width shift**:
    - Set `scrollbar-gutter: stable` on `html`, and lock scrolling during `ColdIntro` / `PortalGate` with `overflow: clip` (never `overflow: hidden` without gutter reservation) until the Gate exit fade finishes.
 4. **Always land at `y = 0` on Portal & Lab entry**:
    - Intercept `Space` keydown (including OS key-repeat and during exit fade) on Gate & Portal so holding `Space` never scrolls the page underneath.
    - Blur the active button and call `window.scrollTo({ top: 0, behavior: "auto" })` on entry and exit completion.
 5. **GPU-composited properties only**:
-   - Animate `transform`, `opacity`, `clip-path`, and `filter` (short-lived). Never animate `top`/`left`/`margin` on high-frequency frames except inside isolated absolute loaders.
+   - Animate `transform`, `opacity`, `clip-path`, and `filter` (short-lived). Measured button widths, card resizing, drawer grid tracks and tour spotlight geometry are bounded exceptions; keep these local and disable motion in reduced-motion mode. Never animate `top`/`left`/`margin` on high-frequency frames except inside isolated absolute loaders.
 6. **Universal `prefers-reduced-motion` compliance**:
    - Every animation component MUST detect `(prefers-reduced-motion: reduce)` and degrade immediately to crisp static reveals.
 
@@ -182,7 +184,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Act 2 (`0.00s → 1.65s`)**: Cube emblem reverse-erases (`0.47s`) → box morphs (`0.30s`, `0.80s`, `power3.inOut`) onto Gate's 3D cube slot → curtain slides upward `translate3d(0, -100%, 0)` (`0.60s`, `1.0s`, `power3.inOut`) → triggers `onRevealStart()` at `0.68s`.
 
 ### 7.2 React Bits `<ShapeGrid />` (`src/ui/components/ShapeGrid.tsx`)
-- **When to use**: Both the interactive Gate backdrop (vivid rainbow, `excludePurple`) and the quiet Portal architectural backdrop (muted monochrome/violet, `rainbow={false}` — preferred over a second Three.js WebGL `Backdrop` to preserve GPU headroom and crisp contrast against the 14,000-particle 3D hero).
+- **When to use**: Both the interactive Gate backdrop (vivid rainbow, `excludePurple`) and the quiet Portal architectural backdrop (muted monochrome/violet, `rainbow={false}` — preferred over a second Three.js WebGL `Backdrop` to preserve GPU headroom and crisp contrast against the adaptive 3D hero).
 - **Gate Template (Active)**:
 ```tsx
 <ShapeGrid
@@ -301,7 +303,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Contract**: Always gate with `active={revealed}` so elements wait for parent transitions, and rely on `settle()` (`clearProps: "filter,transform"`) so CSS `:hover` lift works cleanly after landing.
 
 ### 7.6 Transitions.dev `Streaming text` (`src/ui/components/StreamingText.tsx`)
-- **When to use (Unified Modal & Explanatory Card Body Reveal)**: Mandatory body-text reveal for **every** modal, onboarding tour, and event-result card (`OnboardingTour`, `ReversalOverlay`, and all future PoS/PBFT/Eval guide or outcome modals). Never use plain static body paragraphs inside explanatory cards, and never use `StreamingText` on Portal display headlines (which use `AnimatedContent`).
+- **When to use (Unified Modal & Explanatory Card Body Reveal)**: Optional skippable body-text reveal for explanatory modals; static text is required in reduced-motion mode. Used by, onboarding tour, and event-result card (`OnboardingTour`, `ReversalOverlay`, and all future PoS/PBFT/Eval guide or outcome modals). Avoid animating routine instructions; never use `StreamingText` on Portal display headlines (which use `AnimatedContent`).
 - **Tokens**: `--stream-gap: 60ms` (or `42ms` for short alert modals), `--stream-fade: 350ms`, `--stream-blur: 1px`, `--stream-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
 - **Interaction Contract**:
   1. Title enters with crisp `tourFadeIn` (`0.55s–0.60s`).
@@ -328,8 +330,8 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
   3. Attach a `ResizeObserver` to the inner wrapper and write its `offsetHeight` to the outer container's inline `height` so step switches morph smoothly without snapping.
 
 ### 7.8 Transitions.dev `Number pop-in` & Global In-Place Text/Number Switching (`src/ui/components/NumberPopIn.tsx`)
-- **Mandatory Global Standard**: **Every UI slot where text or numbers switch in place** (step counters `1 / 8 → 2 / 8`, tour section badges & footer hints `Click anywhere to …`, panel status badges `Running / Paused` / `Baseline / Pending Run`, dynamic button labels, live block heights `#004`, wallet balances, pending counts, seed/env readouts) MUST use `<NumberPopIn />`.
-  - **Sole exemption**: Continuous 60fps timers (`Time: 12.34s`, `CallChip` millisecond ticker) stay crisp `tabular-nums` so they do not jitter every frame.
+- **In-place value changes**: Use animation for meaningful discrete changes (step counters `1 / 8 → 2 / 8`, tour section badges & footer hints `Click anywhere to …`, panel status badges `Running / Paused` / `Baseline / Pending Run`, dynamic button labels, live block heights `#004`, wallet balances, pending counts, seed/env readouts) using `<NumberPopIn />` when the transition improves tracking; routine copy may remain static.
+  - **Exemption**: Continuous 60fps timers (`Time: 12.34s`, `CallChip` millisecond ticker) stay crisp `tabular-nums` so they do not jitter every frame.
 - **Dual-Mode Anti-Ghosting Contract (`mode="auto" | "char" | "phrase"`)**:
   - **Character mode** (numeric tokens & short same/similar-length tokens): Unchanged leading characters get `data-same`; changed characters spring in per `.t-digit-slot` (`600ms` enter, `155ms` exit).
   - **Clipped Phrase mode** (auto-selected for multi-word phrases or length jumps `> 2` chars like `▶ Run All ↔ ■ Stop` or `Click anywhere to reveal all ↔ continue`): Whole old phrase exits cleanly upward (`160ms`) and new phrase enters from below (`320ms`) inside an `overflow: hidden` `.t-phrase-slot`, guaranteeing zero overlapping blurred ghosts.
@@ -343,13 +345,15 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Tokens**: `--mslider-snap: 420ms`, `--mslider-grab: 180ms`, `--mslider-grab-scale: 1.06`, `--mslider-h: 26px`, `--mslider-thumb: 22px`, `--mslider-snap-ease: cubic-bezier(0.34, 1.45, 0.64, 1)`.
 - **Contract**: Square `0px` track and thumb; 1:1 pointer tracking while grabbed (`is-grabbed`), spring snap + `clip-path` fill on release (`is-snapping`).
 
-### 7.10 FLIP Particle Intro Splash (`src/ui/components/IntroSplash.tsx`)
-- **When to use**: Entering PoW Lab (and optionally future protocol labs) to anchor focus on the brand wordmark.
-- **Zero-shift contract (strict anti-regression)**:
-  1. Wait for `document.fonts.ready` before measuring or sampling particles so `Geist 800` glyph metrics are 100% settled.
-  2. Target `<h1>` MUST have `data-intro-target="wordmark"` and contain plain text `"Consensus"` + `<span className="wm-dot" />` + `"Lab"`.
-  3. Measure exact `getComputedStyle(h1)` (`fontWeight`, `fontSize`, `fontFamily`, `letterSpacing`) AND exact DOM `Range.getBoundingClientRect()` offsets for both text runs and `.wm-dot`; apply `octx.letterSpacing` during offscreen canvas sampling so particle gather matches the DOM clone to the sub-pixel (0px gather shift).
-  4. Re-measure `measureFlip(W, H)` right before takeoff (`!flyTriggered`) so landing at the masthead `<h1>` has strictly `0px` shift.
+### 7.10 Lab Entrance and Session Continuity
+- PoW and Evaluation share `LabEntrance`: a single 24px rise and opacity reveal over 680ms with `power3.out`, replayed on route activation. Do not stack section entrances inside the page entrance. The previous PoW `IntroSplash` remains removed.
+- Keep visited PoW and Evaluation components mounted. Hide inactive routes semantically as well as visually; stop the PoW animation loop off-route.
+- Open a tour automatically on the first lab visit in the app session. Later visits retain the experiment; `? Tour` replays guidance.
+- Evaluation workers may finish off-route; results remain attached to the run that produced them.
+- Preserve the original Portal spacing, decorative comparison bars, and particle quality. PoS/PBFT previews retain their animated particle centerpieces on plain page backgrounds.
+- Keep PoW drawing continuously while the lab is visible, including when simulation time is paused. Show rolling hashes as animation only and display the latest real engine hash separately.
+- Clicking Play scrolls to the chain view. Block inspection uses the mouse, with Escape to dismiss; no block selector or keyboard cycling. Evaluation charts retain their original hover interactions.
+- Retain the original Space/Enter handling. Do not add modal focus trapping, focus restoration, or automatic background isolation. Keep existing component-level reduced-motion behavior without adding reactive or global adaptations.
 
 ### 7.11 Modal Card Pattern (`OnboardingTour` & `ReversalOverlay`)
 - **Look & Entrance**: `border: var(--rule)` (or `2px solid var(--red)` for adversarial events), `border-radius: 0`, `background: var(--surface-solid)`, soft backdrop (`rgba(12, 12, 14, 0.48)` light / `rgba(0, 0, 0, 0.66)` dark). `OnboardingTour` unconditionally wraps its card in GSAP `<AnimatedContent trigger="mount" distance={64} direction="vertical" duration={0.76} ease="power3.out" scale={0.97} initialOpacity={0} />` across all labs (resting `.tour-card` MUST NOT declare CSS `opacity`/`transform` transitions or `animation: cardEnter`, so CSS never fights GSAP). `ReversalOverlay` uses `cardEnter` (`translateY(52px) scale(0.985) -> 0`, `0.72s`).
@@ -361,6 +365,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Symmetric `01 Benchmark Controls` & manual execution (`Run All` vs `Run Compare`)**: `01` uses a `1fr auto 1fr` 3-column grid so the `▶ Run All` + `Seeds (3/10/20/50)` group stays dead-center regardless of title vs. `<CallChip />` width (wrapping cleanly via flex below `980px`). Changing `Seeds` or `02` environment controls never auto-triggers a run; pending changes highlight `▶ Run All` or `▶ Run Compare` with restrained `.tbtn.is-guided` (monochrome ink fill + `--violet` border + soft pulse ring). A warm reusable Web Worker runs off-thread and self-calibrates `ms/seed` for `<CallChip />`'s `expectedMs`.
 - **Unified unnumbered bottom drawer (`CollapsibleDrawer`)**: All CSV / full `.zip` exports live in the unnumbered `Reproducibility & Raw CSV Data` drawer (sharing `CollapsibleDrawer` with PoW's `Developer View`: `14px` `--text-body`, `10×10px` rotating triangle SVG, `0fr ↔ 1fr` transition, automatic smooth downward viewport scroll). Dynamic buttons (`Copy CLI`, `Copy CSV`, `↓ Download <name>.csv`, `▶ Run All / ■ Stop`, theme toggles) all use `TermButton` `morphWidth` + `<NumberPopIn />` and fixed-Hue `feedback="success" | "error"` states.
 - **Interactive shared-environment sandbox**: `02 Cross-Protocol Comparison` exposes shared network controls (`Latency: 15/60/120ms`, `Nodes: 4/7/10`, `Tx Rate: 5/10/25 tx/s`), `▶ Run Compare`, `↺ Reset`, `Baseline` / `vs Baseline` status, and automatic baseline-delta indicators.
+- **Completed-result integrity**: Commit a run atomically on success. Cancellation or failure retains the prior completed result. Each dataset owns its parameters, seed range and reproduction command. Comparison-only runs leave fixed scenario sweeps unchanged.
 - **Sharp Modern Tech SVG charts**: Zero third-party chart libraries; `0px` square nodes/bars, CSS-variable Light/Dark reactivity, strict `>= 12.5px` SVG tick/label floor, hover crosshairs + compact mono inspection strips, and zero redundant filler captions.
 
 ### 7.13 React Bits `<CallChip />` (`src/ui/components/CallChip.tsx`, `src/ui/components/CallChip.css`)
@@ -397,4 +402,5 @@ Before committing any UI or motion change:
 1. Checked tokens against `docs/newdesign.md` (no stray font sizes, border radii, or off-palette colours).
 2. Verified top-left `Consensus■Lab` + header rule alignment across Portal, PoW, and preview routes.
 3. Tested both **Light** and **Dark** themes.
-4. Verified `pnpm typecheck`, `node --import tsx --test tests/*.test.ts` (60/60 pass), `pnpm build`, and 0 non-English characters in `src/`, `scripts/`, `tests/`, `docs/`.
+4. Verify `pnpm typecheck`, `node --import tsx --test tests/*.test.ts`, and `pnpm build`; record actual results.
+5. Verify existing shortcuts, Escape dismissal, hidden controls, history navigation and matching lab entrances. Keep source and project documentation in English.

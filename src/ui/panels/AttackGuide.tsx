@@ -58,7 +58,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
       <div className={`hint-collapse ${showTip ? "open" : ""}`} aria-hidden={!showTip}>
         <div className="hint-collapse-inner">
           <p className="hint">
-            Tip: turn background trading off so only the attack moves {victimLabel}&apos;s balance.{" "}
+            Tip: this stops new payments. Transactions already waiting may still be mined.{" "}
             <button className="link" onClick={onTurnOffTx} tabIndex={showTip ? 0 : -1}>
               Turn off
             </button>
@@ -108,7 +108,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
             <RaceMeter st={st} attacker={attacker} />
           ) : (
             <>
-              Fork from <em>before</em> the payment; the same coins go back to {attacker}. Watch the red lane.
+              {st.stage === "payment-pending" ? "Start unlocks after the payment is confirmed in a block." : <>Fork from <em>before</em> the payment; the same coins go back to Miner 3. Watch the red lane.</>}
             </>
           )}
         </Step>
@@ -129,7 +129,7 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
             </span>
           ) : (
             <>
-              Nodes follow the <strong>longest</strong> chain, hidden or not. Auto-reveals 2 blocks ahead.
+              {st.stage === "payment-confirmed" ? "Start the private branch first. It reveals automatically once it is 2 blocks ahead." : <>Nodes follow the <strong>longest</strong> chain, hidden or not. The private branch reveals 2 blocks ahead.</>}
             </>
           )}
         </Step>
@@ -205,7 +205,7 @@ function RaceMeter({ st, attacker }: { st: Extract<AttackStatus, { stage: "racin
       </div>
       <p className="race-note">
         {gap < 0
-          ? `${attacker} is ${-gap} behind. It mines faster, so it should catch up.`
+          ? `${attacker} is ${-gap} behind. Catching up is probabilistic; higher hashpower improves its chances.`
           : gap === 0
             ? "Tied. Not enough: the secret chain must be strictly longer."
             : `${attacker} is ${gap} ahead. Reveals at #${String(st.releaseAt).padStart(3, "0")}.`}

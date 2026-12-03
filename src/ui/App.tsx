@@ -3,17 +3,19 @@
  *   - On the Portal route, runs the Loopsii-inspired architectural ColdIntro ->
  *     PortalGate -> Portal over a single persistent fullscreen 14,000-particle
  *     3D WebGL stage so the cube glides seamlessly from center to upper-right.
- *   - Routes smoothly between Portal, PoW (live with particle IntroSplash),
- *     PoS (partner slot), PBFT (partner slot), and Cross-Protocol Evaluation.
+ *   - Keeps completed lab sessions mounted while inactive routes are hidden.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { EvalLab } from "./EvalLab";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Portal, type RouteId } from "./Portal";
-import { PowLab } from "./PowLab";
 import { ColdIntro } from "./components/ColdIntro";
 import { PortalGate } from "./components/PortalGate";
 import { PlaceholderLab } from "./panels/PlaceholderLab";
 import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
+
+const loadEval = () => import("./EvalLab");
+const EvalLab = lazy(() => loadEval().then(m => ({ default: m.EvalLab })));
+const loadPow = () => import("./PowLab");
+const PowLab = lazy(() => loadPow().then(m => ({ default: m.PowLab })));
 
 type ThemeName = "light" | "dark";
 
@@ -34,6 +36,10 @@ function parseHash(): RouteId {
 }
 
 export default function App() {
+  const [visited, setVisited] = useState<RouteId[]>([parseHash()]);
+  const routeTimer = useRef<number>();
+  const routeRaf = useRef<number>();
+  const navigationId = useRef(0);
   const [route, setRoute] = useState<RouteId>(parseHash);
   const [transitioning, setTransitioning] = useState(false);
   const [theme, setTheme] = useState<ThemeName>(initialTheme);
@@ -75,24 +81,6 @@ export default function App() {
       /* ignore */
     }
   }, [theme]);
-
-  useEffect(() => {
-    const onHash = () => {
-      const next = parseHash();
-      setRoute((prev) => {
-        if (prev !== "portal" && next === "portal") {
-          setPortalGatherPending(true);
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => setPortalGatherPending(false));
-          });
-        }
-        return next;
-      });
-      window.scrollTo({ top: 0, behavior: "auto" });
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
 
   // Keep background scroll locked across the ENTIRE Gate + exit fade so neither Space repeat
   // nor focus transitions can ever scroll the Portal down before it settles at y = 0.
@@ -166,27 +154,40 @@ export default function App() {
     triggerFlightWindow(950);
   }, [triggerFlightWindow]);
 
-  const navigate = useCallback(
-    (next: RouteId) => {
-      if (next === route || transitioning) return;
-      const returningToPortal = route !== "portal" && next === "portal";
-      setTransitioning(true);
-      window.setTimeout(() => {
-        if (returningToPortal) setPortalGatherPending(true);
+  const navigate = useCallback((next: RouteId, fromHistory = false) => {
+    const id = ++navigationId.current;
+    window.clearTimeout(routeTimer.current);
+    cancelAnimationFrame(routeRaf.current ?? 0);
+    if (next === route) { setTransitioning(false); return; }
+    setTransitioning(true);
+    const loaded = next === "pow" ? loadPow() : next === "eval" ? loadEval() : Promise.resolve();
+    routeTimer.current = window.setTimeout(() => {
+      void loaded.then(() => {
+        if (id !== navigationId.current) return;
+        if (next === "portal") setPortalGatherPending(true);
+        setVisited(prev => prev.includes(next) ? prev : [...prev, next]);
         setRoute(next);
-        window.location.hash = next === "portal" ? "" : `#${next}`;
+        if (!fromHistory) window.history.pushState(null, "", next === "portal" ? "#" : `#${next}`);
         window.scrollTo({ top: 0, behavior: "auto" });
-        // Give the newly mounted view one frame at opacity 0 before fading in & triggering particle gather
-        requestAnimationFrame(() => {
+        routeRaf.current = requestAnimationFrame(() => {
           setTransitioning(false);
-          if (returningToPortal) {
-            requestAnimationFrame(() => setPortalGatherPending(false));
-          }
+          routeRaf.current = requestAnimationFrame(() => setPortalGatherPending(false));
         });
-      }, 380);
-    },
-    [route, transitioning],
-  );
+      }).catch(() => { if (id === navigationId.current) setTransitioning(false); });
+    }, 380);
+  }, [route]);
+
+  useEffect(() => {
+    const onHash = () => navigate(parseHash(), true);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [navigate]);
+
+  useEffect(() => () => {
+    navigationId.current++;
+    window.clearTimeout(routeTimer.current);
+    cancelAnimationFrame(routeRaf.current ?? 0);
+  }, []);
 
   const onPortalRoute = route === "portal";
   const isGateStage = gateOpen && !gateExiting;
@@ -195,38 +196,22 @@ export default function App() {
   return (
     <>
       <div className={`route-stage ${transitioning ? "is-switching" : ""}`}>
-        {onPortalRoute ? (
-          <Portal
-            theme={theme}
-            revealed={(!gateOpen || gateExiting) && !transitioning}
-            hoveredMode={hoveredMode}
-            onHoverMode={setHoveredMode}
-            onStageRef={setPortalStageEl}
-            onToggleTheme={toggleTheme}
-            onReplayGate={returnToGate}
-            onNavigate={navigate}
-          />
-        ) : route === "pow" ? (
-          <PowLab
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onNavigate={navigate}
-            skipIntro={false}
-          />
-        ) : route === "eval" ? (
-          <EvalLab
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onNavigate={navigate}
-          />
-        ) : (
-          <PlaceholderLab
-            moduleId={route}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onNavigate={navigate}
-          />
-        )}
+        <Suspense fallback={<p role="status" className="app">Opening lab…</p>}>
+          {onPortalRoute && <Portal
+            theme={theme} revealed={(!gateOpen || gateExiting) && !transitioning}
+            onHoverMode={setHoveredMode} onStageRef={setPortalStageEl}
+            onToggleTheme={toggleTheme} onReplayGate={returnToGate} onNavigate={navigate}
+          />}
+          {visited.includes("pow") && <div hidden={route !== "pow"}>
+            <PowLab active={route === "pow"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
+          </div>}
+          {visited.includes("eval") && <div hidden={route !== "eval"}>
+            <EvalLab active={route === "eval"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
+          </div>}
+          {(route === "pos" || route === "pbft") && <PlaceholderLab
+            moduleId={route} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate}
+          />}
+        </Suspense>
       </div>
 
       {/* Persistent fullscreen 14,000-particle 3D cube shared across Gate -> Portal */}

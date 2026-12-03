@@ -3,7 +3,7 @@
  * Redraws every animation frame straight from the engine; hovering or
  * clicking a block opens an HTML detail card.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Block } from "../../engine/kernel/types";
 import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
 import type { SimController } from "../sim/controller";
@@ -59,16 +59,16 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     let generation = sim.generation;
     let anim: MinerAnim = newMinerAnim();
-    let candidates = new Map<number, number>();
-    let candidatesAt = 0;
     let lastReal = performance.now();
     let cssW = 0;
+    let frameRevision = -1;
 
     const resize = () => {
       cssW = wrap.clientWidth;
+      if (!cssW) return;
       // Fit 02 Chain + Legend + 04 Wallets cleanly from top edge to bottom edge in one viewport.
       const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
-      const s = Math.max(0.64, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
+      const s = window.innerWidth <= 720 ? 1 : Math.max(0.9, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;
@@ -101,17 +101,11 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       }
 
       const engine = sim.engine;
-      const f = buildFrame(engine);
-      lastFrame.current = f;
-      if (realNow - candidatesAt > 250) {
-        candidatesAt = realNow;
-        candidates = new Map(
-          f.miners.map((m) => [
-            m.id,
-            engine.candidateFor(m.id).filter((t) => t.from !== "COINBASE").length,
-          ]),
-        );
+      if (frameRevision !== sim.revision || !lastFrame.current) {
+        lastFrame.current = buildFrame(engine);
+        frameRevision = sim.revision;
       }
+      const f = lastFrame.current;
 
       const s = scaleRef.current;
       const dpr = window.devicePixelRatio || 1;
@@ -123,7 +117,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       const layers: Layers = { bg: bgCtx, fg: ctx, gl: !!gl };
       const view = viewRef.current;
       drawChain(layers, f, view, theme, W, realNow, dt, pinnedRef.current);
-      drawMiners(layers, f, view, anim, theme, W, DESIGN_H, sim.simNow, realNow, sim.fx, candidates);
+      drawMiners(layers, f, view, anim, theme, W, DESIGN_H, sim.simNow, realNow, sim.fx);
       drawBanners(ctx, sim, theme, W, realNow);
       if (!sim.running) drawPaused(ctx, theme, W);
       gl?.render(theme, view.blocks, [...new Set(view.ghosts.values())], anim.cubes, anim.packets, realNow);
@@ -137,6 +131,16 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
       glCanvas.remove();
     };
   }, [sim]);
+
+  useEffect(() => {
+    const closeDetail = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !wrapRef.current?.getClientRects().length) return;
+      setPinned(null);
+      setHover(null);
+    };
+    window.addEventListener("keydown", closeDetail);
+    return () => window.removeEventListener("keydown", closeDetail);
+  }, []);
 
   const pickAt = (e: React.MouseEvent): Pick | null => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -152,6 +156,8 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
   const kind = shown ? lastFrame.current?.byId.get(shown.id)?.kind : undefined;
 
   return (
+    <>
+    <div className="canvas-scroll">
     <div className="canvas-wrap" ref={wrapRef}>
       <canvas ref={bgRef} className="layer" aria-hidden />
       <div ref={glHostRef} className="layer gl-host" aria-hidden />
@@ -159,7 +165,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
         ref={canvasRef}
         className="layer top"
         role="img"
-        aria-label="Live view of the blockchain: blocks, forks, the attacker's secret chain and the miners"
+        aria-label="Live blockchain and miners. Rolling hashes are animation only; Real shows the latest engine hash."
         onMouseMove={(e) => {
           const p = pickAt(e);
           setHover((h) => (p?.id === h?.id && p ? h : p));
@@ -182,6 +188,8 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
         />
       )}
     </div>
+    </div>
+    </>
   );
 }
 
@@ -251,7 +259,7 @@ function BlockCard(props: {
     if (h && Math.abs(h - cardH) > 2) setCardH(h);
   }, [b.id, b.txs.length, props.pinned, cardH]);
 
-  const valid = sim.engine.verifyBlock(b);
+  const valid = useMemo(() => sim.engine.verifyBlock(b), [sim.engine, b]);
   const nonce = b.extra.nonce as number | undefined;
   const root = b.extra.merkleRoot as string | undefined;
   const bits = (b.extra.difficultyBits as number) ?? sim.engine.difficulty;
@@ -286,8 +294,7 @@ function BlockCard(props: {
       <dl>
         <dt>Hash</dt>
         <dd className="mono">
-          <span className="good">{b.id.slice(0, zeros)}</span>
-          {b.id.slice(zeros)}
+          {b.parent === null ? b.id : <><span className="good">{b.id.slice(0, zeros)}</span>{b.id.slice(zeros)}</>}
         </dd>
         <dt>Previous</dt>
         <dd className="mono">{b.parent ? shortHash(b.parent, 10, 6) : "—"}</dd>
@@ -304,8 +311,8 @@ function BlockCard(props: {
           </>
         )}
       </dl>
-      <p className={`small ${valid.valid ? "good" : "bad"}`}>
-        {valid.valid
+      <p className={`small ${b.parent === null || valid.valid ? "good" : "bad"}`}>
+        {b.parent === null ? "Genesis defines the initial ledger; it is not mined." : valid.valid
           ? `✓ Valid: the hash starts with ${"0".repeat(zeros)} and matches the contents. Change one coin and it breaks.`
           : `✗ ${valid.error}`}
       </p>

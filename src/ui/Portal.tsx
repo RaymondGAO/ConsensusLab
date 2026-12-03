@@ -7,17 +7,17 @@
  *   - Lower "3 + 1" Grid: 01 PoW (Red), 02 PoS (Green), 03 PBFT (Cyan-Teal), and
  *     full-width 04 Cross-Protocol Evaluation (Electric Violet).
  */
-import AnimatedContent from "./components/AnimatedContent";
 import { ShapeGrid } from "./components/ShapeGrid";
+import AnimatedContent from "./components/AnimatedContent";
 import { TermButton } from "./components/Term";
 import type { PortalMode } from "./three/PortalHeroScene";
 
-export type RouteId = "portal" | "pow" | "pos" | "pbft" | "eval";
+import type { RouteId } from "./navigation";
+export type { RouteId } from "./navigation";
 
 interface Props {
   theme: "light" | "dark";
   revealed: boolean;
-  hoveredMode: PortalMode;
   onHoverMode: (mode: PortalMode) => void;
   onStageRef: (el: HTMLElement | null) => void;
   onToggleTheme: () => void;
@@ -55,7 +55,7 @@ const PROTOCOLS: ModuleCard[] = [
     id: "pos",
     n: "02",
     title: "Proof of Stake",
-    badge: "Partner Module",
+    badge: "Preview",
     accent: "green",
     specs: [
       { k: "Finality", v: "Economic (2 epochs)" },
@@ -68,10 +68,10 @@ const PROTOCOLS: ModuleCard[] = [
     id: "pbft",
     n: "03",
     title: "PBFT",
-    badge: "Partner Module",
+    badge: "Preview",
     accent: "cyan",
     specs: [
-      { k: "Finality", v: "Deterministic (Instant)" },
+      { k: "Finality", v: "Final on commit" },
       { k: "Tolerance", v: "N ≥ 3f + 1 replicas" },
       { k: "Complexity", v: "O(N²) messages / block" },
     ],
@@ -89,7 +89,6 @@ export function Portal({
   onNavigate,
 }: Props) {
   const isDark = theme === "dark";
-
   return (
     <>
       {/* Quiet architectural square grid backdrop (same motion/geometry as Gate, muted contrast) */}
@@ -117,7 +116,7 @@ export function Portal({
         />
       </div>
 
-      <div className={`portal-shell ${revealed ? "is-revealed" : "is-masked"}`}>
+      <div {...(!revealed ? { inert: "" } : {})} className={`portal-shell ${revealed ? "is-revealed" : "is-masked"}`}>
         <header className="portal-header">
           <button
             type="button"

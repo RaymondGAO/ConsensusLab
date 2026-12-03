@@ -42,8 +42,3 @@ export function hashMeetsTarget(hashHex: string, bits: number): boolean {
   const target = 1n << BigInt(256 - bits);
   return value < target;
 }
-
-/** Hex-string big-endian comparison helper (a < b). */
-export function hexLessThan(a: string, b: string): boolean {
-  return BigInt("0x" + a) < BigInt("0x" + b);
-}

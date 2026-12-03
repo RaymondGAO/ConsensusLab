@@ -11,7 +11,6 @@ import { TermButton } from "./Term";
 
 interface ReversalSummary {
   secretHeight: number;
-  oldPublicHeight: number;
   reorgDepth: number;
   victimBalance: number;
 }
@@ -19,7 +18,7 @@ interface ReversalSummary {
 const REVERSAL_BODY =
   "Miner 3 released a longer private branch that replaced the public chain. Honest miners automatically switched to the heavier history, turning the blocks that confirmed Bob's payment into orphans and erasing the 100-coin transfer.";
 
-export function ReversalOverlay({ sim }: { sim: SimController }) {
+export function ReversalOverlay({ sim, active }: { sim: SimController; active: boolean }) {
   const [summary, setSummary] = useState<ReversalSummary | null>(null);
   const [exiting, setExiting] = useState(false);
   const [instantReveal, setInstantReveal] = useState(false);
@@ -51,19 +50,14 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
       for (const e of sim.fx) {
         if (e.kind === "reversed" && e.realT > lastReversalT) {
           lastReversalT = e.realT;
-          const reorgFx = [...sim.fx].reverse().find((x) => x.kind === "reorg");
-          const reorgDepth = reorgFx && reorgFx.kind === "reorg" ? reorgFx.depth : 1;
-          const victimBalance = sim.engine.balancesAt(0).get(sim.victim) ?? 0;
-          const winningHeight = sim.engine.headOf(0)?.height ?? 0;
 
           setExiting(false);
           setInstantReveal(false);
           setBodyComplete(false);
           setSummary({
-            secretHeight: winningHeight,
-            oldPublicHeight: Math.max(0, winningHeight - 1),
-            reorgDepth,
-            victimBalance,
+            secretHeight: e.secretHeight,
+            reorgDepth: e.reorgDepth,
+            victimBalance: e.victimBalance,
           });
         }
       }
@@ -73,7 +67,7 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
   }, [sim]);
 
   useEffect(() => {
-    if (!summary) return;
+    if (!summary || !active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -85,9 +79,9 @@ export function ReversalOverlay({ sim }: { sim: SimController }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [summary, dismiss, revealOrDismiss]);
+  }, [summary, active, dismiss, revealOrDismiss]);
 
-  if (!summary) return null;
+  if (!summary || !active) return null;
 
   const statsVisible = bodyComplete || instantReveal;
 

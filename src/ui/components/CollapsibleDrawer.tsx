@@ -13,7 +13,7 @@ interface Props {
   title: ReactNode;
   className?: string;
   defaultOpen?: boolean;
-  children: ReactNode;
+  children: ReactNode | (() => ReactNode);
 }
 
 export function CollapsibleDrawer({ title, className = "", defaultOpen = false, children }: Props) {
@@ -89,9 +89,9 @@ export function CollapsibleDrawer({ title, className = "", defaultOpen = false, 
         <span className="dev-drawer-title">{title}</span>
       </button>
 
-      <div className={`dev-drawer-collapse ${open ? "is-open" : ""}`} aria-hidden={!open}>
+      <div className={`dev-drawer-collapse ${open ? "is-open" : ""}`} aria-hidden={!open} {...(!open ? { inert: "" } : {})}>
         <div ref={innerRef} className="dev-drawer-inner">
-          {children}
+          {typeof children === "function" ? (open ? children() : null) : children}
         </div>
       </div>
     </section>

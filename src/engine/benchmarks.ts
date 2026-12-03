@@ -62,6 +62,11 @@ export interface PbftBenchRow {
 }
 
 export interface CompareSummaryRow {
+  latencyMs: number;
+  nodeCount: number;
+  txLambda: number;
+  durationMs: number;
+  seedOffset: number;
   protocol: "PoW" | "PoS" | "PBFT";
   finalityType: string;
   faultTolerance: string;
@@ -115,7 +120,7 @@ export function rowsToCsv<T extends object>(rows: readonly T[]): string {
     header
       .map((h) => {
         const raw = String((r as Record<string, unknown>)[h] ?? "");
-        return raw.includes(",") ? `"${raw.replace(/"/g, '""')}"` : raw;
+        return /[,"\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
       })
       .join(","),
   );
@@ -566,6 +571,7 @@ export function runCrossProtocolSeed(seed: number, opts?: CompareOptions): Compa
 export function summarizeCompareSamples(
   samples: readonly CompareSeedSample[],
   durationMs = COMPARE_BASELINE.durationMs,
+  options: CompareOptions = {},
 ): CompareSummaryRow[] {
   const nSeeds = Math.max(1, samples.length);
   type Acc = {
@@ -638,6 +644,9 @@ export function summarizeCompareSamples(
       finalityType,
       faultTolerance,
       seeds: samples.length,
+      ...COMPARE_BASELINE,
+      ...options,
+      durationMs,
       avgBlocks: round(avgBlocks, 1),
       avgTxs: round(avgTxs, 1),
       avgTps: round((avgTxs / durationMs) * 1000, 2),
@@ -653,7 +662,7 @@ export function summarizeCompareSamples(
   return [
     summarize("PoW", "Probabilistic (6 blocks)", "<50% hash power", accPow),
     summarize("PoS", "Checkpoint (Casper 2/3 stake)", "<33% stake", accPos),
-    summarize("PBFT", "Immediate deterministic", "f < N/3 (N >= 3f+1)", accPbft),
+    summarize("PBFT", "Deterministic on commit", "f < N/3 (N >= 3f+1)", accPbft),
   ];
 }
 
@@ -671,5 +680,5 @@ export function runCrossProtocolComparison(
   for (let i = 0; i < nSeeds; i++) {
     samples.push(runCrossProtocolSeed(seedOffset + i, opts));
   }
-  return summarizeCompareSamples(samples, durationMs);
+  return summarizeCompareSamples(samples, durationMs, opts);
 }

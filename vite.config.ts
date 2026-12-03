@@ -12,5 +12,14 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ["three"],
+          react: ["react", "react-dom"],
+          gsap: ["gsap", "gsap/ScrollTrigger"],
+        },
+      },
+    },
   },
 });

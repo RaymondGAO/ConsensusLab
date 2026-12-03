@@ -24,6 +24,16 @@ function config(overrides: Partial<PoWConfig> = {}): PoWConfig {
 }
 
 describe("PowEngine — honest network", () => {
+  it("canonicalizes sub-nanosecond clock noise but detects timestamp tampering", () => {
+    const engine = new PowEngine(config());
+    engine.run(1000);
+    const block = engine.chainOf(0)[1];
+    assert.ok(block);
+    const clockNoise = Number.EPSILON * Math.max(1, block.time);
+    assert.equal(engine.verifyBlock({ ...block, time: block.time + clockNoise }).valid, true);
+    assert.equal(engine.verifyBlock({ ...block, time: block.time + 0.001 }).valid, false);
+  });
+
   it("mines a chain whose every block passes verification", () => {
     const engine = new PowEngine(config());
     engine.run(engine.clock.time + 5000);

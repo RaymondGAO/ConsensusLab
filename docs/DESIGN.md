@@ -1,7 +1,7 @@
 # ConsensusLab — Design System
 
-The visual and interaction rules for the ConsensusLab UI. Read this before
-adding a panel, a control, or a new protocol view. The source of truth for
+> Historical design notes. Superseded by [newdesign.md](newdesign.md).
+> Old fonts, colors, and motion guidance below are retained for context only. The source of truth for
 values is [`src/ui/styles.css`](../src/ui/styles.css) (CSS custom properties).
 The canvas reads the same properties through `readTheme()` in
 [`src/ui/colors.ts`](../src/ui/colors.ts).

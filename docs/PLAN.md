@@ -1,8 +1,8 @@
 # ConsensusLab — Plan
 
 The engines are done. The PoW, Casper-lite PoS and PBFT engines, the shared
-kernel and the cross-protocol benchmarks are all built and tested (60 tests
-passing). The app, though, only shows PoW. Our report
+kernel and the cross-protocol benchmarks are all built and tested (64 tests
+passing). The app exposes the PoW lab and an interactive Evaluation lab; PoS/PBFT lab pages are previews. Our report
 ([RESEARCH.md](../RESEARCH.md)) claims four things that set ConsensusLab
 apart:
 
@@ -14,7 +14,7 @@ apart:
 Only the 51% double-spend is visible today. The goal now is to **put
 the existing engines on screen**: every item below exposes work that already
 passes tests rather than building new simulation logic. Visual rules are in
-[DESIGN.md](DESIGN.md).
+[newdesign.md](newdesign.md).
 
 **How to use this file.** Items move up a section as they become clear. Tick
 items when their "done when" check passes. Keep each section short; ideas
@@ -22,15 +22,15 @@ that aren't decided go in *Later*.
 
 ## Now
 
-- [ ] **Protocol switcher.** Add a `PoW · PoS · PBFT` selector in the masthead,
+- [x] **Module navigation.** Shared navigation links Portal, PoW, PoS/PBFT previews and Evaluation.
+- [ ] **Shared simulation adapter.** Add a `PoW · PoS · PBFT` selector in the masthead,
       and make `SimController` / `useSimulation` engine-agnostic. Today they
       are tied to `PowEngine`.
       *Done when:* all three engines run behind the same controls, wallets and
       event log, and PoW behaves exactly as before.
       `src/ui/sim/`, `src/ui/App.tsx`
-- [ ] **Update README.** It still says "M1 complete". Replace that with the
-      current status, a screenshot and the feature list.
-      *Done when:* the README matches what ships.
+- [x] **Update README.** Document shipped labs, preview pages, local commands,
+      reproducibility and the active design specification.
 
 ## Next
 
@@ -46,7 +46,7 @@ All of these depend on the protocol switcher, except the compare view.
       `f+1`: up to f faulty triggers a view change and recovers; f+1 faulty
       stalls.
       *Done when:* the `N ≥ 3f+1` boundary is visible for N = 4 and N = 7.
-- [ ] **Compare view.** Run `runCrossProtocolComparison()` in the browser and
+- [x] **Compare view.** Run `runCrossProtocolComparison()` in the browser and
       chart throughput, finality, forks, messages and hashes. Include the PoW
       51% success curve.
       *Done when:* the numbers match `out/bench-compare.csv` for the same
@@ -60,8 +60,8 @@ All of these depend on the protocol switcher, except the compare view.
 
 - [ ] **Network partitions.** Split/heal controls and a latency slider: PoW
       forks then reorgs, PoS finality pauses, the PBFT minority stalls.
-- [ ] **Reproducibility controls.** Seed input, "rerun same seed", and CSV
-      export of the run.
+- [x] **Evaluation reproducibility.** Completed results retain their own parameters and seed ranges; CSV/ZIP exports include reproduction details.
+- [ ] **PoW reproducibility controls.** User-selectable seed and export of the live experiment.
 - [ ] **Live demo.** Deploy to GitHub Pages from CI so the report links to a
       working URL.
 - [ ] **Tour, accessibility and responsive pass.** Extend the tour to the
@@ -73,7 +73,7 @@ All of these depend on the protocol switcher, except the compare view.
 - Real networking, real wallets or smart contracts.
 - Other protocols (Raft, HotStuff, Tendermint). List these as future work in
   the report.
-- New visual directions. Follow DESIGN.md.
+- New visual directions. Follow newdesign.md.
 
 ## Rules for every change
 
@@ -89,5 +89,3 @@ All of these depend on the protocol switcher, except the compare view.
   *Later* is in scope.
 - **Ownership.** Suggested split: one person takes the switcher and the PoS
   lab, the other takes the PBFT lab and the compare view.
-- **Compare view.** Should it be a fourth tab beside the protocols, or a panel
-  under the labs?

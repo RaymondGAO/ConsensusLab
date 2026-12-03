@@ -10,6 +10,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  COMPARE_BASELINE, rowsToCsv,
   runCrossProtocolComparison,
   runPbftBenchmarks,
   runPosBenchmarks,
@@ -19,15 +20,6 @@ import {
   type PosBenchRow,
   type PowBenchRow,
 } from "../src/engine/benchmarks";
-
-function toCsv<T extends object>(rows: readonly T[]): string {
-  if (rows.length === 0) return "";
-  const header = Object.keys(rows[0]);
-  const lines = rows.map((r) =>
-    header.map((h) => String((r as Record<string, unknown>)[h])).join(","),
-  );
-  return [header.join(","), ...lines].join("\n") + "\n";
-}
 
 function groupBy<T extends { scenario: string }>(rows: readonly T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -109,8 +101,23 @@ function parseArg(args: string[], flag: string, fallback: string): string {
 
 function main(): void {
   const args = process.argv.slice(2);
-  const nSeeds = Math.max(1, Number(parseArg(args, "--seeds", "20")));
+  const numeric = (flag: string, fallback: number, min: number, integer = false) => {
+    const value = Number(parseArg(args, flag, String(fallback)));
+    if (!Number.isFinite(value) || value < min || (integer && !Number.isInteger(value))) {
+      throw new Error(`${flag} must be ${integer ? "an integer" : "a number"} >= ${min}`);
+    }
+    return value;
+  };
+  const nSeeds = numeric("--seeds", 20, 1, true);
+  const compareOptions = {
+    latencyMs: numeric("--latency", COMPARE_BASELINE.latencyMs, 0),
+    nodeCount: numeric("--nodes", COMPARE_BASELINE.nodeCount, 4, true),
+    txLambda: numeric("--tx-rate", COMPARE_BASELINE.txLambda, 0),
+    durationMs: numeric("--duration", COMPARE_BASELINE.durationMs, 1),
+    seedOffset: numeric("--seed-offset", COMPARE_BASELINE.seedOffset, 0, true),
+  };
   const protocol = parseArg(args, "--protocol", "all").toLowerCase();
+  if (!["all", "pow", "pos", "pbft", "compare"].includes(protocol)) throw new Error("Unknown protocol");
   const json = args.includes("--json");
 
   const outDir = join(process.cwd(), "out");
@@ -121,25 +128,25 @@ function main(): void {
 
   if (protocol === "all" || protocol === "pow") {
     const powRows = runPowBenchmarks(nSeeds);
-    writeFileSync(join(outDir, "bench-pow.csv"), toCsv(powRows));
+    writeFileSync(join(outDir, "bench-pow.csv"), rowsToCsv(powRows));
     printPowTable(powRows);
     jsonOut.pow = powRows;
   }
   if (protocol === "all" || protocol === "pos") {
     const posRows = runPosBenchmarks(nSeeds);
-    writeFileSync(join(outDir, "bench-pos.csv"), toCsv(posRows));
+    writeFileSync(join(outDir, "bench-pos.csv"), rowsToCsv(posRows));
     printPosTable(posRows);
     jsonOut.pos = posRows;
   }
   if (protocol === "all" || protocol === "pbft") {
     const pbftRows = runPbftBenchmarks(nSeeds);
-    writeFileSync(join(outDir, "bench-pbft.csv"), toCsv(pbftRows));
+    writeFileSync(join(outDir, "bench-pbft.csv"), rowsToCsv(pbftRows));
     printPbftTable(pbftRows);
     jsonOut.pbft = pbftRows;
   }
   if (protocol === "all" || protocol === "compare") {
-    const compareRows = runCrossProtocolComparison(nSeeds);
-    writeFileSync(join(outDir, "bench-compare.csv"), toCsv(compareRows));
+    const compareRows = runCrossProtocolComparison(nSeeds, compareOptions);
+    writeFileSync(join(outDir, "bench-compare.csv"), rowsToCsv(compareRows));
     printCompareTable(compareRows);
     jsonOut.compare = compareRows;
   }

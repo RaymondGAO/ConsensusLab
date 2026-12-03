@@ -7,7 +7,7 @@
  * Space key), reports live 0..1 progress via `onProgress`, and supports quick
  * click skip via `onQuickClick`.
  */
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 interface Props {
   children: ReactNode;
@@ -55,7 +55,6 @@ export function HoldButton({
   onQuickClick,
   onHold,
 }: Props) {
-  const waveClipId = useId();
   const [progress, setProgress] = useState(0);
   const [holding, setHolding] = useState(false);
   const [done, setDone] = useState(false);
@@ -93,6 +92,7 @@ export function HoldButton({
   }, [resetAfter]);
 
   useEffect(() => {
+    if (!isHeld && progressRef.current === 0) return;
     let raf = 0;
     let last = performance.now();
 
@@ -117,11 +117,11 @@ export function HoldButton({
         setPhase((p) => (p + dt * 0.009) % (Math.PI * 2));
       }
 
-      raf = requestAnimationFrame(tick);
+      if (!doneRef.current && (holdingRef.current || progressRef.current > 0)) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [holdTime, releaseTime, wave, finishHold]);
+  }, [holdTime, releaseTime, wave, finishHold, isHeld]);
 
   const vw = 240;
   const vh = 52;
@@ -194,11 +194,6 @@ export function HoldButton({
         preserveAspectRatio="none"
         aria-hidden
       >
-        <defs>
-          <clipPath id={waveClipId}>
-            <path d={wavePath} />
-          </clipPath>
-        </defs>
         <path d={wavePath} fill={fillColor} />
       </svg>
 

@@ -31,7 +31,7 @@ function shouldUsePhraseMode(prev: string, curr: string, mode: "auto" | "char" |
   return false;
 }
 
-export function NumberPopIn({ value, mode = "auto", className = "" }: Props) {
+function AnimatedValue({ value, mode = "auto", className = "" }: Props) {
   const str = String(value);
   const lastRef = useRef(str);
   const [swap, setSwap] = useState<{ prev: string; curr: string; tick: number }>({
@@ -109,4 +109,11 @@ export function NumberPopIn({ value, mode = "auto", className = "" }: Props) {
       })}
     </span>
   );
+}
+
+export function NumberPopIn(props: Props) {
+  return <span className={`number-value direction-${props.direction ?? "up"}`}>
+    <span className="sr-only">{String(props.value)}</span>
+    <span aria-hidden="true"><AnimatedValue {...props} /></span>
+  </span>;
 }

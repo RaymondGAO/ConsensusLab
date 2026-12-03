@@ -600,8 +600,10 @@ export function PortalHeroScene({
     const wire = new THREE.LineSegments(edgeGeo, edgeMat);
     cloud.add(wire);
 
+    let palette = getComputedStyle(document.documentElement);
     let isDark = document.documentElement.dataset.theme === "dark";
     const syncTheme = () => {
+      palette = getComputedStyle(document.documentElement);
       isDark = document.documentElement.dataset.theme === "dark";
       uniforms.uBase.value.set(isDark ? 0xe6e6f4 : 0x3b3b48);
       uniforms.uOpacity.value = isDark ? 0.80 : 0.68;
@@ -734,11 +736,8 @@ export function PortalHeroScene({
       }
 
       // Module accent colors: Violet default/Eval, Red PoW, Green PoS, Cyan-Teal PBFT
-      if (m === "pow") accentTarget.set(0xe10600);
-      else if (m === "pos") accentTarget.set(isDark ? 0x40916c : 0x2d6a4f);
-      else if (m === "pbft") accentTarget.set(isDark ? 0x22d3ee : 0x0e7490);
-      else if (m === "eval") accentTarget.set(0xa78bfa);
-      else accentTarget.set(ch > 0.05 ? 0x5227ff : 0xa78bfa);
+      const token = m === "pow" ? "--red" : m === "pos" ? "--green" : m === "pbft" ? "--cyan" : "--violet";
+      accentTarget.set(palette.getPropertyValue(token).trim());
 
       uniforms.uAccent.value.lerp(accentTarget, damp);
       edgeMat.color.lerp(accentTarget, damp);

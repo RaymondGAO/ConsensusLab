@@ -1,7 +1,7 @@
 /**
  * Wallets (ledger), Waiting Room (mempool), Event Log, Developer View.
  */
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { minerIdOf, minerMark } from "../colors";
 import { CollapsibleDrawer } from "../components/CollapsibleDrawer";
 import { NumberPopIn } from "../components/NumberPopIn";
@@ -22,8 +22,8 @@ function formatAddress(addr: string): string {
 
 export function Mempool({ sim }: { sim: SimController }) {
   const engine = sim.engine;
-  const onChain = new Set<string>();
-  for (const b of engine.chainOf(0)) for (const t of b.txs) onChain.add(t.id);
+  const head = engine.headOf(0)?.id;
+  const onChain = useMemo(() => new Set(engine.chainOf(0).flatMap(b => b.txs.map(t => t.id))), [engine, head]);
   const pending = engine.mempool.filter((t) => !onChain.has(t.id));
   const st = engine.attackStatus();
   const showSecret = st.stage === "payment-pending" || st.stage === "payment-confirmed" || st.stage === "racing";
@@ -168,6 +168,12 @@ export function StoryFeed({ sim }: { sim: SimController }) {
 // ------------------------------------------------------ developer view
 
 export function DevDrawer({ sim }: { sim: SimController }) {
+  return <CollapsibleDrawer title="Developer view — Raw metrics and event log">
+    {() => <DeveloperData sim={sim} />}
+  </CollapsibleDrawer>;
+}
+
+function DeveloperData({ sim }: { sim: SimController }) {
   const engine = sim.engine;
   const snapshot = engine.metrics.snapshot();
   const finality = engine.metrics.statsOf("pow.finality-ms");
@@ -175,7 +181,7 @@ export function DevDrawer({ sim }: { sim: SimController }) {
     .slice(-40)
     .map((e) => `${e.t.toFixed(1)}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`);
   return (
-    <CollapsibleDrawer title="Developer View — Raw metrics and event log">
+    <>
       <div className="dev-grid">
         <div>
           <h3>Metrics</h3>
@@ -201,6 +207,6 @@ export function DevDrawer({ sim }: { sim: SimController }) {
           <pre className="log">{events.join("\n")}</pre>
         </div>
       </div>
-    </CollapsibleDrawer>
+    </>
   );
 }

@@ -14,7 +14,7 @@ export type Fx =
   | { kind: "found"; miner: number; height: number; blockId: string; secret: boolean; realT: number }
   | { kind: "packet"; from: number; to: number; t0: number; t1: number; secret: boolean }
   | { kind: "reorg"; depth: number; realT: number }
-  | { kind: "reversed"; realT: number };
+  | { kind: "reversed"; realT: number; secretHeight: number; reorgDepth: number; victimBalance: number };
 
 const MAX_STORY = 80;
 
@@ -30,6 +30,9 @@ export class SimController {
   fx: Fx[] = [];
   /** Bumped on reset so components can drop per-engine caches. */
   generation = 0;
+  revision = 0;
+  private pendingReversal: { depth: number; head: string } | null = null;
+  private shownPayment: string | null = null;
 
   private unsub: (() => void) | null = null;
   private raf = 0;
@@ -97,6 +100,9 @@ export class SimController {
     this.fx = [];
     this.forkHeights = new Set();
     this.generation++;
+    this.revision++;
+    this.pendingReversal = null;
+    this.shownPayment = null;
     this.attach();
   }
 
@@ -106,6 +112,7 @@ export class SimController {
     const target = Math.max(this.simNow, this.engine.clock.time) + virtualMs;
     this.engine.run(target);
     this.simNow = target;
+    this.settleReversal();
   }
 
   /** Run until exactly one more block is found (public or secret). */
@@ -117,6 +124,25 @@ export class SimController {
       if (!this.engine.step()) break;
     }
     this.simNow = Math.max(this.simNow, this.engine.clock.time);
+    this.settleReversal();
+  }
+
+  private settleReversal(): void {
+    const pending = this.pendingReversal;
+    const status = this.engine.attackStatus();
+    if (!pending || status.stage === "idle" || this.shownPayment === status.paymentTxId) return;
+    const chain = this.engine.chainOf(0);
+    if (!chain.some(block => block.id === pending.head)) return;
+    this.fx.push({
+      kind: "reversed", realT: performance.now(),
+      secretHeight: this.engine.headOf(0)?.height ?? 0,
+      reorgDepth: pending.depth,
+      victimBalance: this.engine.balancesAt(0).get(this.victim) ?? 0,
+    });
+    this.shownPayment = status.paymentTxId;
+    this.pendingReversal = null;
+    this.running = false;
+    this.revision++;
   }
 
   // -------------------------------------------------------------- events
@@ -124,6 +150,7 @@ export class SimController {
   private attach(): void {
     const ctx = { victim: this.victim, viewNode: 0, reward: this.engine.reward };
     this.unsub = this.engine.log.onEvent((e) => {
+      this.revision++;
       const line = narrate(e, ctx);
       // A fork at one height is logged once per delivered copy; say it once.
       if (e.type === "pow.fork-observed") {
@@ -176,11 +203,20 @@ export class SimController {
       case "pow.attack-released":
         broadcast(Number(d.miner), true);
         break;
-      case "pow.double-spend":
-        this.fx.push({ kind: "reversed", realT });
-        break;
+
       case "pow.reorg":
-        if (Number(d.node) === 0) this.fx.push({ kind: "reorg", depth: Number(d.depth), realT });
+        if (Number(d.node) === 0) {
+          this.fx.push({ kind: "reorg", depth: Number(d.depth), realT });
+          const status = this.engine.attackStatus();
+          let block = this.engine.tree.get(String(d.newHead))?.block;
+          while (block && status.stage !== "idle") {
+            if (block.txs.some(tx => tx.id === status.secretTxId)) {
+              this.pendingReversal = { depth: Number(d.depth), head: String(d.newHead) };
+              break;
+            }
+            block = block.parent ? this.engine.tree.get(block.parent)?.block : undefined;
+          }
+        }
         break;
     }
     // Drop finished effects.

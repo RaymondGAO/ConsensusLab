@@ -68,6 +68,7 @@ interface AccountState {
 }
 
 export interface MinerInfo {
+  lastHash: string | null;
   id: number;
   address: string;
   hashrate: number;
@@ -134,6 +135,7 @@ export class PowEngine {
   /** Txs an attacker keeps out of the mempool to double-spend with. */
   private attackerStash = new Map<number, Tx[]>();
   /** Pending double-spend pair: public tx -> conflicting tx (same nonce). */
+  private lastHashes = new Map<number, string>();
   private doubleSpend: { publicTx: Tx; secretTx: Tx; attacker: number } | null = null;
   /** Most recent double-spend (kept after completion, for the UI only). */
   private lastDoubleSpend: { publicTx: Tx; secretTx: Tx; attacker: number } | null = null;
@@ -171,6 +173,7 @@ export class PowEngine {
     this.network = new Network(this.clock, this.log, this.rng.derive(1), {
       nodes: cfg.miners.map((m) => ({
         id: m.id,
+        lastHash: this.lastHashes.get(m.id) ?? null,
         name: `miner-${m.id}`,
         strategy: "honest",
         online: true,
@@ -342,7 +345,7 @@ export class PowEngine {
     const bits = (block.extra.difficultyBits as number) ?? this.difficultyBits;
     const recomputed = this.computeBlockHash(
       block.parent ?? "",
-      block.txs,
+      merkleRoot(block.txs.map(tx => tx.id)),
       block.extra.nonce as number,
       block.time,
       block.height,
@@ -410,6 +413,7 @@ export class PowEngine {
           : (this.views.get(m.id)?.head ?? this.genesisId);
       return {
         id: m.id,
+        lastHash: this.lastHashes.get(m.id) ?? null,
         address: m.address,
         hashrate: m.hashrate,
         share: m.hashrate / total,
@@ -498,8 +502,7 @@ export class PowEngine {
 
   /**
    * Adjust the background transaction arrival rate (0 = quiet chain).
-   * Quiet mode makes the double-spend the ONLY money movement, so the
-   * victim's balance changes by exactly the attack amount.
+   * Stops new arrivals; transactions already pending remain eligible for mining.
    */
   setTxLambda(lambda: number): void {
     this.txLambda = Math.max(0, lambda);
@@ -574,10 +577,11 @@ export class PowEngine {
     let hash = "";
     do {
       nonce = (nonce + 1) >>> 0;
-      hash = this.computeBlockHash(tip, txs, nonce, time, height, this.difficultyBits);
+      hash = this.computeBlockHash(tip, root, nonce, time, height, this.difficultyBits);
       attempts++;
     } while (!hashMeetsTarget(hash, this.difficultyBits) && attempts < this.maxMineAttempts);
     this.metrics.inc("pow.hashes", attempts);
+    this.lastHashes.set(minerId, hash);
 
     if (!hashMeetsTarget(hash, this.difficultyBits)) {
       // Extremely unlucky: give up this attempt and try again later.
@@ -757,14 +761,15 @@ export class PowEngine {
 
   private computeBlockHash(
     parentId: string,
-    txs: Tx[],
+    root: string,
     nonce: number,
     time: number,
     height: number,
     bits: number,
   ): string {
-    const root = merkleRoot(txs.map((t) => t.id));
-    return sha256Hex(parentId, root, nonce, time, height, bits);
+    // Transcendental math can differ in its last bits across JS engines.
+    // A canonical nanosecond timestamp keeps the same header hash everywhere.
+    return sha256Hex(parentId, root, nonce, time.toFixed(6), height, bits);
   }
 
   /** Handle a block arriving over the network. */
