@@ -1,8 +1,8 @@
 # ConsensusLab — Plan
 
 The engines are done. The PoW, Casper-lite PoS and PBFT engines, the shared
-kernel and the cross-protocol benchmarks are all built and tested (79 tests
-passing). The app exposes the PoW lab, the PoS lab and an interactive Evaluation lab; the PBFT lab page is a preview. Our report
+kernel and the cross-protocol benchmarks are all built and tested (101 tests
+passing). The app exposes the PoW, PoS and PBFT labs and an interactive Evaluation lab. Our report
 ([RESEARCH.md](../RESEARCH.md)) claims four things that set ConsensusLab
 apart:
 
@@ -22,9 +22,9 @@ that aren't decided go in *Later*.
 
 ## Now
 
-- [x] **Module navigation.** Shared navigation links Portal, PoW, PoS, the PBFT preview and Evaluation.
+- [x] **Module navigation.** Shared navigation links Portal, PoW, PoS, PBFT and Evaluation.
 - [ ] **Shared simulation adapter.** *(Partly done: `SimLoop` in `src/ui/sim/loop.ts`
-      now drives both PoW and PoS, and `useSimulation` takes any controller.
+      now drives PoW, PoS and PBFT, and `useSimulation` takes any controller.
       Remaining: one switcher-driven page instead of one page per protocol.)* Add a `PoW · PoS · PBFT` selector in the masthead,
       and make `SimController` / `useSimulation` engine-agnostic. Today they
       are tied to `PowEngine`.
@@ -47,11 +47,17 @@ All of these depend on the protocol switcher, except the compare view.
       in this engine the stall comes from the 60/40 split — no side holds 2/3 —
       while nothing-at-stake shows up as free double votes after reconnecting;
       it does not lengthen the stall.)*
-- [ ] **PBFT lab.** Show the replica grid, PRE-PREPARE → PREPARE → COMMIT
+- [x] **PBFT lab.** Show the replica grid, PRE-PREPARE → PREPARE → COMMIT
       message flow and the primary. Add a faulty-replicas meter from 0 to
       `f+1`: up to f faulty triggers a view change and recovers; f+1 faulty
       stalls.
       *Done when:* the `N ≥ 3f+1` boundary is visible for N = 4 and N = 7.
+      *(Live: `src/ui/PbftLab.tsx`, tests in `tests/pbft-lab.test.ts`. Finding:
+      the engine drops PREPAREs for a view a replica has not entered yet, and a
+      new leader sends its PREPARE only 10 ms after NEW-VIEW. With jitter above
+      10 ms the vote can overtake NEW-VIEW; at exactly 2f+1 honest replicas
+      (N = 4, one silent) every new view then times out. The lab keeps jitter at
+      8 ms; buffering future-view votes in the engine would fix it properly.)*
 - [x] **Compare view.** Run `runCrossProtocolComparison()` in the browser and
       chart throughput, finality, forks, messages and hashes. Include the PoW
       51% success curve.
@@ -70,8 +76,8 @@ All of these depend on the protocol switcher, except the compare view.
 - [ ] **PoW reproducibility controls.** User-selectable seed and export of the live experiment.
 - [ ] **Live demo.** Deploy to GitHub Pages from CI so the report links to a
       working URL.
-- [ ] **Tour, accessibility and responsive pass.** Extend the tour to the
-      PBFT lab (PoS has one); complete each scenario keyboard-only; check 1120px, tablet
+- [ ] **Tour, accessibility and responsive pass.** *(Tours exist for PoW, PoS
+      and PBFT.)* Complete each scenario keyboard-only; check 1120px, tablet
       and mobile widths.
 
 ## Not doing

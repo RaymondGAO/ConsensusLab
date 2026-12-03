@@ -19,6 +19,11 @@ export interface NarrateContext {
   /** Node whose view the page shows; per-node events are reported only for it. */
   viewNode: number;
   reward: number;
+  /** Which lab is narrating; routes shared net.* / scenario.* events. Default: PoW/PoS. */
+  protocol?: "pbft";
+  /** PBFT: replica count and quorum size (2f + 1) for sentences. */
+  replicas?: number;
+  quorum?: number;
 }
 
 const name = (id: unknown) => `miner-${String(id)}`;
@@ -31,6 +36,8 @@ export function narrate(e: LogEvent, ctx: NarrateContext): StoryLine | null {
     text,
     tone,
   });
+
+  if (ctx.protocol === "pbft") return narratePbft(e, d, ctx, line);
 
   switch (e.type) {
     case "pow.block-mined":
@@ -132,6 +139,7 @@ export function narrate(e: LogEvent, ctx: NarrateContext): StoryLine | null {
       return line("✓", `Restored block ${h} to its original transactions. Hash verification passes again.`, "good");
     }
     default:
+      if (e.type.startsWith("pbft.")) return narratePbft(e, d, ctx, line);
       return e.type.startsWith("pos.") || e.type.startsWith("net.") || e.type.startsWith("scenario.")
         ? narratePos(e, d, ctx, line)
         : null;
@@ -232,4 +240,60 @@ function pct(part: unknown, total: unknown): string {
   const t = Number(total);
   if (!t) return "0%";
   return `${Math.round((Number(part) / t) * 100)}%`;
+}
+
+const rep = (id: unknown) => `Replica ${String(id)}`;
+const blk = (seq: unknown) => `#${String(seq ?? 0).padStart(3, "0")}`;
+
+const STRATEGY_TEXT: Record<string, string> = {
+  honest: "is honest again and follows the rules",
+  crash: "crashed: it is offline and sends nothing",
+  silent: "went silent: it is online but never speaks",
+  lie: "turned traitor: it sends fake votes and forged blocks",
+  equivocate: "turned two-faced: it tells different replicas different things",
+  delay: "is now slow: its messages arrive late",
+};
+
+/** PBFT and its network events (PBFT lab). Per-node events arrive pre-filtered by the controller. */
+function narratePbft(
+  e: LogEvent,
+  d: Record<string, unknown>,
+  ctx: NarrateContext,
+  line: (icon: string, text: string, tone?: Tone) => StoryLine,
+): StoryLine | null {
+  const n = ctx.replicas ?? 4;
+  const q = ctx.quorum ?? 3;
+  switch (e.type) {
+    case "pbft.pre-prepare":
+      if (d.malicious) {
+        return line("🛑", `Leader ${rep(d.primary)} sent a forged block ${blk(d.seq)}. Its fingerprint doesn't match, so nobody votes for it.`, "attack");
+      }
+      return line("📦", `Leader ${rep(d.primary)} proposed block ${blk(d.seq)} (PRE-PREPARE). Every replica now checks it and votes.`);
+    case "pbft.equivocate-proposal":
+      return line("◆", `Leader ${rep(d.primary)} sent two DIFFERENT blocks ${blk(d.seq)} to different replicas, hoping to split them.`, "attack");
+    case "pbft.prepared":
+      return line("☑", `${rep(d.node)} heard ${d.votes} matching PREPARE votes (${q} needed) and sent COMMIT.`);
+    case "pbft.finalized":
+      return line("🔒", `Block ${blk(d.seq)} is FINAL after ${d.afterMs} ms: ${q} of ${n} replicas agreed in both voting rounds. It can never be undone.`, "good");
+    case "pbft.rejected":
+      return line("🛑", `${rep(d.node)} rejected a block from ${rep(d.from)}: ${String(d.reason ?? "invalid")}.`, "bad");
+    case "pbft.view-change-start":
+      return line("⏱", `No block arrived in time. Replicas vote to replace the leader (view ${d.fromView} → ${d.toView}).`, "warn");
+    case "pbft.new-view":
+      return line("👑", `${rep(d.primary)} collected ${d.votes} view-change votes and is the new leader (view ${d.newView}).`, "good");
+    case "scenario.strategy":
+      return line(d.strategy === "honest" ? "✓" : "◆", `${rep(d.node)} ${STRATEGY_TEXT[String(d.strategy)] ?? `now behaves as "${String(d.strategy)}"`}.`, d.strategy === "honest" ? "good" : "attack");
+    case "net.partition": {
+      const groups = (d.groups as number[][] | undefined) ?? [];
+      const text = groups.map((g) => g.map((id) => `R${id}`).join("+")).join(" | ");
+      return line("✂️", `The network split (${text}). No side has ${q} replicas, so nobody can finish a vote.`, "warn");
+    }
+    case "net.heal":
+      return line("🔗", "The network reconnected. Replicas catch up and voting resumes.");
+    case "net.node-crash":
+    case "net.node-recover":
+      return null; // scenario.strategy already tells the story
+    default:
+      return null;
+  }
 }

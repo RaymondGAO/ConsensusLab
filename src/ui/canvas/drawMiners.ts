@@ -21,6 +21,8 @@ export interface MinerCube {
   offline: boolean;
   /** 0..1 flash after finding a block. */
   flash: number;
+  /** Flash colour; defaults to green (red for PoW's attacker, miner 3). */
+  flashTone?: "green" | "red" | "cyan";
 }
 
 export interface Packet {
@@ -29,7 +31,7 @@ export interface Packet {
   size: number;
   alpha: number;
   rot: number;
-  color: "ink" | "green" | "red";
+  color: "ink" | "green" | "red" | "cyan";
 }
 
 export interface HashTipHit {

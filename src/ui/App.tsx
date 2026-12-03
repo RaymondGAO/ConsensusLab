@@ -9,7 +9,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Portal, type RouteId } from "./Portal";
 import { ColdIntro } from "./components/ColdIntro";
 import { PortalGate } from "./components/PortalGate";
-import { PlaceholderLab } from "./panels/PlaceholderLab";
 import { PortalHeroScene, type PortalMode } from "./three/PortalHeroScene";
 
 const loadEval = () => import("./EvalLab");
@@ -18,6 +17,8 @@ const loadPow = () => import("./PowLab");
 const PowLab = lazy(() => loadPow().then(m => ({ default: m.PowLab })));
 const loadPos = () => import("./PosLab");
 const PosLab = lazy(() => loadPos().then(m => ({ default: m.PosLab })));
+const loadPbft = () => import("./PbftLab");
+const PbftLab = lazy(() => loadPbft().then(m => ({ default: m.PbftLab })));
 
 type ThemeName = "light" | "dark";
 
@@ -106,7 +107,7 @@ export default function App() {
   // Prevent accidental Space page-scrolling across Portal, Eval, and preview routes
   // (PoW and PoS labs handle Space directly as their Play/Pause shortcut).
   useEffect(() => {
-    if (route === "pow" || route === "pos") return;
+    if (route === "pow" || route === "pos" || route === "pbft") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement | null;
@@ -162,7 +163,7 @@ export default function App() {
     cancelAnimationFrame(routeRaf.current ?? 0);
     if (next === route) { setTransitioning(false); return; }
     setTransitioning(true);
-    const loaded = next === "pow" ? loadPow() : next === "pos" ? loadPos() : next === "eval" ? loadEval() : Promise.resolve();
+    const loaded = next === "pow" ? loadPow() : next === "pos" ? loadPos() : next === "pbft" ? loadPbft() : next === "eval" ? loadEval() : Promise.resolve();
     routeTimer.current = window.setTimeout(() => {
       void loaded.then(() => {
         if (id !== navigationId.current) return;
@@ -213,9 +214,9 @@ export default function App() {
           {visited.includes("eval") && <div hidden={route !== "eval"}>
             <EvalLab active={route === "eval"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
           </div>}
-          {route === "pbft" && <PlaceholderLab
-            moduleId={route} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate}
-          />}
+          {visited.includes("pbft") && <div hidden={route !== "pbft"}>
+            <PbftLab active={route === "pbft"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
+          </div>}
         </Suspense>
       </div>
 

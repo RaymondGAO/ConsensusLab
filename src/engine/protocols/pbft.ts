@@ -45,6 +45,21 @@ export interface PbftReplicaSnapshot {
   strategy: ByzantineStrategy;
 }
 
+/** Live voting state of one replica's current round (read-only, for the UI). */
+export interface PbftRoundStatus {
+  view: number;
+  seq: number;
+  /** Block accepted from the primary for (view, seq), if any. */
+  blockId: string | null;
+  /** Matching PREPARE / COMMIT votes counted for that block. */
+  prepares: number;
+  commits: number;
+  inViewChange: boolean;
+  viewChangeTarget: number;
+  /** VIEW-CHANGE votes this replica has seen for its target view. */
+  viewChangeVotes: number;
+}
+
 export interface PbftConfig {
   seed: number;
   /** Number of replicas (used if `replicas` is omitted). Default: 4. */
@@ -316,6 +331,31 @@ export class PbftEngine {
         strategy: this.network.strategyOf(r.id) ?? "honest",
       };
     });
+  }
+
+  /** Current round as seen by one replica: proposal, vote counts and view-change state. */
+  roundStatus(nodeId: number): PbftRoundStatus | null {
+    const r = this.replicas.get(nodeId);
+    if (!r) return null;
+    const block = r.prePrepares.get(`${r.view}:${r.seq}`) ?? null;
+    const key = block ? `${r.view}:${r.seq}:${block.id}` : null;
+    return {
+      view: r.view,
+      seq: r.seq,
+      blockId: block?.id ?? null,
+      prepares: key ? (r.prepares.get(key)?.size ?? 0) : 0,
+      commits: key ? (r.commits.get(key)?.size ?? 0) : 0,
+      inViewChange: r.inViewChange,
+      viewChangeTarget: r.viewChangeTarget,
+      viewChangeVotes: r.viewChangeVotes.get(r.viewChangeTarget)?.size ?? 0,
+    };
+  }
+
+  /** Replicas that are offline or not following the protocol honestly. */
+  faultyCount(): number {
+    return this.replicaIds.filter(
+      (id) => !this.network.isOnline(id) || (this.network.strategyOf(id) ?? "honest") !== "honest",
+    ).length;
   }
 
   chainOf(nodeId: number): Block[] {

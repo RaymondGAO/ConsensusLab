@@ -269,7 +269,7 @@ export class ChainScene {
         this.scene.add(cube);
         this.minerCubes.set(c.id, cube);
       }
-      const color = c.secret ? theme.red : c.flash > 0 ? (c.id === 3 ? theme.red : theme.green) : theme.ink;
+      const color = c.secret ? theme.red : c.flash > 0 ? (c.flashTone ? theme[c.flashTone] : c.id === 3 ? theme.red : theme.green) : theme.ink;
       cube.material = this.line(color, false);
       cube.position.set(c.x, -c.y, 20);
       cube.scale.setScalar(c.size * 0.62 * (1 + 0.35 * c.flash));
@@ -309,7 +309,7 @@ export class ChainScene {
       m.visible = visible;
       if (!p || !visible) return;
       const mat = m.material as THREE.MeshBasicMaterial;
-      const hex = p.color === "red" ? theme.red : p.color === "green" ? theme.green : theme.ink;
+      const hex = theme[p.color];
       mat.color.set(hex);
       mat.opacity = p.alpha;
       m.position.set(p.x, -p.y, 30);

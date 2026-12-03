@@ -5,10 +5,9 @@
  * Hover a block for details, click to pin, Escape to dismiss, drag to scroll back.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readTheme, shortHash, type Theme } from "../colors";
+import { shortHash } from "../colors";
 import { TermButton } from "../components/Term";
 import type { PosSimController } from "../sim/posController";
-import { ChainScene } from "../three/ChainScene";
 import {
   drawPosChain,
   newPosAnim,
@@ -20,6 +19,7 @@ import {
   type PosHit,
 } from "./drawPosChain";
 import type { ScreenRect } from "./MinerBurstLayer";
+import { useLayeredCanvas } from "./useLayeredCanvas";
 import { buildPosFrame, type PosFrame, type PosSceneBlock } from "./posFrame";
 
 interface Pick {
@@ -37,12 +37,8 @@ export function PosChainCanvas({
   active?: boolean;
   getValidatorRectRef?: React.MutableRefObject<((validatorId: number) => ScreenRect | null) | null>;
 }) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null); // top: text + pointer events
-  const bgRef = useRef<HTMLCanvasElement>(null); // bottom: bands, links, cards
-  const glHostRef = useRef<HTMLDivElement>(null); // middle: three.js bodies and cubes
+  const { wrapRef, canvasRef, glHostRef, bgRef, glRef, widthRef, themeRef, contexts } = useLayeredCanvas(POS_H);
   const animRef = useRef<PosAnim>(newPosAnim());
-  const glRef = useRef<ChainScene | null>(null);
   const [hover, setHover] = useState<Pick | null>(null);
   const [pinned, setPinned] = useState<Pick | null>(null);
   const [offset, setOffset] = useState(0);
@@ -54,8 +50,6 @@ export function PosChainCanvas({
   hoverIdRef.current = (pinned ?? hover)?.id ?? null;
   const hitsRef = useRef<PosHit[]>([]);
   const camRef = useRef<PosCamera>({ first: -1 });
-  const widthRef = useRef(800);
-  const themeRef = useRef<Theme | null>(null);
   const frameRef = useRef<{ rev: number; gen: number; frame: PosFrame } | null>(null);
   const drag = useRef<{ x: number; startOffset: number; moved: boolean } | null>(null);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
@@ -67,60 +61,6 @@ export function PosChainCanvas({
     frameRef.current = { rev: sim.revision, gen: sim.generation, frame };
     return frame;
   };
-
-  // Theme: read once and on every data-theme change.
-  useEffect(() => {
-    const read = () => {
-      if (wrapRef.current) themeRef.current = readTheme(wrapRef.current);
-    };
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => mo.disconnect();
-  }, []);
-
-  // Layers: a fresh WebGL canvas per mount (a released context can't be reused).
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    const top = canvasRef.current;
-    const bgc = bgRef.current;
-    const host = glHostRef.current;
-    if (!wrap || !top || !bgc || !host) return;
-    const glCanvas = document.createElement("canvas");
-    glCanvas.className = "layer";
-    glCanvas.setAttribute("aria-hidden", "true");
-    host.appendChild(glCanvas);
-    try {
-      glRef.current = new ChainScene(glCanvas);
-    } catch {
-      glRef.current = null; // no WebGL: the 2D painters draw bodies and cubes instead
-      glCanvas.style.display = "none";
-    }
-    const fit = () => {
-      const w = Math.max(320, wrap.clientWidth);
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      widthRef.current = w;
-      for (const c of [top, bgc]) {
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(POS_H * dpr);
-        c.style.width = `${w}px`;
-        c.style.height = `${POS_H}px`;
-      }
-      glCanvas.style.width = `${w}px`;
-      glCanvas.style.height = `${POS_H}px`;
-      wrap.style.height = `${POS_H}px`;
-      glRef.current?.resize(w, POS_H, dpr, w, POS_H);
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(wrap);
-    return () => {
-      ro.disconnect();
-      glRef.current?.dispose();
-      glRef.current = null;
-      glCanvas.remove();
-    };
-  }, []);
 
   // Fullscreen burst layer asks where each validator card is on screen.
   useEffect(() => {
@@ -155,13 +95,10 @@ export function PosChainCanvas({
     if (!active) return;
     let last = performance.now();
     const draw = () => {
-      const canvas = canvasRef.current;
-      const bgc = bgRef.current;
       const theme = themeRef.current;
-      if (!canvas || !bgc || !theme) return;
-      const ctx = canvas.getContext("2d");
-      const bgCtx = bgc.getContext("2d");
-      if (!ctx || !bgCtx) return;
+      const layers = contexts();
+      if (!theme || !layers) return;
+      const { fg: ctx, bg: bgCtx } = layers;
       const now = performance.now();
       const dt = Math.min(100, now - last) / 1000;
       last = now;
@@ -172,8 +109,6 @@ export function PosChainCanvas({
       if (cam.first < 0 || reduced) cam.first = target;
       else cam.first += (target - cam.first) * (1 - Math.exp(-dt * 9));
       if (Math.abs(target - cam.first) < 0.002) cam.first = target;
-      const dpr = canvas.width / W;
-      for (const c of [ctx, bgCtx]) c.setTransform(dpr, 0, 0, dpr, 0, 0);
       const gl = glRef.current;
       const anim = animRef.current;
       hitsRef.current = drawPosChain({ bg: bgCtx, fg: ctx, gl: !!gl }, frame, cam, W, theme, anim, {

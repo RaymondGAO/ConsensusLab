@@ -37,6 +37,8 @@ export class Network {
   private onDeliver:
     | ((from: number, to: number, kind: string, payload: unknown) => void)
     | null = null;
+  /** Read-only observers of every scheduled send (UI animation). Never consume RNG. */
+  private sendObservers: Array<(from: number, to: number, kind: string, delay: number) => void> = [];
 
   constructor(
     private readonly clock: Clock,
@@ -57,6 +59,17 @@ export class Network {
     handler: (from: number, to: number, kind: string, payload: unknown) => void,
   ): void {
     this.onDeliver = handler;
+  }
+
+  /**
+   * Observe every message the network schedules (after drops are decided), with
+   * its one-way delay. Purely passive: it never changes delivery or RNG state.
+   */
+  observeSends(cb: (from: number, to: number, kind: string, delay: number) => void): () => void {
+    this.sendObservers.push(cb);
+    return () => {
+      this.sendObservers = this.sendObservers.filter((o) => o !== cb);
+    };
   }
 
   isOnline(id: number): boolean {
@@ -138,6 +151,7 @@ export class Network {
     if (this.log.verbose) {
       this.log.event("net.send", { from, to, kind, delay: Math.round(delay) });
     }
+    for (const o of this.sendObservers) o(from, to, kind, delay);
     this.clock.schedule(delay, () => this.deliver(from, to, kind, payload));
   }
 

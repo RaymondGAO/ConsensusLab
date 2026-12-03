@@ -3,9 +3,8 @@
 An interactive blockchain consensus simulator for CSCI2730. PoW, Casper-lite PoS,
 and PBFT share a deterministic event clock, network model and benchmark suite.
 
-**Current status:** the PoW lab, PoS lab and cross-protocol Evaluation lab are
-interactive. The PBFT engine and benchmarks are implemented; its lab page is a
-preview. The test suite contains 79 tests.
+**Current status:** the PoW, PoS and PBFT labs and the cross-protocol Evaluation
+lab are interactive. The test suite contains 101 tests.
 
 ## Explore
 
@@ -24,15 +23,22 @@ preview. The test suite contains 79 tests.
   split freezes finality, and validators back both branches for free after
   reconnecting). A plain-language talk track is in
   [`docs/pos-presentation-script.md`](docs/pos-presentation-script.md).
+- **PBFT lab:** a ring of 4 or 7 replicas with every message drawn as a flying
+  square (PRE-PREPARE, PREPARE, COMMIT, view change), a phase ladder that counts
+  votes against the 2f+1 line, and a committed chain where every block is final
+  at once. Two guided scenarios: *A · Bad leader* (the leader crashes, goes
+  silent, lies or is two-faced, and a view change replaces it) and *B · Traitors*
+  (a faulty-replicas meter from 0 to f+1 that shows the `N ≥ 3f+1` boundary for
+  N = 4 and N = 7). A plain-language talk track is in
+  [`docs/pbft-presentation-script.md`](docs/pbft-presentation-script.md).
 - **Evaluation:** run the shared comparison and 20 scenario presets in a Web Worker.
   Change comparison latency, committee size and transaction rate; export CSVs or
   a ZIP with the completed runs' parameters and reproduction commands.
-- **Session continuity:** switching labs retains completed results and PoW/PoS state.
-  Both pause off-page. A lab's tour opens on its first visit and can be replayed.
+- **Session continuity:** switching labs retains completed results and PoW/PoS/PBFT
+  state. Each lab pauses off-page. A lab's tour opens on its first visit and can be replayed.
 - **Appearance:** warm paper and graphite themes, square controls, restrained
-  matching PoW/PoS/Evaluation entrances. Gate and Portal retain their entry visuals;
-  the four labs use plain backgrounds, with a particle centerpiece in the PBFT
-  preview.
+  matching PoW/PoS/PBFT/Evaluation entrances. Gate and Portal retain their entry
+  visuals; the four labs use plain backgrounds.
 
 ## Run locally
 

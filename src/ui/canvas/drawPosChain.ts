@@ -27,6 +27,8 @@ const SLOT_ROW_Y = 46;
 const LANE_Y: Record<0 | 1, number> = { 0: 140, 1: 262 };
 export const POS_STRIP_TOP = 336;
 const CARD_H = 112;
+/** Fork caption, just under the lane-1 cards and above the lottery pointer runs. */
+const CAPTION_Y = LANE_Y[1] + POS_CARD.h / 2 + 11;
 
 /** Votes leave validator cards this long after a proposal, and take this long to land. */
 const VOTE_DELAY_MS = 260;
@@ -92,6 +94,23 @@ export function validatorCardRects(n: number, W: number): CardRect[] {
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
   return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: POS_STRIP_TOP + 30, w, h: CARD_H }));
+}
+
+/**
+ * Draw the first option that fits `maxW` at the current alignment; if none
+ * does, draw the last option compressed to `maxW` so nothing ever spills.
+ */
+function fitText(ctx: CanvasRenderingContext2D, options: Array<[text: string, font: string]>, x: number, y: number, maxW: number): void {
+  for (const [text, font] of options) {
+    ctx.font = font;
+    if (ctx.measureText(text).width <= maxW) {
+      ctx.fillText(text, x, y);
+      return;
+    }
+  }
+  const [text, font] = options[options.length - 1];
+  ctx.font = font;
+  ctx.fillText(text, x, y, Math.max(8, maxW));
 }
 
 const colX = (slot: number, first: number) => PAD_X + (slot - first) * POS_COL_W + POS_COL_W / 2;
@@ -303,17 +322,17 @@ export function drawPosChain(
 
   // -------------------------------------------------------- fork caption
   const hasFork = visible.some((b) => b.lane === 1) || opts.split;
+  const caption = opts.split ? "SPLIT · OTHER GROUP'S BRANCH" : hasFork ? "COMPETING BRANCH" : "COMPETING BRANCHES APPEAR HERE";
   fg.font = `500 13px ${MONO}`;
   fg.textAlign = "right";
+  fg.textBaseline = "middle";
+  const capW = fg.measureText(caption).width;
   fg.fillStyle = hasFork ? theme.ink2 : theme.ink3;
-  fg.fillText(
-    opts.split ? "SPLIT · OTHER GROUP'S BRANCH" : hasFork ? "COMPETING BRANCH" : "COMPETING BRANCHES APPEAR HERE",
-    W - PAD_X,
-    LANE_Y[1] + POS_CARD.h / 2 + 14,
-  );
+  fg.fillText(caption, W - PAD_X, CAPTION_Y);
 
   // ------------------------------------------------------ validator strip
-  drawValidatorStrip(L, frame, anim, theme, W, gx, gy, ghostVisible, opts);
+  // The lottery pointers break around the caption instead of crossing it.
+  drawValidatorStrip(L, frame, anim, theme, W, gx, gy, ghostVisible, opts, [W - PAD_X - capW - 6, W - PAD_X + 6]);
 
   // ------------------------------------------------------- vote squares
   anim.packets = [];
@@ -367,6 +386,7 @@ function drawValidatorStrip(
   ghostY: number,
   ghostVisible: boolean,
   opts: { fx: PosFx[]; now: number; reduced: boolean },
+  captionSpan: [number, number],
 ): void {
   const { bg, fg } = L;
   const now = opts.now;
@@ -395,13 +415,17 @@ function drawValidatorStrip(
       if (v.slashed || !v.online) return;
       const r = rects[i];
       const sx = r.x + r.w / 2;
-      const midY = POS_STRIP_TOP - 12 - i * 5;
+      const midY = POS_STRIP_TOP - 15 + i * 3.5;
       bg.strokeStyle = theme.ink;
       bg.globalAlpha = 0.18 + v.share * 0.6;
       bg.beginPath();
       bg.moveTo(sx, r.y);
       bg.lineTo(sx, midY);
       bg.lineTo(ghostX, midY);
+      if (ghostX >= captionSpan[0] && ghostX <= captionSpan[1]) {
+        bg.lineTo(ghostX, CAPTION_Y + 10);
+        bg.moveTo(ghostX, CAPTION_Y - 10);
+      }
       bg.lineTo(ghostX, ghostY + POS_CARD.h / 2 + 2);
       bg.stroke();
     });
@@ -480,13 +504,23 @@ function drawValidatorCard(
   } else {
     drawMark(fg, v.id, Lx + 5, r.y + 17, 10, theme);
   }
-  fg.fillStyle = ink;
-  fg.font = `700 17px ${DISPLAY}`;
-  fg.textAlign = "left";
-  fg.fillText(`Validator ${v.id}`, Lx + 18, r.y + 18);
-
   const maxInitial = Math.max(1, ...frame.validators.map((x) => x.initialStake));
   const cubeSize = 14 + 14 * Math.sqrt(v.stake / maxInitial);
+  // The spinning cube's corners sweep about 0.75 × its size from its centre (R - 12).
+  const nameMax = R - 12 - cubeSize * 0.75 - 10 - (Lx + 18);
+  fg.fillStyle = ink;
+  fg.textAlign = "left";
+  fitText(
+    fg,
+    [
+      [`Validator ${v.id}`, `700 17px ${DISPLAY}`],
+      [`Validator ${v.id}`, `700 15px ${DISPLAY}`],
+      [`V${v.id}`, `700 17px ${DISPLAY}`],
+    ],
+    Lx + 18,
+    r.y + 18,
+    nameMax,
+  );
   anim.cubes.push({
     id: v.id,
     x: R - 12,
@@ -508,13 +542,30 @@ function drawValidatorCard(
   }
 
   // Stake readout + share.
+  const inner = R - Lx;
   fg.font = `600 14.5px ${MONO}`;
-  fg.fillStyle = v.slashed ? theme.red : ink;
-  fg.fillText(v.slashed ? `◆ Slashed · ${v.stake}` : `${v.stake} staked`, Lx, r.y + 42);
   fg.textAlign = "right";
   fg.fillStyle = sub;
-  fg.fillText(v.slashed ? "out" : `${Math.round(v.share * 100)}%`, R, r.y + 42);
+  const shareText = v.slashed ? "out" : `${Math.round(v.share * 100)}%`;
+  fg.fillText(shareText, R, r.y + 42);
+  const shareW = fg.measureText(shareText).width + 10;
   fg.textAlign = "left";
+  fg.fillStyle = v.slashed ? theme.red : ink;
+  fitText(
+    fg,
+    v.slashed
+      ? [
+          [`◆ Slashed · ${v.stake}`, `600 14.5px ${MONO}`],
+          [`◆ ${v.stake} left`, `600 14.5px ${MONO}`],
+        ]
+      : [
+          [`${v.stake} staked`, `600 14.5px ${MONO}`],
+          [`${v.stake}`, `600 14.5px ${MONO}`],
+        ],
+    Lx,
+    r.y + 42,
+    inner - shareW,
+  );
 
   // Stake cells (20 = all initial stake); burned cells struck through in red.
   const cells = 20;
@@ -544,31 +595,42 @@ function drawValidatorCard(
     }
   }
 
-  // Status lines.
-  fg.font = `600 14.5px ${MONO}`;
+  // Status lines (two at most), each fitted to the card.
+  const strong = `600 14.5px ${MONO}`;
+  const small = `600 13px ${MONO}`;
+  const quiet = `500 13.5px ${MONO}`;
+  const quietSmall = `500 12.5px ${MONO}`;
+  let top: Array<[string, string]>;
+  let bottom: Array<[string, string]> | null;
+  let topColor = ink;
   if (proposed && lit) {
     const b = frame.blocks.find((x) => x.block.id === proposed.blockId);
-    fg.fillStyle = theme.dark ? theme.green : ink;
-    fg.fillText(`Proposed #${String(b?.block.height ?? 0).padStart(3, "0")} ✓`, Lx, r.y + 82);
-    fg.font = `500 13.5px ${MONO}`;
-    fg.fillStyle = sub;
-    fg.fillText("Others vote on it…", Lx, r.y + 100);
+    const h = `#${String(b?.block.height ?? 0).padStart(3, "0")}`;
+    topColor = theme.dark ? theme.green : ink;
+    top = [[`Proposed ${h} ✓`, strong], [`${h} ✓`, strong]];
+    bottom = [["Others vote on it…", quiet], ["Others vote…", quiet], ["Voting…", quietSmall]];
   } else if (v.slashed) {
-    fg.fillStyle = theme.red;
-    fg.fillText("Caught double-voting", Lx, r.y + 82);
-    fg.font = `500 13.5px ${MONO}`;
-    fg.fillStyle = sub;
-    fg.fillText("No more turns or votes", Lx, r.y + 100);
+    topColor = theme.red;
+    top = [["Caught double-voting", strong], ["Double-voted", strong], ["Double-voted", small]];
+    bottom = [["No more turns or votes", quiet], ["No more turns", quiet], ["Ejected", quietSmall]];
   } else if (!v.online) {
-    fg.fillStyle = sub;
-    fg.fillText("Offline", Lx, r.y + 82);
+    topColor = sub;
+    top = [["Offline", strong]];
+    bottom = null;
   } else {
-    fg.fillStyle = ink;
-    fg.fillText(`In the lottery · ${Math.round(v.share * 100)}%`, Lx, r.y + 82);
-    fg.font = `500 13.5px ${MONO}`;
-    fg.fillStyle = sub;
     const groups = new Set(frame.validators.map((x) => x.group)).size;
-    fg.fillText(groups > 1 ? `Split · group ${v.group === 0 ? "A" : "B"}` : "Voting each slot", Lx, r.y + 100);
+    top = [["In the lottery", strong], ["In lottery", strong], ["In lottery", small]];
+    bottom =
+      groups > 1
+        ? [[`Split · group ${v.group === 0 ? "A" : "B"}`, quiet], [`Group ${v.group === 0 ? "A" : "B"}`, quietSmall]]
+        : [["Votes every slot", quiet], ["Votes each slot", quietSmall], ["Votes", quietSmall]];
+  }
+  fg.textAlign = "left";
+  fg.fillStyle = topColor;
+  fitText(fg, top, Lx, r.y + 82, inner);
+  if (bottom) {
+    fg.fillStyle = sub;
+    fitText(fg, bottom, Lx, r.y + 100, inner);
   }
 }
 

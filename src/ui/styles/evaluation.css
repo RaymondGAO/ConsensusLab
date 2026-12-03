@@ -750,15 +750,13 @@
   .portal-hero,
   .portal-triad,
   .portal-eval-card,
-  .placeholder-grid,
   .eval-kpi-grid,
   .eval-charts-2x2,
   .eval-charts-2col,
   .eval-split-boxes {
     grid-template-columns: minmax(0, 1fr);
   }
-  .portal-hero-stage,
-  .placeholder-visual {
+  .portal-hero-stage {
     height: 240px;
   }
 }

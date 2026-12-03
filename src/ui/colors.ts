@@ -39,6 +39,8 @@ export interface Theme {
   ink3: string;
   green: string;
   red: string;
+  /** PBFT module accent. */
+  cyan: string;
   miners: string[];
   dark: boolean;
 }
@@ -59,6 +61,7 @@ export function readTheme(el: Element): Theme {
     ink3: v("--ink-3", dark ? "#625f59" : "#a6a29a"),
     green: v("--green", dark ? "#52b788" : "#2d6a4f"),
     red: v("--red", dark ? "#ff5a52" : "#d9261c"),
+    cyan: v("--cyan", dark ? "#22b8dc" : "#0e7490"),
     miners: [0, 1, 2, 3].map((i) => v(`--m${i}`, dark ? "#f1efea" : "#0b0b0b")),
     dark,
   };
