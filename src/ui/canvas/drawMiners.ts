@@ -146,11 +146,11 @@ export function drawMiners(
       bg.shadowColor = theme.green;
       bg.shadowBlur = 12 * pulse;
     }
-    bg.fillStyle = foundHonest ? theme.cardFinal : theme.card;
+    bg.fillStyle = theme.card;
     bg.fillRect(r.x, r.y, r.w, r.h);
     bg.restore();
 
-    // Translucent red inner highlight tint for attacker block-found flash
+    // Translucent semantic inner highlight tint on block-found flash
     if (foundAttacker && flash > 0.01) {
       bg.save();
       bg.fillStyle = theme.red;
@@ -166,23 +166,24 @@ export function drawMiners(
       bg.lineWidth = 2 * pulse + 0.6;
       bg.strokeRect(r.x - expand, r.y - expand, r.w + expand * 2, r.h + expand * 2);
       bg.restore();
+    } else if (foundHonest && flash > 0.01) {
+      bg.save();
+      bg.fillStyle = theme.green;
+      bg.globalAlpha = (theme.dark ? 0.22 : 0.11) * pulse;
+      bg.fillRect(r.x, r.y, r.w, r.h);
+      bg.restore();
     }
 
     bg.strokeStyle = foundAttacker || secret ? theme.red : foundHonest ? theme.green : theme.dark ? "#a6a29a" : theme.ink;
     bg.lineWidth = foundAttacker ? 3 : foundHonest || secret ? 2.5 : 2;
     bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-    const ink = foundHonest && !theme.dark ? theme.paper : theme.ink;
-    const sub = foundHonest && !theme.dark ? theme.paper : theme.ink2;
+    const ink = theme.ink;
+    const sub = theme.ink2;
 
     const Lx = r.x + 12;
     const R = r.x + r.w - 12;
     // header
-    if (foundHonest) {
-      fg.fillStyle = theme.paper;
-      fg.fillRect(Lx, r.y + 12, 10, 10);
-    } else {
-      drawMark(fg, m.id, Lx + 5, r.y + 17, 10, theme);
-    }
+    drawMark(fg, m.id, Lx + 5, r.y + 17, 10, theme);
     fg.fillStyle = ink;
     fg.font = `700 17px ${DISPLAY}`;
     fg.textAlign = "left";
@@ -222,7 +223,7 @@ export function drawMiners(
     for (let i = 0; i < cells; i++) {
       const cx = Lx + i * (cw + 2);
       if (i < filled) {
-        fg.fillStyle = secret || m.id === 3 ? theme.red : foundHonest && !theme.dark ? theme.paper : ink;
+        fg.fillStyle = secret || m.id === 3 ? theme.red : foundHonest ? theme.green : ink;
         fg.fillRect(cx, r.y + 51, cw, 8);
       } else {
         fg.strokeStyle = sub;

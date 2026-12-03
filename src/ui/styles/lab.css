@@ -44,6 +44,8 @@
   box-shadow: var(--shadow);
   background: transparent;
   overflow: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 .canvas-wrap .layer {
   position: absolute;
@@ -133,7 +135,7 @@
   border-radius: 0;
 }
 .sw.solid {
-  background: var(--ink);
+  background: var(--surface-solid);
   border: 2px solid var(--green);
 }
 .sw.dashed-red {

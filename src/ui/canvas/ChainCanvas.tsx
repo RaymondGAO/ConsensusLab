@@ -261,22 +261,25 @@ export function ChainCanvas({
   }, [sim]);
 
   // Two-finger horizontal trackpad scroll (or Shift+wheel) pans the chain horizontally;
-  // vertical gestures pass straight through to normal page scrolling.
+  // listening on the full 02 Chain panel with diagonal tolerance + preventDefault absorbs
+  // edge momentum so macOS browsers never trigger accidental back/forward history swipes.
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const onWheel = (e: WheelEvent) => {
-      const mult = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? wrap.clientWidth : 1;
-      const dx = e.deltaX * mult;
-      const dy = e.deltaY * mult;
-      const horizontal = Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 0.5;
-      const shiftWheel = e.shiftKey && Math.abs(dy) > 0.5 && Math.abs(dx) <= 0.5;
+    const host = wrap.closest(".col-chain") ?? wrap;
+    const onWheel = (e: Event) => {
+      const we = e as WheelEvent;
+      const mult = we.deltaMode === 1 ? 28 : we.deltaMode === 2 ? wrap.clientWidth : 1;
+      const dx = we.deltaX * mult;
+      const dy = we.deltaY * mult;
+      const horizontal = Math.abs(dx) > 0.5 && Math.abs(dx) >= Math.abs(dy) * 0.65;
+      const shiftWheel = we.shiftKey && Math.abs(dy) > 0.5 && Math.abs(dx) <= 0.5;
       if (!horizontal && !shiftWheel) return;
-      e.preventDefault();
+      we.preventDefault();
       panBy((horizontal ? dx : dy) / scaleRef.current);
     };
-    wrap.addEventListener("wheel", onWheel, { passive: false });
-    return () => wrap.removeEventListener("wheel", onWheel);
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => host.removeEventListener("wheel", onWheel);
   }, [panBy]);
 
   useEffect(() => {

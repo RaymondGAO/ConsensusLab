@@ -540,7 +540,7 @@ export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected" | "t
       return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText, topBar: null };
     case "main":
       return b.final
-        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText, topBar: null }
+        ? { fill: theme.card, stroke: theme.green, lineWidth: b.selected ? 3 : 2.5, dashed: false, shadow: true, alpha: 1, text: theme.ink, topBar: null }
         : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink, topBar: null };
     case "private":
       return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red, topBar: null };
@@ -638,7 +638,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
               : p.kind === "competing"
                 ? "Fork"
                 : "";
-  fg.font = `700 ${small ? 13 : sb.tamper !== "none" ? 13.5 : 14.5}px ${MONO}`;
+  fg.font = `700 ${small ? 13 : sb.tamper !== "none" || sb.final ? 13.5 : 14.5}px ${MONO}`;
   fg.textAlign = "right";
   if (sb.tamper !== "none") fg.fillStyle = theme.red;
   else if (sb.final && p.kind === "main") fg.fillStyle = theme.green;

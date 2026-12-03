@@ -131,7 +131,7 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 ### 5.1 2D / WebGL Chain Vocabulary (`drawChain.ts`)
 - **Genesis**: solid `--ink` fill.
 - **Main, unconfirmed**: paper fill, `2px` `--ink` stroke, `✓n` confirmations.
-- **Main, final (`>= 6` deep)**: solid `--ink` fill + muted `--green` border + `Final` badge.
+- **Main, final (`>= 6` deep)**: warm card fill (`--surface-solid`) + `2.5px` `--green` border + `--ink` text + green `Confirmed` badge.
 - **Private (attacker)**: paper fill, `--red` dashed stroke, `Hidden` label.
 - **Competing fork**: paper fill, `--ink-2` dashed stroke, `Fork` label.
 - **Orphan**: hollow, `--ink-3` dashed stroke, `Orphan` label.
