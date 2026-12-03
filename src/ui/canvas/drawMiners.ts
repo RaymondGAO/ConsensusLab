@@ -1,8 +1,9 @@
 /**
  * Miner strip at the bottom of the canvas: one card per miner (mark,
- * hashpower cells, what it is building on, a live hash guess), a pointer
- * to the block it is mining, and packets flying between miners when a
- * block is broadcast. Cubes and packets go to WebGL when it is available.
+ * hashpower cells, what it is building on, a live hash preview and latest
+ * engine hash), a pointer to the block it is mining, and radial block bursts
+ * expanding outward from the winning miner card when a block is broadcast.
+ * Cubes and burst blocks go to WebGL when it is available.
  */
 import { drawMark, type Theme } from "../colors";
 import type { Fx } from "../sim/controller";
@@ -25,19 +26,32 @@ export interface MinerCube {
 export interface Packet {
   x: number;
   y: number;
-  secret: boolean;
-  from: number;
+  size: number;
+  alpha: number;
+  rot: number;
+  color: "ink" | "green" | "red";
+}
+
+export interface HashTipHit {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface MinerAnim {
   hash: Map<number, { text: string; nextAt: number }>;
   cubes: MinerCube[];
   packets: Packet[];
+  hashTips: HashTipHit[];
 }
 
 export function newMinerAnim(): MinerAnim {
-  return { hash: new Map(), cubes: [], packets: [] };
+  return { hash: new Map(), cubes: [], packets: [], hashTips: [] };
 }
+
+const BURST_MS = 820;
 
 // Decorative guesses never consume the seeded simulation RNG.
 function animationHash(): string {
@@ -76,11 +90,7 @@ export function drawMiners(
   fg.font = `600 13.5px ${MONO}`;
   fg.textAlign = "left";
   fg.fillStyle = theme.ink;
-  fg.fillText(
-    W > 760 ? "■ Miners — SHA-256 · rolling hashes are animation only" : "■ Miners · rolling hashes are animation only",
-    12,
-    stripTop + 20,
-  );
+  fg.fillText(W > 520 ? "■ Miners — SHA-256" : "■ Miners", 12, stripTop + 20);
 
   const rects = minerCardRects(f.miners.length, W, H);
   const rectOf = new Map(f.miners.map((m, i) => [m.id, rects[i]]));
@@ -112,6 +122,7 @@ export function drawMiners(
 
   // ---- cards
   anim.cubes = [];
+  anim.hashTips = [];
   for (const m of f.miners) {
     const r = rectOf.get(m.id)!;
     const secret = m.strategy === "withhold";
@@ -249,35 +260,64 @@ export function drawMiners(
       fg.fillStyle = sub;
       fg.fillText("Offline", Lx, r.y + 100);
     } else {
+      const guessText = `${guess.text}…`;
       fg.fillStyle = ink;
-      fg.fillText(`${guess.text}… · demo`, Lx, r.y + 100);
+      fg.fillText(guessText, Lx, r.y + 100);
+      const gw = fg.measureText(guessText).width;
+      fg.save();
+      fg.strokeStyle = sub;
+      fg.lineWidth = 1;
+      fg.setLineDash([3, 2]);
+      fg.beginPath();
+      fg.moveTo(Lx, r.y + 103.5);
+      fg.lineTo(Lx + gw, r.y + 103.5);
+      fg.stroke();
+      fg.restore();
+      anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 85, w: gw + 6, h: 21 });
+
       fg.font = `500 13.5px ${MONO}`;
       fg.fillStyle = sub;
-      fg.fillText(m.lastHash ? `Real ${m.lastHash.slice(0, 6)}…` : "Real: awaiting sample", Lx, r.y + 118);
+      fg.fillText(m.lastHash ? `Hash: ${m.lastHash.slice(0, 6)}…` : "Hash: —", Lx, r.y + 118);
     }
   }
 
-  // ---- packets in flight (block broadcasts)
+  // ---- radial block bursts radiating outward from the winning miner card center
+  void simNow;
   anim.packets = [];
   for (const e of fx) {
-    if (e.kind !== "packet") continue;
-    const p = (simNow - e.t0) / Math.max(0.001, e.t1 - e.t0);
-    if (p < 0 || p > 1) continue;
-    const a = rectOf.get(e.from);
-    const b = rectOf.get(e.to);
-    if (!a || !b) continue;
-    const x1 = a.x + a.w / 2;
-    const x2 = b.x + b.w / 2;
-    const y = a.y;
-    const cx = (x1 + x2) / 2;
-    const cy = y - 30 - Math.abs(x2 - x1) * 0.08;
-    const t = p;
-    const px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2;
-    const py = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * y;
-    anim.packets.push({ x: px, y: py, secret: e.secret, from: e.from });
-    if (!L.gl) {
-      fg.fillStyle = e.secret ? theme.red : theme.ink;
-      fg.fillRect(px - 4, py - 4, 8, 8);
+    if (e.kind !== "burst") continue;
+    const age = realNow - e.realT;
+    if (age < 0 || age > BURST_MS) continue;
+    const r = rectOf.get(e.miner);
+    if (!r) continue;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const u = age / BURST_MS;
+    const ease = 1 - Math.pow(1 - u, 3);
+    const alpha = u < 0.12 ? u / 0.12 : Math.max(0, 1 - Math.pow((u - 0.12) / 0.88, 1.5));
+    const count = e.secret ? 10 : 8;
+    const rx = r.w * 0.54 + 28;
+    const ry = r.h * 0.56 + 24;
+    const dist = 0.14 + 0.86 * ease;
+    const size = (e.secret ? 10 : 8.5) * (1 - 0.45 * u);
+    const color: Packet["color"] = e.secret || e.miner === 3 ? "red" : "green";
+    const fillHex = color === "red" ? theme.red : theme.green;
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + Math.PI / 8;
+      const px = cx + Math.cos(angle) * rx * dist;
+      const py = cy + Math.sin(angle) * ry * dist;
+      const rot = angle + u * 2.4;
+      anim.packets.push({ x: px, y: py, size, alpha, rot, color });
+      if (!L.gl && alpha > 0.01) {
+        fg.save();
+        fg.globalAlpha = alpha;
+        fg.translate(px, py);
+        fg.rotate(rot);
+        fg.fillStyle = fillHex;
+        fg.fillRect(-size / 2, -size / 2, size, size);
+        fg.restore();
+      }
     }
   }
 }

@@ -351,7 +351,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - Open a tour automatically on the first lab visit in the app session. Later visits retain the experiment; `? Tour` replays guidance.
 - Evaluation workers may finish off-route; results remain attached to the run that produced them.
 - Preserve the original Portal spacing, decorative comparison bars, and particle quality. PoS/PBFT previews retain their animated particle centerpieces on plain page backgrounds.
-- Keep PoW drawing continuously while the lab is visible, including when simulation time is paused. Show rolling hashes as animation only and display the latest real engine hash separately.
+- Keep PoW drawing continuously while the lab is visible, including when simulation time is paused. Mark rolling hashes with a dashed underline and hover tooltip explaining they are animation previews, and display the latest real engine hash separately (`Hash:`).
 - Clicking Play scrolls to the chain view. Block inspection uses the mouse, with Escape to dismiss; no block selector or keyboard cycling. Evaluation charts retain their original hover interactions.
 - Retain the original Space/Enter handling. Do not add modal focus trapping, focus restoration, or automatic background isolation. Keep existing component-level reduced-motion behavior without adding reactive or global adaptations.
 

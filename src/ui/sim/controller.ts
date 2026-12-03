@@ -12,7 +12,7 @@ import { narrate, type StoryLine } from "../narrate";
 
 export type Fx =
   | { kind: "found"; miner: number; height: number; blockId: string; secret: boolean; realT: number }
-  | { kind: "packet"; from: number; to: number; t0: number; t1: number; secret: boolean }
+  | { kind: "burst"; miner: number; realT: number; secret: boolean }
   | { kind: "reorg"; depth: number; realT: number }
   | { kind: "reversed"; realT: number; secretHeight: number; reorgDepth: number; victimBalance: number };
 
@@ -260,13 +260,9 @@ export class SimController {
   private effectsFor(e: LogEvent): void {
     const d = (e.data ?? {}) as Record<string, number | string>;
     const realT = performance.now();
-    const ids = this.config.miners.map((m) => m.id);
-    const hop = this.config.latencyMs + this.config.jitterMs / 2;
 
-    const broadcast = (from: number, secret: boolean) => {
-      for (const to of ids) {
-        if (to !== from) this.fx.push({ kind: "packet", from, to, t0: e.t, t1: e.t + hop, secret });
-      }
+    const emitBurst = (miner: number, secret: boolean) => {
+      this.fx.push({ kind: "burst", miner, realT, secret });
     };
 
     switch (e.type) {
@@ -279,7 +275,7 @@ export class SimController {
           secret: false,
           realT,
         });
-        broadcast(Number(d.miner), false);
+        emitBurst(Number(d.miner), false);
         break;
       case "pow.selfish-block":
         this.fx.push({
@@ -292,7 +288,7 @@ export class SimController {
         });
         break;
       case "pow.attack-released":
-        broadcast(Number(d.miner), true);
+        emitBurst(Number(d.miner), true);
         break;
 
       case "pow.reorg":
@@ -311,8 +307,6 @@ export class SimController {
         break;
     }
     // Drop finished effects.
-    this.fx = this.fx.filter((f) =>
-      f.kind === "packet" ? f.t1 >= this.simNow - 1 : realT - f.realT < 4000,
-    );
+    this.fx = this.fx.filter((f) => realT - f.realT < 4000);
   }
 }

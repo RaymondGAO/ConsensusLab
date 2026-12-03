@@ -3,13 +3,24 @@
  * Redraws every animation frame straight from the engine; hovering or
  * clicking a block opens an HTML detail card.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Block, BlockTamperReport } from "../../engine/kernel/types";
 import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
 import { TermButton } from "../components/Term";
 import type { SimController } from "../sim/controller";
 import { ChainScene } from "../three/ChainScene";
-import { MONO, drawChain, newViewState, type Layers, type ViewState } from "./drawChain";
+import {
+  COL_W,
+  MIN_CAM_X,
+  MINER_STRIP_H,
+  MONO,
+  SNAP_FOLLOW_PX,
+  drawChain,
+  newViewState,
+  panCamera,
+  type Layers,
+  type ViewState,
+} from "./drawChain";
 import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
 import { buildFrame, type Frame, type TamperAncestor } from "./frame";
 import type { BlockKind } from "./layout";
@@ -19,6 +30,12 @@ const MAX_TAMPER_AMOUNT = 1_000_000;
 
 interface Pick {
   id: string;
+  x: number;
+  y: number;
+}
+
+interface HashTip {
+  id: number;
   x: number;
   y: number;
 }
@@ -46,18 +63,50 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
   const glHostRef = useRef<HTMLDivElement>(null); // middle: three.js bodies and cubes
   const [hover, setHover] = useState<Pick | null>(null);
   const [pinned, setPinned] = useState<Pick | null>(null);
+  const [hashTip, setHashTip] = useState<HashTip | null>(null);
+  const [detached, setDetached] = useState(false);
   const [, setLocalTick] = useState(0);
   const pinnedRef = useRef<string | null>(null);
   pinnedRef.current = pinned?.id ?? null;
+  const detachedRef = useRef(false);
   const editingRef = useRef(false);
   const lastFrame = useRef<Frame | null>(null);
   const scaleRef = useRef(1);
+  const logicalWRef = useRef(800);
   const viewRef = useRef<ViewState>(newViewState());
+  const animRef = useRef<MinerAnim>(newMinerAnim());
+  const dragRef = useRef<{ startX: number; lastX: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const notifyMutated = () => {
     refresh?.();
     setLocalTick((t) => t + 1);
   };
+
+  const panBy = useCallback((deltaLogicalX: number) => {
+    const view = viewRef.current;
+    const focusCol = lastFrame.current?.focusCol ?? 0;
+    const W = logicalWRef.current;
+    const moved = panCamera(view, deltaLogicalX, focusCol, W);
+    const nextDetached = !view.followTip && view.maxCamX - view.camX > SNAP_FOLLOW_PX;
+    if (nextDetached !== detachedRef.current) {
+      detachedRef.current = nextDetached;
+      setDetached(nextDetached);
+    }
+    if (moved !== 0) {
+      setHover(null);
+      setHashTip(null);
+      const wrapW = wrapRef.current?.clientWidth ?? 800;
+      const s = scaleRef.current;
+      setPinned((prev) => {
+        if (!prev) return null;
+        const placed = lastFrame.current?.byId.get(prev.id);
+        const nextX = placed ? (placed.col * COL_W - view.camX + 30) * s : prev.x - moved * s;
+        if (nextX < -40 || nextX > wrapW + 40) return null;
+        return { ...prev, x: nextX };
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -83,7 +132,6 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     let generation = sim.generation;
-    let anim: MinerAnim = newMinerAnim();
     let lastReal = performance.now();
     let cssW = 0;
     let frameRevision = -1;
@@ -95,6 +143,7 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
       const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
       const s = window.innerWidth <= 720 ? 1 : Math.max(0.9, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
+      logicalWRef.current = cssW / s;
       const cssH = Math.round(DESIGN_H * s);
       const dpr = window.devicePixelRatio || 1;
       for (const c of [canvas, bgCanvas]) {
@@ -120,9 +169,12 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
       if (generation !== sim.generation) {
         generation = sim.generation;
         viewRef.current = newViewState();
-        anim = newMinerAnim();
+        animRef.current = newMinerAnim();
+        detachedRef.current = false;
+        setDetached(false);
         setPinned(null);
         setHover(null);
+        setHashTip(null);
       }
 
       const engine = sim.engine;
@@ -135,17 +187,25 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
       const s = scaleRef.current;
       const dpr = window.devicePixelRatio || 1;
       const W = cssW / s;
+      logicalWRef.current = W;
       for (const c of [ctx, bgCtx]) c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
       bgCtx.clearRect(0, 0, W, DESIGN_H);
       ctx.clearRect(0, 0, W, DESIGN_H);
 
       const layers: Layers = { bg: bgCtx, fg: ctx, gl: !!gl };
       const view = viewRef.current;
+      const anim = animRef.current;
       drawChain(layers, f, view, theme, W, realNow, dt, pinnedRef.current);
       drawMiners(layers, f, view, anim, theme, W, DESIGN_H, sim.simNow, realNow, sim.fx);
       drawBanners(ctx, sim, theme, W, realNow);
       if (!sim.running) drawPaused(ctx, theme, W);
       gl?.render(theme, view.blocks, [...new Set(view.ghosts.values())], anim.cubes, anim.packets, realNow);
+
+      const nextDetached = !view.followTip && view.maxCamX - view.camX > SNAP_FOLLOW_PX;
+      if (nextDetached !== detachedRef.current) {
+        detachedRef.current = nextDetached;
+        setDetached(nextDetached);
+      }
     };
     const off = sim.onFrame(draw);
     return () => {
@@ -156,6 +216,25 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
       glCanvas.remove();
     };
   }, [sim]);
+
+  // Two-finger horizontal trackpad scroll (or Shift+wheel) pans the chain horizontally;
+  // vertical gestures pass straight through to normal page scrolling.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const onWheel = (e: WheelEvent) => {
+      const mult = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? wrap.clientWidth : 1;
+      const dx = e.deltaX * mult;
+      const dy = e.deltaY * mult;
+      const horizontal = Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 0.5;
+      const shiftWheel = e.shiftKey && Math.abs(dy) > 0.5 && Math.abs(dx) <= 0.5;
+      if (!horizontal && !shiftWheel) return;
+      e.preventDefault();
+      panBy((horizontal ? dx : dy) / scaleRef.current);
+    };
+    wrap.addEventListener("wheel", onWheel, { passive: false });
+    return () => wrap.removeEventListener("wheel", onWheel);
+  }, [panBy]);
 
   useEffect(() => {
     const closeDetail = (event: KeyboardEvent) => {
@@ -177,11 +256,21 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
     return hit ? { id: hit.id, x: e.clientX - rect.left, y: e.clientY - rect.top } : null;
   };
 
+  const pickHashTip = (e: React.MouseEvent): HashTip | null => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    const s = scaleRef.current;
+    const lx = (e.clientX - rect.left) / s;
+    const ly = (e.clientY - rect.top) / s;
+    const hit = animRef.current.hashTips.find((h) => lx >= h.x && lx <= h.x + h.w && ly >= h.y && ly <= h.y + h.h);
+    return hit ? { id: hit.id, x: hit.x * s, y: hit.y * s } : null;
+  };
+
   const shown = pinned ?? hover;
   const block = shown ? sim.engine.tree.get(shown.id)?.block : undefined;
   const kind = shown ? lastFrame.current?.byId.get(shown.id)?.kind : undefined;
   const tamperReport = shown ? sim.tamperReport(shown.id) : null;
   const brokenAncestor = shown ? findBrokenAncestor(sim, shown.id) : null;
+  const wrapW = wrapRef.current?.clientWidth ?? 800;
 
   return (
     <>
@@ -193,15 +282,98 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
         ref={canvasRef}
         className="layer top"
         role="img"
-        aria-label="Live blockchain and miners. Rolling hashes are animation only; Real shows the latest engine hash."
-        onMouseMove={(e) => {
+        aria-label="Live blockchain and miners. Swipe horizontally or drag to pan the chain. Rolling hashes are animation previews; Hash shows the latest engine hash."
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const rect = canvasRef.current!.getBoundingClientRect();
+          const ly = (e.clientY - rect.top) / scaleRef.current;
+          if (ly >= DESIGN_H - MINER_STRIP_H) return;
+          dragRef.current = { startX: e.clientX, lastX: e.clientX, moved: false };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const drag = dragRef.current;
+          if (drag) {
+            if (!drag.moved && Math.abs(e.clientX - drag.startX) > 5) {
+              drag.moved = true;
+              setHover(null);
+              setHashTip(null);
+            }
+            if (drag.moved) {
+              const dx = e.clientX - drag.lastX;
+              drag.lastX = e.clientX;
+              e.currentTarget.style.cursor = "grabbing";
+              panBy(-dx / scaleRef.current);
+              return;
+            }
+          }
           const p = pickAt(e);
           setHover((h) => (p?.id === h?.id && p ? h : p));
-          e.currentTarget.style.cursor = p ? "pointer" : "default";
+          if (p) {
+            setHashTip(null);
+            e.currentTarget.style.cursor = "pointer";
+            return;
+          }
+          const tip = pickHashTip(e);
+          setHashTip((prev) => (tip?.id === prev?.id && tip ? prev : tip));
+          if (tip) {
+            e.currentTarget.style.cursor = "help";
+            return;
+          }
+          const rect = canvasRef.current!.getBoundingClientRect();
+          const ly = (e.clientY - rect.top) / scaleRef.current;
+          const pannable = ly < DESIGN_H - MINER_STRIP_H && viewRef.current.maxCamX > MIN_CAM_X + 1;
+          e.currentTarget.style.cursor = pannable ? "grab" : "default";
         }}
-        onMouseLeave={() => setHover(null)}
-        onClick={(e) => setPinned(pickAt(e))}
+        onPointerUp={(e) => {
+          if (dragRef.current?.moved) suppressClickRef.current = true;
+          dragRef.current = null;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        onMouseLeave={() => {
+          setHover(null);
+          setHashTip(null);
+        }}
+        onClick={(e) => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          setPinned(pickAt(e));
+        }}
       />
+      {detached && (
+        <div className="canvas-latest-wrap">
+          <TermButton
+            variant="default"
+            className="canvas-latest-btn"
+            onClick={() => {
+              viewRef.current.followTip = true;
+              detachedRef.current = false;
+              setDetached(false);
+            }}
+          >
+            → Latest
+          </TermButton>
+        </div>
+      )}
+      {hashTip && (
+        <div
+          className="canvas-tip"
+          role="tooltip"
+          style={{
+            left: Math.max(8, Math.min(hashTip.x, wrapW - 268)),
+            top: Math.max(8, hashTip.y - 36),
+          }}
+        >
+          Rolling hash preview (animation only)
+        </div>
+      )}
       {block && shown && (
         <BlockCard
           block={block}
@@ -211,7 +383,7 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
           brokenAncestor={brokenAncestor}
           editingRef={editingRef}
           onMutate={notifyMutated}
-          wrapW={wrapRef.current?.clientWidth ?? 800}
+          wrapW={wrapW}
           wrapH={wrapRef.current?.clientHeight ?? 520}
           x={shown.x}
           y={shown.y}
@@ -490,7 +662,7 @@ function BlockCard(props: {
       ) : (
         <p className={`small ${valid.valid ? "good" : "bad"}`}>
           {valid.valid
-            ? `✓ Valid: the hash starts with ${"0".repeat(zeros)} and matches the contents. ${props.pinned ? "Edit any transaction below to test tamper detection." : "Change one coin and it breaks."}`
+            ? `✓ Valid: the hash starts with ${"0".repeat(zeros)} and matches the contents. ${props.pinned ? "Click Tamper on any transaction below to test integrity." : "Change one coin and it breaks."}`
             : `✗ ${valid.error}`}
         </p>
       )}
@@ -572,7 +744,7 @@ function BlockCard(props: {
                     className="tx-act-btn"
                     onClick={() => startEdit(idx, diff ? diff.tamperedAmount : t.amount)}
                   >
-                    Edit
+                    Tamper
                   </button>
                   {diff && (
                     <button
@@ -616,7 +788,7 @@ function BlockCard(props: {
       )}
 
       {!props.pinned && (
-        <p className="muted small">Click to pin{b.parent !== null ? " & edit transactions" : ""}</p>
+        <p className="muted small">Click to pin{b.parent !== null ? " & test tamper" : ""}</p>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 # ConsensusLab — Plan
 
 The engines are done. The PoW, Casper-lite PoS and PBFT engines, the shared
-kernel and the cross-protocol benchmarks are all built and tested (67 tests
+kernel and the cross-protocol benchmarks are all built and tested (69 tests
 passing). The app exposes the PoW lab and an interactive Evaluation lab; PoS/PBFT lab pages are previews. Our report
 ([RESEARCH.md](../RESEARCH.md)) claims four things that set ConsensusLab
 apart:

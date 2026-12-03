@@ -155,7 +155,10 @@ export class ChainScene {
     for (const b of this.blocks.values()) this.disposeGroup(b.group);
     for (const g of this.ghosts.values()) this.disposeGroup(g);
     for (const c of this.minerCubes.values()) c.removeFromParent();
-    for (const p of this.packets) p.removeFromParent();
+    for (const p of this.packets) {
+      (p.material as THREE.Material).dispose();
+      p.removeFromParent();
+    }
     this.blocks.clear();
     this.ghosts.clear();
     this.minerCubes.clear();
@@ -279,23 +282,34 @@ export class ChainScene {
     }
   }
 
-  // ------------------------------------------------------------- packets
+  // ------------------------------------------------------------- radial bursts
 
-  private syncPackets(theme: Theme, list: Packet[], realNow: number): void {
+  private syncPackets(theme: Theme, list: Packet[], _realNow: number): void {
     while (this.packets.length < list.length) {
-      const m = new THREE.Mesh(PLANE, this.basic(theme.ink));
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(theme.green),
+        transparent: true,
+        opacity: 1,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(PLANE, mat);
       m.renderOrder = 6;
       this.scene.add(m);
       this.packets.push(m);
     }
     this.packets.forEach((m, i) => {
       const p = list[i];
-      m.visible = !!p;
-      if (!p) return;
-      m.material = this.basic(p.secret ? theme.red : theme.ink);
+      const visible = !!p && p.alpha > 0.01 && !this.reduced;
+      m.visible = visible;
+      if (!p || !visible) return;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      const hex = p.color === "red" ? theme.red : p.color === "green" ? theme.green : theme.ink;
+      mat.color.set(hex);
+      mat.opacity = p.alpha;
       m.position.set(p.x, -p.y, 30);
-      m.scale.setScalar(p.secret ? 10 : 8);
-      m.rotation.z = this.reduced ? Math.PI / 4 : realNow / 200;
+      m.scale.setScalar(p.size);
+      m.rotation.z = p.rot;
     });
   }
 }

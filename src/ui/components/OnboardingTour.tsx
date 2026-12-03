@@ -73,7 +73,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "chain",
     section: "02 · Chain",
     title: "Live Blockchain & Miners",
-    body: "Three lanes: public chain in the center, forks and orphans below, attacker's hidden branch in red above. Click any block to inspect its SHA-256 hash or edit a transaction to test tamper detection.",
+    body: "Three lanes: public chain in the center, forks and orphans below, attacker's hidden branch in red above. Swipe or drag horizontally to browse earlier blocks, and click any block to inspect its SHA-256 hash or click Tamper to test integrity.",
   },
   {
     id: "attack",

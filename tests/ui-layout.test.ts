@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Block } from "../src/engine/kernel/types";
+import { MIN_CAM_X, camBounds, newViewState, panCamera } from "../src/ui/canvas/drawChain";
 import { layoutChain } from "../src/ui/canvas/layout";
 import { narrate } from "../src/ui/narrate";
 
@@ -66,6 +67,29 @@ describe("canvas layout", () => {
       followed: new Set(["x", "y"]),
     });
     assert.equal(placed.find((p) => p.block.id === "y")!.kind, "competing");
+  });
+
+  it("pans camera within bounds, detaches followTip on back-scroll, and snaps back at the right edge", () => {
+    const view = newViewState();
+    const { min, max } = camBounds(8, 720);
+    assert.equal(min, MIN_CAM_X);
+    assert.ok(max > min);
+    view.camX = max;
+
+    // Swipe back toward genesis detaches followTip.
+    panCamera(view, -200, 8, 720);
+    assert.equal(view.followTip, false);
+    assert.equal(view.camX, max - 200);
+
+    // Clamps cleanly at MIN_CAM_X so genesis stays framed.
+    panCamera(view, -10_000, 8, 720);
+    assert.equal(view.camX, MIN_CAM_X);
+    assert.equal(view.followTip, false);
+
+    // Swiping back to the live edge re-engages automatic tip tracking.
+    panCamera(view, 10_000, 8, 720);
+    assert.equal(view.camX, max);
+    assert.equal(view.followTip, true);
   });
 });
 

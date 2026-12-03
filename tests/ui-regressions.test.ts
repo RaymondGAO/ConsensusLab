@@ -108,4 +108,28 @@ describe("tamper overlay controller and frame derivation", () => {
     sim.reset();
     assert.equal(sim.tamperedCount, 0);
   });
+
+  it("emits radial burst fx for public block finds but not for withheld secret blocks", () => {
+    const sim = new SimController({
+      seed: 99, difficultyBits: 6, txLambda: 0, blockReward: 50, maxBlockTx: 5,
+      miners: [
+        { id: 0, hashrate: 1, address: "miner-0" },
+        { id: 1, hashrate: 8, address: "miner-1" },
+      ],
+      genesisBalances: { bob: 100, "miner-1": 500 },
+      latencyMs: 5, jitterMs: 0, dropRate: 0,
+    }, "bob");
+    sim.fx = [];
+    sim.stepBlock();
+    assert.ok(sim.fx.some((e) => e.kind === "burst" && !e.secret));
+
+    // Withholding miner produces selfish blocks without outward broadcast bursts.
+    sim.engine.setStrategy(1, "withhold");
+    sim.fx = [];
+    for (let i = 0; i < 6; i++) sim.stepBlock();
+    const selfishFound = sim.fx.some((e) => e.kind === "found" && e.secret);
+    const selfishBurst = sim.fx.some((e) => e.kind === "burst" && e.miner === 1 && !e.secret);
+    assert.equal(selfishFound, true);
+    assert.equal(selfishBurst, false);
+  });
 });

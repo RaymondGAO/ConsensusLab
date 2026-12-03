@@ -15,6 +15,8 @@ export const BIG = { w: 162, h: 116 };
 export const SMALL = { w: 132, h: 74 };
 export const MINER_STRIP_H = 164;
 export const MAX_SIDE_LANES = 2;
+export const MIN_CAM_X = -70;
+export const SNAP_FOLLOW_PX = 24;
 export const MONO = "'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, monospace";
 export const DISPLAY = "'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
 
@@ -69,6 +71,10 @@ export interface SceneBlock {
 /** Per-canvas animation memory that survives between frames. */
 export interface ViewState {
   camX: number;
+  /** True while camera automatically glides to track the latest block. */
+  followTip: boolean;
+  /** Rightmost camera bound computed on the last frame. */
+  maxCamX: number;
   yById: Map<string, number>;
   bornAt: Map<string, number>;
   hits: Hit[];
@@ -77,7 +83,33 @@ export interface ViewState {
 }
 
 export function newViewState(): ViewState {
-  return { camX: -40, yById: new Map(), bornAt: new Map(), hits: [], ghosts: new Map(), blocks: [] };
+  return {
+    camX: MIN_CAM_X,
+    followTip: true,
+    maxCamX: MIN_CAM_X,
+    yById: new Map(),
+    bornAt: new Map(),
+    hits: [],
+    ghosts: new Map(),
+    blocks: [],
+  };
+}
+
+/** Valid horizontal camera scroll bounds in logical px for the current chain width. */
+export function camBounds(focusCol: number, W: number): { min: number; max: number } {
+  const max = Math.max(MIN_CAM_X, (focusCol + 1) * COL_W - (W - BIG.w - 40));
+  return { min: MIN_CAM_X, max };
+}
+
+/** Pan camera horizontally by `deltaLogicalX` (positive moves right toward newer blocks). */
+export function panCamera(view: ViewState, deltaLogicalX: number, focusCol: number, W: number): number {
+  const { min, max } = camBounds(focusCol, W);
+  view.maxCamX = max;
+  const prev = view.camX;
+  const next = Math.max(min, Math.min(max, prev + deltaLogicalX));
+  view.camX = next;
+  view.followTip = max <= min || max - next <= SNAP_FOLLOW_PX;
+  return next - prev;
 }
 
 export interface Layers {
@@ -98,9 +130,14 @@ export function drawChain(
   selectedId: string | null,
 ): void {
   const { bg, fg } = L;
-  // ---- camera: frame-rate-independent exponential glide keeping newest block in view
-  const targetCam = Math.max(-40, (f.focusCol + 1) * COL_W - (W - BIG.w - 40));
-  view.camX += (targetCam - view.camX) * (1 - Math.exp(-dt * 0.0045));
+  // ---- camera: smoothly tracks newest block unless user panned back into history
+  const { min: minCam, max: maxCam } = camBounds(f.focusCol, W);
+  view.maxCamX = maxCam;
+  if (view.followTip) {
+    view.camX += (maxCam - view.camX) * (1 - Math.exp(-dt * 0.0045));
+  } else {
+    view.camX = Math.max(minCam, Math.min(maxCam, view.camX));
+  }
   const sx = (col: number) => col * COL_W - view.camX + 30;
 
   const minCol = Math.floor((view.camX - 200) / COL_W);
