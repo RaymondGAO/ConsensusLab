@@ -108,7 +108,8 @@
 .t-tip-wrap:hover,
 .t-tip-wrap:has(:focus-visible),
 .t-tip-host:hover,
-.t-tip-host:has(:focus-visible) {
+.t-tip-host:has(:focus-visible),
+.t-tip-host:focus-visible {
   z-index: 120;
 }
 .t-tip-wrap::after,
@@ -120,8 +121,8 @@
   transform: translate(-50%, -4px);
   z-index: 130;
   width: max-content;
-  padding: 5px 10px;
-  max-width: min(360px, calc(100vw - 36px));
+  padding: 6px 11px;
+  max-width: min(440px, calc(100vw - 36px));
   background: var(--surface);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -129,7 +130,9 @@
   border: var(--rule-ctrl);
   border-radius: 0;
   box-shadow: var(--shadow-lift);
-  font: 500 var(--text-meta)/1.4 var(--sans);
+  font: 500 var(--text-meta)/1.5 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-align: left;
@@ -148,13 +151,29 @@
   transform: translate(-50%, 0);
   transition-delay: 0.12s;
 }
+.t-tip-up::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 4px);
+}
+.t-tip-up:hover::after,
+.t-tip-up:has(:focus-visible)::after,
+.t-tip-up:focus-visible::after {
+  transform: translate(-50%, 0);
+}
 .t-tip-left::after {
   left: 0;
   transform: translate(0, -4px);
 }
+.t-tip-left.t-tip-up::after {
+  transform: translate(0, 4px);
+}
 .t-tip-left:hover::after,
 .t-tip-left:has(:focus-visible)::after,
-.t-tip-left:focus-visible::after {
+.t-tip-left:focus-visible::after,
+.t-tip-left.t-tip-up:hover::after,
+.t-tip-left.t-tip-up:has(:focus-visible)::after,
+.t-tip-left.t-tip-up:focus-visible::after {
   transform: translate(0, 0);
 }
 .t-tip-right::after {
@@ -162,9 +181,15 @@
   right: 0;
   transform: translate(0, -4px);
 }
+.t-tip-right.t-tip-up::after {
+  transform: translate(0, 4px);
+}
 .t-tip-right:hover::after,
 .t-tip-right:has(:focus-visible)::after,
-.t-tip-right:focus-visible::after {
+.t-tip-right:focus-visible::after,
+.t-tip-right.t-tip-up:hover::after,
+.t-tip-right.t-tip-up:has(:focus-visible)::after,
+.t-tip-right.t-tip-up:focus-visible::after {
   transform: translate(0, 0);
 }
 .t-tip-label {

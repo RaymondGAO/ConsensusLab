@@ -113,7 +113,7 @@ export function seedEntranceWave(
     return;
   }
   const firstCol = visible.reduce((m, p) => Math.min(m, p.col), Infinity);
-  const baseStart = realNow + 300;
+  const baseStart = realNow + 200;
   for (const p of visible) {
     const colRank = Math.max(0, Math.min(8, p.col - firstCol));
     view.bornAt.set(p.block.id, baseStart + colRank * 85);

@@ -4,7 +4,7 @@
  * CSS-variable Light/Dark theme reactivity, IBM Plex Mono tabular numerals (>= 12.5px),
  * subtle area fills, hover crosshairs, and zero filler copy.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type {
   CompareSummaryRow,
   PbftBenchRow,
@@ -21,6 +21,32 @@ function fmtInt(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+function Tip({
+  tip,
+  align = "left",
+  up = false,
+  className = "",
+  children,
+}: {
+  tip: string;
+  align?: "left" | "center" | "right";
+  up?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const alignCls = align === "left" ? "t-tip-left" : align === "right" ? "t-tip-right" : "";
+  const dirCls = up ? "t-tip-up" : "";
+  return (
+    <span
+      className={`t-tip-host t-tip-label ${alignCls} ${dirCls} ${className}`.replace(/\s+/g, " ").trim()}
+      data-tip={tip}
+      tabIndex={0}
+    >
+      {children}
+    </span>
+  );
+}
+
 // ------------------------------------------------------------------ 1. Cross-Protocol Horizontal Bar Card
 
 export interface CompareBarItem {
@@ -33,11 +59,13 @@ export interface CompareBarItem {
 
 export function CompareBarCard({
   title,
+  titleTip,
   unit,
   items,
   lowerIsBetter = true,
 }: {
   title: string;
+  titleTip?: string;
   unit: string;
   items: readonly CompareBarItem[];
   lowerIsBetter?: boolean;
@@ -50,7 +78,7 @@ export function CompareBarCard({
   return (
     <div className="eval-chart-card">
       <div className="eval-chart-head">
-        <h3>{title}</h3>
+        <h3>{titleTip ? <Tip tip={titleTip} align="left">{title}</Tip> : title}</h3>
         <span className="eval-chart-unit mono">{unit}</span>
       </div>
       <div className="eval-bars">
@@ -250,7 +278,11 @@ export function PowLatencyChart({ rows }: { rows: readonly PowBenchRow[] }) {
     <div className="eval-chart-card">
       <div className="eval-chart-head">
         <h3>Difficulty &amp; Latency Fork Amplification</h3>
-        <span className="eval-chart-unit mono">Avg forks / run</span>
+        <span className="eval-chart-unit mono">
+          <Tip tip="Share of mined blocks discarded after losing a fork" align="right">
+            Avg forks &amp; orphan %
+          </Tip>
+        </span>
       </div>
 
       <div className="eval-bars">
@@ -263,7 +295,7 @@ export function PowLatencyChart({ rows }: { rows: readonly PowBenchRow[] }) {
                 <div className="eval-bar-fill is-red" style={{ width: `${pct.toFixed(1)}%` }} />
               </div>
               <span className="eval-bar-val mono">
-                {d.forks.toFixed(1)} <small className="muted">({d.orphanRate.toFixed(0)}% orph)</small>
+                {d.forks.toFixed(1)} <small className="muted">({d.orphanRate.toFixed(0)}% orphan)</small>
               </span>
             </div>
           );
@@ -275,7 +307,7 @@ export function PowLatencyChart({ rows }: { rows: readonly PowBenchRow[] }) {
           <div key={d.id}>
             <dt>{d.tag}</dt>
             <dd>
-              {d.blocks.toFixed(0)} blk · {fmtInt(d.hashes)} H
+              {d.blocks.toFixed(1)} blk · {fmtInt(d.hashes)} H
             </dd>
           </div>
         ))}
@@ -309,7 +341,14 @@ export function PosLivenessChart({ rows }: { rows: readonly PosBenchRow[] }) {
     <div className="eval-chart-card">
       <div className="eval-chart-head">
         <h3>1/3 Offline Liveness Cliff</h3>
-        <span className="eval-chart-unit mono">Finalized epochs</span>
+        <span className="eval-chart-unit mono">
+          <Tip
+            tip="Checkpoints finalized by two consecutive 2/3 stake supermajorities"
+            align="right"
+          >
+            Finalized epochs
+          </Tip>
+        </span>
       </div>
 
       <div className="eval-bars">
@@ -326,7 +365,7 @@ export function PosLivenessChart({ rows }: { rows: readonly PosBenchRow[] }) {
               </div>
               <span className={`eval-bar-val mono ${d.cliff ? "red-text" : ""}`}>
                 {d.finalizedEpoch.toFixed(1)} ep{" "}
-                <small className="muted">({d.finalizedBlocks.toFixed(0)} fin)</small>
+                <small className="muted">({d.finalizedBlocks.toFixed(1)} blk)</small>
               </span>
             </div>
           );
@@ -334,8 +373,18 @@ export function PosLivenessChart({ rows }: { rows: readonly PosBenchRow[] }) {
       </div>
 
       <div className="eval-threshold-banner mono">
-        <span>Quorum: ≥ 2/3 active stake</span>
-        <span className="red-text">≥ 33.3% offline → Safe stall</span>
+        <span>
+          <Tip tip="Minimum ≥ 2/3 active stake required to finalize checkpoints" align="left" up>
+            Quorum
+          </Tip>
+          : ≥ 2/3 active stake
+        </span>
+        <span className="red-text">
+          ≥ 33.3% offline →{" "}
+          <Tip tip="Finality pauses safely rather than finalizing conflicting branches" align="right" up>
+            Safe Stall
+          </Tip>
+        </span>
       </div>
     </div>
   );
@@ -369,15 +418,28 @@ export function PosSlashingChart({ rows }: { rows: readonly PosBenchRow[] }) {
 
       <div className="eval-split-boxes">
         <div className="eval-stat-box is-green">
-          <span className="eval-box-tag mono">Slashing ON · Equivocate</span>
+          <span className="eval-box-tag mono">
+            <Tip tip="Burns stake and ejects a validator proven to have equivocated" align="left">
+              Slashing
+            </Tip>{" "}
+            ON ·{" "}
+            <Tip tip="Double-signing conflicting blocks or votes in the same slot or epoch" align="left">
+              Equivocate
+            </Tip>
+          </span>
           <strong className="mono">{stats.slashings.toFixed(1)} slashed</strong>
           <span className="eval-box-sub mono">
-            {stats.stakeBurned.toFixed(1)} stake burned · {stats.slashFinalEp.toFixed(1)} ep fin
+            {stats.stakeBurned.toFixed(1)} burned · {stats.slashFinalEp.toFixed(1)} ep finalized
           </span>
         </div>
         <div className="eval-stat-box is-red">
-          <span className="eval-box-tag mono">Slashing OFF · Nothing-at-Stake</span>
-          <strong className="mono red-text">{stats.nasVotes.toFixed(0)} multi-branch votes</strong>
+          <span className="eval-box-tag mono">
+            Slashing OFF ·{" "}
+            <Tip tip="Without slashing, validators can vote on multiple forks at zero cost" align="right">
+              Nothing-at-Stake
+            </Tip>
+          </span>
+          <strong className="mono red-text">{stats.nasVotes.toFixed(1)} multi-branch votes</strong>
           <span className="eval-box-sub mono">
             0 burned · {stats.nasReorgs.toFixed(1)} avg reorgs
           </span>
@@ -386,12 +448,16 @@ export function PosSlashingChart({ rows }: { rows: readonly PosBenchRow[] }) {
 
       <dl className="eval-mini-stats mono">
         <div>
-          <dt>2 slots / epoch</dt>
-          <dd>{Math.round(stats.finE2)}ms avg finality</dd>
+          <dt>
+            <Tip tip="Shorter epochs reach checkpoint finality with lower latency" align="left" up>
+              2 slots / epoch
+            </Tip>
+          </dt>
+          <dd>{Math.round(stats.finE2)}ms Finality</dd>
         </div>
         <div>
           <dt>4 slots / epoch</dt>
-          <dd>{Math.round(stats.finE4)}ms avg finality</dd>
+          <dd>{Math.round(stats.finE4)}ms Finality</dd>
         </div>
       </dl>
     </div>
@@ -435,7 +501,7 @@ export function PbftScalingChart({ rows }: { rows: readonly PbftBenchRow[] }) {
     100,
     Math.ceil(Math.max(...points.map((p) => Math.max(p.msgsPerBlock, p.theoretical))) / 50) * 50,
   );
-  const xOf = (n: number) => padL + ((n - 4) / 9) * plotW;
+  const xOf = (n: number) => padL + 16 + ((n - 4) / 9) * (plotW - 22);
   const yOf = (v: number) => padT + (1 - v / maxY) * plotH;
 
   const actualPath = points
@@ -455,8 +521,20 @@ export function PbftScalingChart({ rows }: { rows: readonly PbftBenchRow[] }) {
   return (
     <div className="eval-chart-card">
       <div className="eval-chart-head">
-        <h3>O(N²) All-to-All Message Scaling</h3>
-        <span className="eval-chart-unit mono">Msgs / block</span>
+        <h3>
+          <Tip
+            tip={"Quadratic Message Complexity\nPrepare and commit all-to-all broadcasts scale as N²"}
+            align="left"
+          >
+            O(N²)
+          </Tip>{" "}
+          All-to-All Message Scaling
+        </h3>
+        <span className="eval-chart-unit mono">
+          <Tip tip={"Messages Per Block\nMean peer-to-peer messages sent per produced block"} align="right">
+            Msgs / Blk
+          </Tip>
+        </span>
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="eval-svg" role="img" aria-label="PBFT quadratic message complexity curve">
@@ -515,7 +593,7 @@ export function PbftScalingChart({ rows }: { rows: readonly PbftBenchRow[] }) {
                 N={p.n}
               </text>
               <text x={cx} y={cy - 12} textAnchor="middle" className="eval-svg-val mono">
-                {p.msgsPerBlock.toFixed(0)}
+                {p.msgsPerBlock.toFixed(1)}
               </text>
             </g>
           );
@@ -525,9 +603,9 @@ export function PbftScalingChart({ rows }: { rows: readonly PbftBenchRow[] }) {
       <div className="eval-inspect-strip mono">
         {active ? (
           <>
-            <span>N={active.n} (f={active.f}, Q={active.quorum})</span>
-            <span>{active.msgsPerBlock.toFixed(1)} msgs/blk</span>
-            <span>{Math.round(active.finalityMs)}ms finality</span>
+            <span>N = {active.n} · f = {active.f} · Q = {active.quorum}</span>
+            <span>{active.msgsPerBlock.toFixed(1)} Msgs / Blk</span>
+            <span>{Math.round(active.finalityMs)}ms Finality</span>
           </>
         ) : (
           <>
@@ -564,7 +642,15 @@ export function PbftFaultMatrix({ rows }: { rows: readonly PbftBenchRow[] }) {
   return (
     <div className="eval-chart-card">
       <div className="eval-chart-head">
-        <h3>N ≥ 3f + 1 Fault &amp; Safety Matrix (N = 4, f = 1)</h3>
+        <h3>
+          <Tip
+            tip={"Byzantine Fault Tolerance Bound\nTolerates up to f Byzantine faults among N total replicas"}
+            align="left"
+          >
+            N ≥ 3f + 1
+          </Tip>{" "}
+          Fault &amp; Safety Matrix · N = 4, f = 1
+        </h3>
         <span className="eval-chart-unit mono">0 safety errors</span>
       </div>
 
@@ -573,8 +659,22 @@ export function PbftFaultMatrix({ rows }: { rows: readonly PbftBenchRow[] }) {
           <tr>
             <th>Scenario</th>
             <th>Blocks</th>
-            <th>View Chg</th>
-            <th>Safety Err</th>
+            <th>
+              <Tip
+                tip={"View Changes\nLeader rotations triggered after a faulty primary times out"}
+                align="center"
+              >
+                View Chg
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip={"Safety Violations\nConflicting blocks committed at the same height, always 0"}
+                align="right"
+              >
+                Safety Err
+              </Tip>
+            </th>
             <th>Outcome</th>
           </tr>
         </thead>
@@ -586,9 +686,21 @@ export function PbftFaultMatrix({ rows }: { rows: readonly PbftBenchRow[] }) {
               <td>{e.viewChanges.toFixed(1)}</td>
               <td className="green-text">{e.safetyErr.toFixed(0)}</td>
               <td>
-                <span className={`eval-pill ${e.stall ? "is-red" : "is-cyan"}`}>
-                  {e.stall ? "Safe Stall" : e.viewChanges > 0 ? "Recovered" : "Live"}
-                </span>
+                {e.stall ? (
+                  <span className="eval-pill is-red">
+                    <Tip
+                      tip="Halts safely when fewer than 2f + 1 honest replicas remain"
+                      align="right"
+                      up
+                    >
+                      Safe Stall
+                    </Tip>
+                  </span>
+                ) : (
+                  <span className="eval-pill is-cyan">
+                    {e.viewChanges > 0 ? "Recovered" : "Live"}
+                  </span>
+                )}
               </td>
             </tr>
           ))}
@@ -609,12 +721,54 @@ export function CompareSummaryTable({ rows }: { rows: readonly CompareSummaryRow
             <th>Protocol</th>
             <th>Finality Model</th>
             <th>Fault Tolerance</th>
-            <th>TPS</th>
-            <th>Finality</th>
-            <th>Forks</th>
-            <th>Reorgs</th>
-            <th>Msgs / Blk</th>
-            <th>Hashes</th>
+            <th>
+              <Tip
+                tip={"Transactions Per Second\nMean user transactions confirmed per second"}
+                align="center"
+              >
+                TPS
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip={"Mean time from block creation to protocol finality\nPoW stays probabilistic after 6 confirmations"}
+                align="center"
+              >
+                Finality
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip="Competing blocks mined concurrently at the same height"
+                align="center"
+              >
+                Forks
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip={"Chain Reorganizations\nSwitches to a longer branch that orphan earlier blocks"}
+                align="right"
+              >
+                Reorgs
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip={"Messages Per Block\nMean peer-to-peer messages sent per produced block"}
+                align="right"
+              >
+                Msgs / Blk
+              </Tip>
+            </th>
+            <th>
+              <Tip
+                tip={"SHA-256 Proof-of-Work Attempts\nHash puzzle tries per run, excluding validation and networking"}
+                align="right"
+              >
+                Mining Hashes
+              </Tip>
+            </th>
           </tr>
         </thead>
         <tbody>
