@@ -133,10 +133,12 @@
 html {
   background: var(--paper);
   scrollbar-gutter: stable;
+  overscroll-behavior-x: none;
 }
 
 body {
   margin: 0;
+  overscroll-behavior-x: none;
   background: var(--paper);
   color: var(--ink);
   font: 400 14px/1.55 var(--sans);

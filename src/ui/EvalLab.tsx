@@ -77,7 +77,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-compare",
     section: "02 · Comparison",
     title: "Protocol Trade-Offs",
-    body: "Compare finality latency, messages per block, SHA-256 hash work, and forks: PBFT finalizes in one round with O(N²) messages, PoS in 2 epochs, and PoW spends real hashpower.",
+    body: "Compare Finality, Msgs / Blk, Mining Hashes, and Forks: PBFT finalizes in one round with O(N²) messages, PoS in 2 epochs, and PoW spends real hashpower.",
   },
   {
     id: "eval-pow",
@@ -131,9 +131,9 @@ const LATENCY_OPTIONS = [
 ];
 
 const NODE_OPTIONS = [
-  { value: 4, label: "4", hint: "Baseline committee (f = 1)" },
-  { value: 7, label: "7", hint: "Medium committee (f = 2)" },
-  { value: 10, label: "10", hint: "Large committee (f = 3, O(N²) stress)" },
+  { value: 4, label: "4", hint: "Baseline node set · f = 1" },
+  { value: 7, label: "7", hint: "Medium node set · f = 2" },
+  { value: 10, label: "10", hint: "Large node set · f = 3, O(N²) stress" },
 ];
 
 const TX_OPTIONS = [
@@ -623,7 +623,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
               <div className="eval-env-controls">
                 <TermSelect
                   label="Latency"
-                  labelHint="One-way message propagation delay between nodes"
+                  labelHint="One-way network propagation delay between nodes"
                   labelTipAlign="left"
                   options={LATENCY_OPTIONS}
                   value={latencyMs}
@@ -631,7 +631,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                 />
                 <TermSelect
                   label="Nodes"
-                  labelHint="Committee size (N): total miners, validators, or PBFT replicas"
+                  labelHint={"Participating Nodes (N)\nMiners (PoW), validators (PoS), or replicas (PBFT)"}
                   labelTipAlign="left"
                   options={NODE_OPTIONS}
                   value={nodeCount}
@@ -639,7 +639,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                 />
                 <TermSelect
                   label="Tx Rate"
-                  labelHint={"Transaction Arrival Rate (tx/s)\nIncoming user transactions per second"}
+                  labelHint={"Transaction Arrival Rate\nMean user transactions submitted per second"}
                   labelTipAlign="left"
                   options={TX_OPTIONS}
                   value={txLambda}
@@ -684,7 +684,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                       <div>
                         <dt
                           className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
-                          data-tip={showMetricTips ? "Average time to the protocol confirmation threshold; PoW remains probabilistic" : undefined}
+                          data-tip={showMetricTips ? "Mean time from block creation to protocol finality\nPoW stays probabilistic after 6 confirmations" : undefined}
                           tabIndex={showMetricTips ? 0 : undefined}
                         >
                           Finality
@@ -698,34 +698,34 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                       <div>
                         <dt
                           className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
-                          data-tip={showMetricTips ? "Transactions Per Second\nAverage user transactions confirmed per second" : undefined}
+                          data-tip={showMetricTips ? "Transactions Per Second\nMean user transactions confirmed per second" : undefined}
                           tabIndex={showMetricTips ? 0 : undefined}
                         >
                           TPS
                         </dt>
                         <dd>
-                          <NumberPopIn value={row ? row.avgTps.toFixed(1) : "—"} />
+                          <NumberPopIn value={row ? row.avgTps.toFixed(2) : "—"} />
                         </dd>
                       </div>
                       <div>
                         <dt
                           className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
-                          data-tip={showMetricTips ? "Messages Per Block\nAverage network messages sent per produced block" : undefined}
+                          data-tip={showMetricTips ? "Messages Per Block\nMean peer-to-peer messages sent per produced block" : undefined}
                           tabIndex={showMetricTips ? 0 : undefined}
                         >
                           Msgs / Blk
                         </dt>
                         <dd>
-                          <NumberPopIn value={row ? row.avgMsgsPerBlock.toFixed(0) : "—"} />
+                          <NumberPopIn value={row ? row.avgMsgsPerBlock.toFixed(1) : "—"} />
                         </dd>
                       </div>
                       <div>
                         <dt
                           className={showMetricTips ? "t-tip-host t-tip-left t-tip-label" : undefined}
-                          data-tip={showMetricTips ? "Secure Hash Algorithm 256-bit\nMining attempts per run; excludes validation, signatures and networking" : undefined}
+                          data-tip={showMetricTips ? "SHA-256 Proof-of-Work Attempts\nHash puzzle tries per run, excluding validation and networking" : undefined}
                           tabIndex={showMetricTips ? 0 : undefined}
                         >
-                          Mining hashes
+                          Mining Hashes
                         </dt>
                         <dd>
                           <NumberPopIn value={row ? row.avgHashes.toLocaleString("en-US") : "—"} />
@@ -742,7 +742,8 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                 <>
                   <div className="eval-charts-2x2">
                     <CompareBarCard
-                      title="Finality Latency"
+                      title="Finality"
+                      titleTip={"Mean time from block creation to protocol finality\nPoW stays probabilistic after 6 confirmations"}
                       unit="ms · lower is faster"
                       lowerIsBetter
                       items={compareRows.map((r) => ({
@@ -756,8 +757,9 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                       }))}
                     />
                     <CompareBarCard
-                      title="Message Overhead"
-                      unit="msgs / block · lower is leaner"
+                      title="Msgs / Blk"
+                      titleTip={"Messages Per Block\nMean peer-to-peer messages sent per produced block"}
+                      unit="lower is leaner"
                       lowerIsBetter
                       items={compareRows.map((r) => ({
                         protocol: r.protocol,
@@ -770,8 +772,9 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                       }))}
                     />
                     <CompareBarCard
-                      title="Mining hash work"
-                      unit="Mining attempts · excludes other computation"
+                      title="Mining Hashes"
+                      titleTip={"SHA-256 Proof-of-Work Attempts\nHash puzzle tries per run, excluding validation and networking"}
+                      unit="SHA-256 attempts · lower is leaner"
                       lowerIsBetter
                       items={compareRows.map((r) => ({
                         protocol: r.protocol,
@@ -781,8 +784,9 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                       }))}
                     />
                     <CompareBarCard
-                      title="Competing Forks"
-                      unit="avg forks / run"
+                      title="Forks"
+                      titleTip="Competing blocks mined concurrently at the same height"
+                      unit="avg / run · lower is cleaner"
                       lowerIsBetter
                       items={compareRows.map((r) => ({
                         protocol: r.protocol,

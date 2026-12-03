@@ -4,12 +4,11 @@ import { gsap } from "gsap";
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /**
- * Portal-inspired two-beat lab entrance for PoW and Evaluation:
- *   1. Keeps `LabHeader` anchored at the top while each panel shell rises cleanly
- *      on GPU-only `translate3d` + `opacity` (with `backdrop-filter` suspended
- *      during motion so 7–9 large cards stay 60fps with zero re-blur jank).
- *   2. Once each card nears its resting position, its visible inner content
- *      fades in smoothly without shifting layout or revealing collapsed drawers.
+ * Portal-matched staggered bottom-up card entrance shared by PoW and Evaluation:
+ *   - Keeps `LabHeader` locked at the top with zero shift.
+ *   - Animates each panel card in a single clean GPU-only `translate3d` + `opacity`
+ *     pass (matching Portal's smooth rise while suspending `backdrop-filter` during
+ *     motion to avoid per-frame full-width re-blurring).
  */
 const LAB_CARD_SELECTOR =
   ":scope > .panel, :scope > .stage > .panel, :scope > .stage > .legend, :scope > .bottom > .panel, :scope > div > .panel, :scope > .colophon";
@@ -47,39 +46,23 @@ export function LabEntrance({
     if (cards.length === 0) return undefined;
 
     el.classList.add("is-entering");
-    const animatedEls: Element[] = [...cards];
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         onComplete: () => {
           el.classList.remove("is-entering");
-          gsap.set(animatedEls, { clearProps: "transform,opacity,willChange" });
+          gsap.set(cards, { clearProps: "transform,opacity,willChange" });
         },
       });
 
       cards.forEach((card, i) => {
-        const startAt = 0.08 + Math.min(i, 6) * 0.055;
+        const startAt = 0.08 + Math.min(i, 5) * 0.068;
         tl.fromTo(
           card,
-          { y: 32, opacity: 0, force3D: true, willChange: "transform, opacity" },
-          { y: 0, opacity: 1, duration: 0.52, ease: "power3.out", force3D: true },
+          { y: 44, opacity: 0, force3D: true, willChange: "transform, opacity" },
+          { y: 0, opacity: 1, duration: 0.68, ease: "power3.out", force3D: true },
           startAt,
         );
-
-        if (card.classList.contains("panel")) {
-          const inner = Array.from(card.children).filter(
-            (c) => !c.hasAttribute("hidden") && c.getAttribute("aria-hidden") !== "true",
-          );
-          if (inner.length > 0) {
-            animatedEls.push(...inner);
-            tl.fromTo(
-              inner,
-              { opacity: 0, willChange: "opacity" },
-              { opacity: 1, duration: 0.28, ease: "power2.out" },
-              startAt + 0.24,
-            );
-          }
-        }
       });
     }, el);
 

@@ -269,7 +269,7 @@ export class ChainScene {
         this.scene.add(cube);
         this.minerCubes.set(c.id, cube);
       }
-      const color = c.secret ? theme.red : c.flash > 0 ? theme.paper : theme.ink;
+      const color = c.secret ? theme.red : c.flash > 0 ? (c.id === 3 ? theme.red : theme.green) : theme.ink;
       cube.material = this.line(color, false);
       cube.position.set(c.x, -c.y, 20);
       cube.scale.setScalar(c.size * 0.62 * (1 + 0.35 * c.flash));

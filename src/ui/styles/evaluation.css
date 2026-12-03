@@ -174,6 +174,10 @@
 .eval-section {
   margin-top: 14px;
   padding: 14px 18px 16px;
+}
+.eval-section .eval-kpi-grid,
+.eval-section .eval-charts-2x2,
+.eval-section .eval-table-wrap {
   transition: opacity 0.2s var(--ease);
 }
 .eval-section.is-updating .eval-kpi-grid,
@@ -620,6 +624,10 @@
   color: var(--red);
   border-color: var(--red);
   background: var(--red-soft);
+}
+.eval-pill.is-red .t-tip-label,
+.red-text .t-tip-label {
+  border-bottom-color: var(--red);
 }
 
 .eval-standby-box {

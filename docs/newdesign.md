@@ -131,7 +131,7 @@ All interactive controls live in [`src/ui/components/Term.tsx`](../src/ui/compon
 ### 5.1 2D / WebGL Chain Vocabulary (`drawChain.ts`)
 - **Genesis**: solid `--ink` fill.
 - **Main, unconfirmed**: paper fill, `2px` `--ink` stroke, `✓n` confirmations.
-- **Main, final (`>= 6` deep)**: solid `--ink` fill + muted `--green` border + `Final` badge.
+- **Main, final (`>= 6` deep)**: warm card fill (`--surface-solid`) + `2.5px` `--green` border + `--ink` text + green `Confirmed` badge.
 - **Private (attacker)**: paper fill, `--red` dashed stroke, `Hidden` label.
 - **Competing fork**: paper fill, `--ink-2` dashed stroke, `Fork` label.
 - **Orphan**: hollow, `--ink-3` dashed stroke, `Orphan` label.
@@ -358,7 +358,7 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Contract**: Square `0px` track and thumb; 1:1 pointer tracking while grabbed (`is-grabbed`), spring snap + `clip-path` fill on release (`is-snapping`).
 
 ### 7.10 Lab Entrance and Session Continuity
-- PoW, PoS and Evaluation share `LabEntrance`: keeps `LabHeader` anchored at the top while each panel shell rises cleanly on GPU-only `translate3d` + `opacity` (`32px`, `520ms`, `power3.out`, `stagger: 55ms`, suspending `backdrop-filter` while cards move for 60fps fluidity), followed by a smooth `280ms` inner-content fade as each card nears rest. Replayed on initial load, refresh, and return visits. In PoW, each route activation also replays a left-to-right staggered block wave on visible chain blocks right as `02 Chain` settles without resetting experiment state. Inside `02 Chain`, `.canvas-wrap` stays transparent (no double-stacked backdrop) and the public-chain band stays translucent so background edge-origin bursts remain visible through the unified `0.80` glass panel. The previous PoW `IntroSplash` remains removed.
+- PoW, PoS and Evaluation share `LabEntrance`: keeps `LabHeader` anchored at the top while each panel card rises sequentially on GPU-only `translate3d` + `opacity` (`44px`, `680ms`, `power3.out`, `stagger: 68ms`, matching Portal's smooth rise while suspending `backdrop-filter` during motion for 60fps fluidity). Replayed on initial load, refresh, and return visits. In PoW and PoS, each route activation also replays a left-to-right staggered block wave on visible chain blocks without resetting experiment state. Inside `02 Chain`, `.canvas-wrap` stays transparent (no double-stacked backdrop) and the public-chain band stays translucent so background edge-origin bursts remain visible through the unified `0.80` glass panel. The previous PoW `IntroSplash` remains removed.
 - Keep visited PoW, PoS and Evaluation components mounted. Hide inactive routes semantically as well as visually; stop the PoW and PoS animation loops off-route.
 - Open a tour automatically on the first lab visit in the app session (after staggered cards settle, ~`1050ms`). Later visits retain the experiment; `? Tour` replays guidance.
 - Evaluation workers may finish off-route; results remain attached to the run that produced them.
