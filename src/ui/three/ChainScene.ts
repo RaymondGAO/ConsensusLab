@@ -201,8 +201,13 @@ export class ChainScene {
         this.scene.add(obj.group);
         this.blocks.set(b.id, obj);
       }
-      // drop-in: gentle quartic ease-out onto the lane
-      const t = this.reduced ? 1 : Math.min(1, b.age / 520);
+      // drop-in: gentle quartic ease-out onto the lane (hidden until stagger start)
+      if (!this.reduced && b.age < 0) {
+        obj.group.visible = false;
+        continue;
+      }
+      obj.group.visible = true;
+      const t = this.reduced ? 1 : Math.max(0, Math.min(1, b.age / 520));
       const e = 1 - Math.pow(1 - t, 4);
       obj.group.position.set(b.x, -b.y + (1 - e) * 24, 0);
       obj.group.rotation.x = (1 - e) * (-Math.PI / 2.4);

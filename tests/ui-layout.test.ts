@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Block } from "../src/engine/kernel/types";
-import { MIN_CAM_X, camBounds, newViewState, panCamera } from "../src/ui/canvas/drawChain";
+import { MIN_CAM_X, camBounds, newViewState, panCamera, seedEntranceWave } from "../src/ui/canvas/drawChain";
+import { edgeRayGeometry } from "../src/ui/canvas/MinerBurstLayer";
 import { layoutChain } from "../src/ui/canvas/layout";
 import { narrate } from "../src/ui/narrate";
 
@@ -90,6 +91,39 @@ describe("canvas layout", () => {
     panCamera(view, 10_000, 8, 720);
     assert.equal(view.camX, max);
     assert.equal(view.followTip, true);
+  });
+
+  it("seeds a left-to-right staggered block entrance wave and spawns edge bursts strictly outside the miner card", () => {
+    const view = newViewState();
+    const visible = [
+      { block: blk("b0", null, 0), col: 0 },
+      { block: blk("b1", "b0", 1), col: 1 },
+      { block: blk("b2", "b1", 2), col: 2 },
+    ];
+    seedEntranceWave(view, visible, 1000, false);
+    assert.equal(view.wavePending, false);
+    assert.ok(view.bornAt.get("b0")! < view.bornAt.get("b1")!);
+    assert.ok(view.bornAt.get("b1")! < view.bornAt.get("b2")!);
+
+    // Reduced motion reveals immediately with past timestamps.
+    view.wavePending = true;
+    seedEntranceWave(view, visible, 2000, true);
+    for (const p of visible) assert.ok(view.bornAt.get(p.block.id)! < 2000);
+
+    // Every emitted burst ray starts outside the miner card border and reaches the viewport edge.
+    const rect = { left: 100, top: 500, width: 200, height: 120 };
+    const vw = 1280;
+    const vh = 800;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2 + Math.PI / 12;
+      const g = edgeRayGeometry(rect, angle, vw, vh, 6);
+      const insideX = g.startX > rect.left && g.startX < rect.left + rect.width;
+      const insideY = g.startY > rect.top && g.startY < rect.top + rect.height;
+      assert.equal(insideX && insideY, false, `ray ${i} started inside card`);
+      const endX = g.startX + g.dx * g.travel;
+      const endY = g.startY + g.dy * g.travel;
+      assert.ok(endX <= 0 || endX >= vw || endY <= 0 || endY >= vh, `ray ${i} did not reach viewport edge`);
+    }
   });
 });
 

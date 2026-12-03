@@ -35,6 +35,8 @@ export interface AnimatedContentProps extends Omit<HTMLAttributes<HTMLDivElement
   delay?: number;
   stagger?: number;
   staggerFrom?: "start" | "end" | "center" | "edges" | "random";
+  /** Optional CSS selector (relative to container) to animate specific descendant cards in order. */
+  targetSelector?: string;
   trigger?: "scroll" | "mount";
   /** Gate activation (e.g. wait for a parent overlay to reveal before animating). */
   active?: boolean;
@@ -69,6 +71,7 @@ export default function AnimatedContent({
   delay = 0,
   stagger = 0,
   staggerFrom = "start",
+  targetSelector,
   trigger = "scroll",
   active = true,
   once = true,
@@ -104,7 +107,13 @@ export default function AnimatedContent({
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
     const ctx = gsap.context(() => {
-      const targets: Element[] = stagger > 0 && el.children.length ? Array.from(el.children) : [el];
+      const queried = targetSelector ? Array.from(el.querySelectorAll(targetSelector)) : [];
+      const targets: Element[] =
+        queried.length > 0
+          ? queried
+          : stagger > 0 && el.children.length
+            ? Array.from(el.children)
+            : [el];
       const horizontal = direction === "horizontal";
       const axis = horizontal ? "x" : "y";
       const sign = reverse ? -1 : 1;
@@ -240,6 +249,7 @@ export default function AnimatedContent({
     delay,
     stagger,
     staggerFrom,
+    targetSelector,
     trigger,
     once,
     scrub,

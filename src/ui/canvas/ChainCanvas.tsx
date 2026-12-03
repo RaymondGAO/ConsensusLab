@@ -21,9 +21,10 @@ import {
   type Layers,
   type ViewState,
 } from "./drawChain";
-import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
+import { drawMiners, minerCardRects, newMinerAnim, type MinerAnim } from "./drawMiners";
 import { buildFrame, type Frame, type TamperAncestor } from "./frame";
 import type { BlockKind } from "./layout";
+import type { ScreenRect } from "./MinerBurstLayer";
 
 const DESIGN_H = 640;
 const MAX_TAMPER_AMOUNT = 1_000_000;
@@ -56,7 +57,17 @@ function findBrokenAncestor(sim: SimController, blockId: string): TamperAncestor
   return earliest;
 }
 
-export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: () => void }) {
+export function ChainCanvas({
+  sim,
+  refresh,
+  active = true,
+  getMinerRectRef,
+}: {
+  sim: SimController;
+  refresh?: () => void;
+  active?: boolean;
+  getMinerRectRef?: React.MutableRefObject<((minerId: number) => ScreenRect | null) | null>;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null); // top: text + pointer events
   const bgRef = useRef<HTMLCanvasElement>(null); // bottom: rulers, lanes, links
@@ -82,6 +93,38 @@ export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: ()
     refresh?.();
     setLocalTick((t) => t + 1);
   };
+
+  useEffect(() => {
+    if (active) {
+      viewRef.current.wavePending = true;
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (!getMinerRectRef) return;
+    getMinerRectRef.current = (minerId: number): ScreenRect | null => {
+      const wrap = wrapRef.current;
+      const frame = lastFrame.current;
+      if (!wrap || !frame) return null;
+      const idx = frame.miners.findIndex((m) => m.id === minerId);
+      if (idx < 0) return null;
+      const wrapRect = wrap.getBoundingClientRect();
+      if (wrapRect.width <= 0 || wrapRect.height <= 0) return null;
+      const s = scaleRef.current;
+      const W = logicalWRef.current;
+      const r = minerCardRects(frame.miners.length, W, DESIGN_H)[idx];
+      if (!r) return null;
+      return {
+        left: wrapRect.left + r.x * s,
+        top: wrapRect.top + r.y * s,
+        width: r.w * s,
+        height: r.h * s,
+      };
+    };
+    return () => {
+      getMinerRectRef.current = null;
+    };
+  }, [getMinerRectRef]);
 
   const panBy = useCallback((deltaLogicalX: number) => {
     const view = viewRef.current;

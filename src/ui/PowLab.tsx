@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PoWConfig } from "../engine/protocols/pow";
 import type { RouteId } from "./navigation";
 import { ChainCanvas } from "./canvas/ChainCanvas";
+import { MinerBurstLayer, type ScreenRect } from "./canvas/MinerBurstLayer";
 import { minerMark } from "./colors";
 import { LabEntrance } from "./components/LabEntrance";
 import { MagneticSlider } from "./components/MagneticSlider";
@@ -85,6 +86,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
 
   const controlsRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLElement>(null);
+  const getMinerRectRef = useRef<((minerId: number) => ScreenRect | null) | null>(null);
 
   const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM, active);
   const [speedIdx, setSpeedIdx] = useState(1); // default 1.0 BLK/S
@@ -106,21 +108,25 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   }, [active, tourOpen, sim, refresh]);
 
   useEffect(() => {
+    if (!active) {
+      setShowMiniBar(false);
+      return;
+    }
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        setShowMiniBar(!entry.isIntersecting);
+        setShowMiniBar(!entry.isIntersecting && window.scrollY > 40);
         if (entry.isIntersecting) setSuppressMiniBar(false);
       },
       { threshold: 0.05 },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [active]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setTourOpen(true), 700);
+    const timer = window.setTimeout(() => setTourOpen(true), 1050);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -188,6 +194,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
 
   return (
     <>
+      <MinerBurstLayer sim={sim} active={active} getMinerRectRef={getMinerRectRef} />
 
       <div className={`mini-bar ${showMiniBar && !suppressMiniBar && !tourOpen ? "visible" : ""}`} {...(!(active && showMiniBar && !suppressMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})} role="toolbar" aria-label="Quick simulation controls">
         <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
@@ -314,7 +321,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 ) : undefined
               }
             />
-            <ChainCanvas sim={sim} refresh={refresh} />
+            <ChainCanvas sim={sim} refresh={refresh} active={active} getMinerRectRef={getMinerRectRef} />
           </section>
           <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
             <SectionHead n="03" title="51% Attack" id="guide-title" meta={<NumberPopIn value={attackMeta(sim)} />} />

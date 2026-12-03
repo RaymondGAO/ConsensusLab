@@ -366,11 +366,11 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
-    // Let the page panels land first, then present the welcome tour card smoothly
+    // Let the staggered page panels land first, then present the welcome tour card smoothly
     tourTimerRef.current = window.setTimeout(() => {
       tourTimerRef.current = null;
       setTourOpen(true);
-    }, 700);
+    }, 1050);
     return () => {
       if (tourTimerRef.current !== null) {
         window.clearTimeout(tourTimerRef.current);
@@ -384,20 +384,24 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
     };
   }, []);
 
-  // Show floating MiniBar when 01 Controls scrolls out of view (suppressed during tour).
+  // Show floating MiniBar when 01 Controls scrolls out of view (suppressed during tour and entrance).
   useEffect(() => {
+    if (!active) {
+      setShowMiniBar(false);
+      return;
+    }
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        setShowMiniBar(!entry.isIntersecting);
+        setShowMiniBar(!entry.isIntersecting && window.scrollY > 40);
         if (entry.isIntersecting) setSuppressMiniBar(false);
       },
       { threshold: 0.05 },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [active]);
 
   const cancelPendingTour = () => {
     if (tourTimerRef.current !== null) {

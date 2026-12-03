@@ -5,7 +5,7 @@ and PBFT share a deterministic event clock, network model and benchmark suite.
 
 **Current status:** the PoW lab and cross-protocol Evaluation lab are interactive.
 PoS and PBFT engines and benchmarks are implemented; their dedicated lab pages
-are previews. The test suite contains 69 tests.
+are previews. The test suite contains 70 tests.
 
 ## Explore
 
@@ -14,8 +14,8 @@ are previews. The test suite contains 69 tests.
   Swipe or drag horizontally to browse earlier blocks; hover or click blocks to
   inspect them, click `Tamper` on any transaction in a pinned card to watch the
   Merkle root change, `verifyBlock()` fail and descendants break, or press Escape
-  to close details. Hover a miner's dashed rolling hash for the animation-only
-  note, alongside the latest engine `Hash:`.
+  to close details. Hover Miner 0's dashed rolling hash for the animation-only
+  note, alongside each miner's latest engine `Hash:`.
 - **Evaluation:** run the shared comparison and 20 scenario presets in a Web Worker.
   Change comparison latency, committee size and transaction rate; export CSVs or
   a ZIP with the completed runs' parameters and reproduction commands.

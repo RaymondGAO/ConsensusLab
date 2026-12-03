@@ -346,12 +346,12 @@ Reuse these verified, zero-surprise modules whenever building new pages (PoS, PB
 - **Contract**: Square `0px` track and thumb; 1:1 pointer tracking while grabbed (`is-grabbed`), spring snap + `clip-path` fill on release (`is-snapping`).
 
 ### 7.10 Lab Entrance and Session Continuity
-- PoW and Evaluation share `LabEntrance`: a single 24px rise and opacity reveal over 680ms with `power3.out`, replayed on route activation. Do not stack section entrances inside the page entrance. The previous PoW `IntroSplash` remains removed.
+- PoW and Evaluation share `LabEntrance`: keeps `LabHeader` anchored at the top while each panel card rises sequentially from below (`48px`, `780ms`, `power3.out`, `scale: 0.988`, `stagger: 75ms`, matching Portal's `AnimatedContent` choreography), replayed on initial load, refresh, and return visits. In PoW, each route activation also replays a left-to-right staggered block wave on visible chain blocks without resetting experiment state. The previous PoW `IntroSplash` remains removed.
 - Keep visited PoW and Evaluation components mounted. Hide inactive routes semantically as well as visually; stop the PoW animation loop off-route.
-- Open a tour automatically on the first lab visit in the app session. Later visits retain the experiment; `? Tour` replays guidance.
+- Open a tour automatically on the first lab visit in the app session (after staggered cards settle, ~`1050ms`). Later visits retain the experiment; `? Tour` replays guidance.
 - Evaluation workers may finish off-route; results remain attached to the run that produced them.
 - Preserve the original Portal spacing, decorative comparison bars, and particle quality. PoS/PBFT previews retain their animated particle centerpieces on plain page backgrounds.
-- Keep PoW drawing continuously while the lab is visible, including when simulation time is paused. Mark rolling hashes with a dashed underline and hover tooltip explaining they are animation previews, and display the latest real engine hash separately (`Hash:`).
+- Keep PoW drawing continuously while the lab is visible, including when simulation time is paused. Mark Miner 0's rolling hash with a dashed underline and hover tooltip explaining it is an animation preview, and display each miner's latest real engine hash separately (`Hash:`). On block broadcasts, emit 10–12 solid squares from the winning miner card's four outer border edges across a fullscreen `z-index: 0` background canvas behind the translucent `0.80` glass panels all the way to the viewport edges.
 - Clicking Play scrolls to the chain view. Block inspection uses the mouse, with Escape to dismiss; no block selector or keyboard cycling. Evaluation charts retain their original hover interactions.
 - Retain the original Space/Enter handling. Do not add modal focus trapping, focus restoration, or automatic background isolation. Keep existing component-level reduced-motion behavior without adding reactive or global adaptations.
 

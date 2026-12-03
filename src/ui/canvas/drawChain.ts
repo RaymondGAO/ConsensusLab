@@ -75,6 +75,8 @@ export interface ViewState {
   followTip: boolean;
   /** Rightmost camera bound computed on the last frame. */
   maxCamX: number;
+  /** Triggers a left-to-right staggered block reveal on the next draw frame. */
+  wavePending: boolean;
   yById: Map<string, number>;
   bornAt: Map<string, number>;
   hits: Hit[];
@@ -87,12 +89,35 @@ export function newViewState(): ViewState {
     camX: MIN_CAM_X,
     followTip: true,
     maxCamX: MIN_CAM_X,
+    wavePending: true,
     yById: new Map(),
     bornAt: new Map(),
     hits: [],
     ghosts: new Map(),
     blocks: [],
   };
+}
+
+/** Seed staggered left-to-right `bornAt` timestamps for visible blocks on page entry. */
+export function seedEntranceWave(
+  view: ViewState,
+  visible: readonly Pick<PlacedBlock, "block" | "col">[],
+  realNow: number,
+  reduced = false,
+): void {
+  view.wavePending = false;
+  view.bornAt.clear();
+  if (visible.length === 0) return;
+  if (reduced) {
+    for (const p of visible) view.bornAt.set(p.block.id, realNow - 1000);
+    return;
+  }
+  const firstCol = visible.reduce((m, p) => Math.min(m, p.col), Infinity);
+  const baseStart = realNow + 150;
+  for (const p of visible) {
+    const colRank = Math.max(0, Math.min(8, p.col - firstCol));
+    view.bornAt.set(p.block.id, baseStart + colRank * 90);
+  }
 }
 
 /** Valid horizontal camera scroll bounds in logical px for the current chain width. */
@@ -133,6 +158,10 @@ export function drawChain(
   // ---- camera: smoothly tracks newest block unless user panned back into history
   const { min: minCam, max: maxCam } = camBounds(f.focusCol, W);
   view.maxCamX = maxCam;
+  const reduced = typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+  if (view.wavePending && view.followTip && !reduced && maxCam > minCam) {
+    view.camX = Math.max(minCam, maxCam - 56);
+  }
   if (view.followTip) {
     view.camX += (maxCam - view.camX) * (1 - Math.exp(-dt * 0.0045));
   } else {
@@ -147,6 +176,9 @@ export function drawChain(
   drawLanes(bg, fg, f, theme, W);
 
   const visible = f.placed.filter((p) => p.col >= minCol && p.col <= maxCol && p.lane <= MAX_SIDE_LANES);
+  if (view.wavePending) {
+    seedEntranceWave(view, visible, realNow, reduced);
+  }
   // Retain animation state only for blocks near the viewport, not the full history.
   const visibleIds = new Set(visible.map((p) => p.block.id));
   for (const id of view.yById.keys()) {
@@ -169,6 +201,9 @@ export function drawChain(
   // ---- links parent → child (square elbows, terminal-diagram style)
   for (const p of visible) {
     if (!p.block.parent) continue;
+    const childAge = realNow - (view.bornAt.get(p.block.id) ?? realNow);
+    if (!reduced && childAge < 0) continue;
+    const linkAlpha = reduced ? 1 : Math.min(1, childAge / 220);
     const parent = f.byId.get(p.block.parent);
     if (!parent) continue;
     const a = pos.get(p.block.parent) ?? { x: sx(parent.col), y: laneY(parent.lane) };
@@ -176,6 +211,8 @@ export function drawChain(
     const x1 = a.x + cardSize(parent.lane).w / 2;
     const x2 = b.x - cardSize(p.lane).w / 2;
     const linkBroken = f.tampered.has(p.block.parent) || f.brokenBy.has(p.block.parent);
+    bg.save();
+    bg.globalAlpha = linkAlpha;
     bg.strokeStyle = linkBroken
       ? theme.red
       : p.kind === "private"
@@ -205,7 +242,6 @@ export function drawChain(
     if (linkBroken) {
       const bx = sameRow ? (x1 + x2) / 2 : (mx + x2) / 2;
       const by = b.y;
-      bg.save();
       bg.fillStyle = theme.paper;
       bg.fillRect(bx - 5.5, by - 5.5, 11, 11);
       bg.strokeStyle = theme.red;
@@ -216,8 +252,8 @@ export function drawChain(
       bg.moveTo(bx + 3.5, by - 3.5);
       bg.lineTo(bx - 3.5, by + 3.5);
       bg.stroke();
-      bg.restore();
     }
+    bg.restore();
   }
 
   // ---- ghosts: the block each miner is currently trying to mine
@@ -426,11 +462,13 @@ function drawGhost(L: Layers, g: Ghost, theme: Theme, realNow: number) {
 
 /** Flat 2D body: the same look the WebGL layer gives, used as fallback. */
 export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: Theme) {
+  if (b.age < 0) return;
   const x = b.x - b.w / 2;
   const y = b.y - b.h / 2;
   const look = blockLook(b, theme);
+  const fade = Math.min(1, b.age / 240);
   ctx.save();
-  ctx.globalAlpha = look.alpha;
+  ctx.globalAlpha = look.alpha * fade;
   if (look.shadow) {
     ctx.fillStyle = theme.shadow;
     ctx.fillRect(x + 4, y + 4, b.w, b.h);

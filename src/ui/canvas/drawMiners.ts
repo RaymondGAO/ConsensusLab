@@ -51,8 +51,6 @@ export function newMinerAnim(): MinerAnim {
   return { hash: new Map(), cubes: [], packets: [], hashTips: [] };
 }
 
-const BURST_MS = 820;
-
 // Decorative guesses never consume the seeded simulation RNG.
 function animationHash(): string {
   return Array.from({ length: 6 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
@@ -263,17 +261,19 @@ export function drawMiners(
       const guessText = `${guess.text}…`;
       fg.fillStyle = ink;
       fg.fillText(guessText, Lx, r.y + 100);
-      const gw = fg.measureText(guessText).width;
-      fg.save();
-      fg.strokeStyle = sub;
-      fg.lineWidth = 1;
-      fg.setLineDash([3, 2]);
-      fg.beginPath();
-      fg.moveTo(Lx, r.y + 103.5);
-      fg.lineTo(Lx + gw, r.y + 103.5);
-      fg.stroke();
-      fg.restore();
-      anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 85, w: gw + 6, h: 21 });
+      if (m.id === 0) {
+        const gw = fg.measureText(guessText).width;
+        fg.save();
+        fg.strokeStyle = sub;
+        fg.lineWidth = 1;
+        fg.setLineDash([3, 2]);
+        fg.beginPath();
+        fg.moveTo(Lx, r.y + 103.5);
+        fg.lineTo(Lx + gw, r.y + 103.5);
+        fg.stroke();
+        fg.restore();
+        anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 85, w: gw + 6, h: 21 });
+      }
 
       fg.font = `500 13.5px ${MONO}`;
       fg.fillStyle = sub;
@@ -281,43 +281,8 @@ export function drawMiners(
     }
   }
 
-  // ---- radial block bursts radiating outward from the winning miner card center
+  // Fullscreen edge-origin block bursts render in MinerBurstLayer behind the glass panels.
   void simNow;
+  void fx;
   anim.packets = [];
-  for (const e of fx) {
-    if (e.kind !== "burst") continue;
-    const age = realNow - e.realT;
-    if (age < 0 || age > BURST_MS) continue;
-    const r = rectOf.get(e.miner);
-    if (!r) continue;
-    const cx = r.x + r.w / 2;
-    const cy = r.y + r.h / 2;
-    const u = age / BURST_MS;
-    const ease = 1 - Math.pow(1 - u, 3);
-    const alpha = u < 0.12 ? u / 0.12 : Math.max(0, 1 - Math.pow((u - 0.12) / 0.88, 1.5));
-    const count = e.secret ? 10 : 8;
-    const rx = r.w * 0.54 + 28;
-    const ry = r.h * 0.56 + 24;
-    const dist = 0.14 + 0.86 * ease;
-    const size = (e.secret ? 10 : 8.5) * (1 - 0.45 * u);
-    const color: Packet["color"] = e.secret || e.miner === 3 ? "red" : "green";
-    const fillHex = color === "red" ? theme.red : theme.green;
-
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + Math.PI / 8;
-      const px = cx + Math.cos(angle) * rx * dist;
-      const py = cy + Math.sin(angle) * ry * dist;
-      const rot = angle + u * 2.4;
-      anim.packets.push({ x: px, y: py, size, alpha, rot, color });
-      if (!L.gl && alpha > 0.01) {
-        fg.save();
-        fg.globalAlpha = alpha;
-        fg.translate(px, py);
-        fg.rotate(rot);
-        fg.fillStyle = fillHex;
-        fg.fillRect(-size / 2, -size / 2, size, size);
-        fg.restore();
-      }
-    }
-  }
 }
