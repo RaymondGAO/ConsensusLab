@@ -71,8 +71,8 @@
   --mslider-grab: 180ms;
   --mslider-grab-scale: 1.06;
   --mslider-h: 26px;
-  --mslider-thumb: 22px;
-  --mslider-inset: 2px;
+  --mslider-thumb: 20px;
+  --mslider-inset: 3px;
   --mslider-track: #e8e5de;
   --mslider-fill: #0b0b0b;
   --mslider-ease: cubic-bezier(0.22, 1, 0.36, 1);

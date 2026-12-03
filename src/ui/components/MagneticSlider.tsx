@@ -19,8 +19,8 @@ interface Props {
   tourId?: string;
 }
 
-const THUMB_PX = 22;
-const INSET_PX = 2;
+const THUMB_PX = 20;
+const INSET_PX = 3;
 const DRAG_THRESHOLD_PX = 3;
 
 export function MagneticSlider({ label, stops, unit, valueIndex, onChange, tourId }: Props) {

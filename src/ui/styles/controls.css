@@ -215,8 +215,8 @@
 .controls-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px 28px;
+  justify-content: space-between;
+  gap: 14px 24px;
   flex-wrap: wrap;
 }
 .control-group {
@@ -241,12 +241,13 @@
 .controls-settings {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px 28px;
+  justify-content: flex-end;
+  gap: 14px 24px;
   flex-wrap: wrap;
+  flex: 1 1 auto;
 }
 
-/* macOS sliding switch — unified 26px/22px geometry & spring motion with Magnetic slider */
+/* macOS sliding switch — unified 26px/20px geometry & spring motion with Magnetic slider */
 .ttoggle {
   display: inline-flex;
   align-items: center;
@@ -275,8 +276,8 @@
 }
 .tswitch-knob {
   position: absolute;
-  top: 1px;
-  left: 1px;
+  top: 1.5px;
+  left: 1.5px;
   width: var(--mslider-thumb);
   height: var(--mslider-thumb);
   border-radius: 0;
@@ -380,4 +381,36 @@
   .tselect-pill {
     transition: none !important;
   }
+}
+
+/* single-row magnetic slider wrapper */
+.tmeter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-body);
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+.tmeter-label {
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tmeter-readout {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  min-width: 9ch;
+  text-align: right;
+  color: var(--ink);
+}
+.tmeter-unit {
+  color: var(--ink-2);
+  font-weight: 500;
 }
