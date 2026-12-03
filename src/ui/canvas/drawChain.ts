@@ -113,10 +113,10 @@ export function seedEntranceWave(
     return;
   }
   const firstCol = visible.reduce((m, p) => Math.min(m, p.col), Infinity);
-  const baseStart = realNow + 150;
+  const baseStart = realNow + 300;
   for (const p of visible) {
     const colRank = Math.max(0, Math.min(8, p.col - firstCol));
-    view.bornAt.set(p.block.id, baseStart + colRank * 90);
+    view.bornAt.set(p.block.id, baseStart + colRank * 85);
   }
 }
 
@@ -381,9 +381,12 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
     }
     bg.restore();
   }
-  // public lane: one quiet paper-2 band
+  // public lane: translucent paper-2 band so background bursts stay visible through the glass panel
+  bg.save();
+  bg.globalAlpha = 0.42;
   bg.fillStyle = theme.paper2;
   bg.fillRect(0, pubTop, W, pubBot - pubTop);
+  bg.restore();
 
   const rule = (y: number, dashed: boolean, color: string) => {
     bg.strokeStyle = color;
@@ -701,7 +704,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   } else {
     fg.font = `500 14px ${MONO}`;
     fg.globalAlpha = alpha * 0.82;
-    fg.fillText(userTxs === 0 ? "Empty" : `${userTxs} tx`, left, y + 94);
+    fg.fillText(userTxs === 0 ? "Reward only" : `${userTxs} tx`, left, y + 94);
   }
   fg.restore();
 }

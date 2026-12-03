@@ -42,7 +42,7 @@
   border: var(--rule);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  background: var(--surface-canvas);
+  background: transparent;
   overflow: hidden;
 }
 .canvas-wrap .layer {
