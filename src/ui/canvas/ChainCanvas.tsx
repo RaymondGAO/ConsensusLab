@@ -4,16 +4,18 @@
  * clicking a block opens an HTML detail card.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Block } from "../../engine/kernel/types";
+import type { Block, BlockTamperReport } from "../../engine/kernel/types";
 import { minerIdOf, minerMark, readTheme, shortHash, type Theme } from "../colors";
+import { TermButton } from "../components/Term";
 import type { SimController } from "../sim/controller";
 import { ChainScene } from "../three/ChainScene";
 import { MONO, drawChain, newViewState, type Layers, type ViewState } from "./drawChain";
 import { drawMiners, newMinerAnim, type MinerAnim } from "./drawMiners";
-import { buildFrame, type Frame } from "./frame";
+import { buildFrame, type Frame, type TamperAncestor } from "./frame";
 import type { BlockKind } from "./layout";
 
 const DESIGN_H = 640;
+const MAX_TAMPER_AMOUNT = 1_000_000;
 
 interface Pick {
   id: string;
@@ -21,18 +23,41 @@ interface Pick {
   y: number;
 }
 
-export function ChainCanvas({ sim }: { sim: SimController }) {
+/** Synchronously find the earliest tampered ancestor of `blockId` (if any). */
+function findBrokenAncestor(sim: SimController, blockId: string): TamperAncestor | null {
+  if (sim.tamperedEdits.size === 0) return null;
+  let earliest: TamperAncestor | null = null;
+  let cur = sim.engine.tree.get(blockId)?.block.parent ?? null;
+  while (cur) {
+    const node = sim.engine.tree.get(cur);
+    if (!node) break;
+    if (sim.tamperedEdits.has(cur)) {
+      earliest = { ancestorId: cur, ancestorHeight: node.block.height };
+    }
+    cur = node.block.parent;
+  }
+  return earliest;
+}
+
+export function ChainCanvas({ sim, refresh }: { sim: SimController; refresh?: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null); // top: text + pointer events
   const bgRef = useRef<HTMLCanvasElement>(null); // bottom: rulers, lanes, links
   const glHostRef = useRef<HTMLDivElement>(null); // middle: three.js bodies and cubes
   const [hover, setHover] = useState<Pick | null>(null);
   const [pinned, setPinned] = useState<Pick | null>(null);
+  const [, setLocalTick] = useState(0);
   const pinnedRef = useRef<string | null>(null);
   pinnedRef.current = pinned?.id ?? null;
+  const editingRef = useRef(false);
   const lastFrame = useRef<Frame | null>(null);
   const scaleRef = useRef(1);
   const viewRef = useRef<ViewState>(newViewState());
+
+  const notifyMutated = () => {
+    refresh?.();
+    setLocalTick((t) => t + 1);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -102,7 +127,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
 
       const engine = sim.engine;
       if (frameRevision !== sim.revision || !lastFrame.current) {
-        lastFrame.current = buildFrame(engine);
+        lastFrame.current = buildFrame(engine, sim.tamperedEdits);
         frameRevision = sim.revision;
       }
       const f = lastFrame.current;
@@ -135,6 +160,7 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
   useEffect(() => {
     const closeDetail = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !wrapRef.current?.getClientRects().length) return;
+      if (editingRef.current) return;
       setPinned(null);
       setHover(null);
     };
@@ -154,6 +180,8 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
   const shown = pinned ?? hover;
   const block = shown ? sim.engine.tree.get(shown.id)?.block : undefined;
   const kind = shown ? lastFrame.current?.byId.get(shown.id)?.kind : undefined;
+  const tamperReport = shown ? sim.tamperReport(shown.id) : null;
+  const brokenAncestor = shown ? findBrokenAncestor(sim, shown.id) : null;
 
   return (
     <>
@@ -179,6 +207,10 @@ export function ChainCanvas({ sim }: { sim: SimController }) {
           block={block}
           kind={kind}
           sim={sim}
+          tamperReport={tamperReport}
+          brokenAncestor={brokenAncestor}
+          editingRef={editingRef}
+          onMutate={notifyMutated}
           wrapW={wrapRef.current?.clientWidth ?? 800}
           wrapH={wrapRef.current?.clientHeight ?? 520}
           x={shown.x}
@@ -243,6 +275,10 @@ function BlockCard(props: {
   block: Block;
   kind: BlockKind | undefined;
   sim: SimController;
+  tamperReport: BlockTamperReport | null;
+  brokenAncestor: TamperAncestor | null;
+  editingRef: React.MutableRefObject<boolean>;
+  onMutate: () => void;
   wrapW: number;
   wrapH: number;
   x: number;
@@ -250,14 +286,47 @@ function BlockCard(props: {
   pinned: boolean;
   onClose: () => void;
 }) {
-  const { block: b, kind, sim } = props;
+  const { block: b, kind, sim, tamperReport, brokenAncestor } = props;
   const cardRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [cardH, setCardH] = useState(260);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [draftAmount, setDraftAmount] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditingIdx(null);
+    setDraftAmount("");
+    setInputError(null);
+  }, [b.id, props.pinned]);
+
+  useEffect(() => {
+    props.editingRef.current = editingIdx !== null;
+    return () => {
+      props.editingRef.current = false;
+    };
+  }, [editingIdx, props.editingRef]);
+
+  useEffect(() => {
+    if (editingIdx !== null) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editingIdx]);
 
   useLayoutEffect(() => {
-    const h = cardRef.current?.offsetHeight;
-    if (h && Math.abs(h - cardH) > 2) setCardH(h);
-  }, [b.id, b.txs.length, props.pinned, cardH]);
+    const el = cardRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.offsetHeight;
+      if (h && Math.abs(h - cardH) > 2) setCardH(h);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [b.id, b.txs.length, props.pinned, editingIdx, tamperReport, brokenAncestor, cardH]);
 
   const valid = useMemo(() => sim.engine.verifyBlock(b), [sim.engine, b]);
   const nonce = b.extra.nonce as number | undefined;
@@ -265,25 +334,85 @@ function BlockCard(props: {
   const bits = (b.extra.difficultyBits as number) ?? sim.engine.difficulty;
   const zeros = Math.max(1, Math.floor(bits / 4));
   const creatorId = minerIdOf(b.creator);
-  const cardW = Math.min(320, props.wrapW - 16);
-  const preferred = props.x > 360 ? props.x - cardW - 10 : props.x + 16;
+  const canEdit = props.pinned && b.parent !== null;
+  const isTampered = tamperReport !== null;
+  const isBroken = !isTampered && brokenAncestor !== null;
+
+  const cardW = Math.min(356, props.wrapW - 16);
+  const preferred = props.x > 380 ? props.x - cardW - 10 : props.x + 16;
   const left = Math.max(8, Math.min(preferred, props.wrapW - cardW - 8));
   const maxTop = Math.max(8, props.wrapH - cardH - 8);
   const top = Math.max(8, Math.min(props.y - 40, maxTop));
 
+  const startEdit = (idx: number, currentAmount: number) => {
+    if (sim.running) {
+      sim.running = false;
+      props.onMutate();
+    }
+    setEditingIdx(idx);
+    setDraftAmount(String(currentAmount));
+    setInputError(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingIdx(null);
+    setDraftAmount("");
+    setInputError(null);
+  };
+
+  const submitEdit = (idx: number) => {
+    const trimmed = draftAmount.trim();
+    if (!trimmed) {
+      setInputError("Enter a non-negative amount.");
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_TAMPER_AMOUNT) {
+      setInputError(`Amount must be between 0 and ${MAX_TAMPER_AMOUNT.toLocaleString()}.`);
+      return;
+    }
+    sim.applyTamper(b.id, idx, parsed);
+    setEditingIdx(null);
+    setDraftAmount("");
+    setInputError(null);
+    props.onMutate();
+  };
+
+  const undoTx = (idx: number, originalAmount: number) => {
+    sim.applyTamper(b.id, idx, originalAmount);
+    if (editingIdx === idx) cancelEdit();
+    props.onMutate();
+  };
+
+  const restoreBlock = (targetId: string) => {
+    sim.restoreBlock(targetId);
+    cancelEdit();
+    props.onMutate();
+  };
+
+  const restoreAll = () => {
+    sim.restoreAllTampers();
+    cancelEdit();
+    props.onMutate();
+  };
+
+  const padH = (h: number) => `#${String(h).padStart(3, "0")}`;
+
   return (
     <div
       ref={cardRef}
-      className={`block-card ${props.pinned ? "pinned" : ""}`}
+      className={`block-card ${props.pinned ? "pinned" : ""} ${isTampered ? "is-tampered" : isBroken ? "is-broken" : ""}`.trim()}
       style={{ left, width: cardW, top }}
     >
       <div className="block-card-head">
-        <strong>{b.parent === null ? "Genesis" : `Block #${String(b.height).padStart(3, "0")}`}</strong>
+        <strong>{b.parent === null ? "Genesis" : `Block ${padH(b.height)}`}</strong>
         {creatorId !== null && (
           <span className={`chip m${creatorId}`}>
             {minerMark(creatorId)} Miner {creatorId}
           </span>
         )}
+        {isTampered && <span className="chip bad-chip">✕ Tampered</span>}
+        {isBroken && <span className="chip bad-chip">⊘ Broken</span>}
         {props.pinned && (
           <button className="link" onClick={props.onClose} aria-label="Close">
             ✕
@@ -292,51 +421,203 @@ function BlockCard(props: {
       </div>
       {kind && <p className="muted small">{KIND_TEXT[kind]}</p>}
       <dl>
-        <dt>Hash</dt>
-        <dd className="mono">
-          {b.parent === null ? b.id : <><span className="good">{b.id.slice(0, zeros)}</span>{b.id.slice(zeros)}</>}
-        </dd>
+        {isTampered ? (
+          <>
+            <dt>Hash (mined)</dt>
+            <dd className="mono muted-strike">{shortHash(b.id, 10, 6)}</dd>
+            <dt>Recomputed</dt>
+            <dd className="mono bad-val">
+              {shortHash(tamperReport.recomputedHash, 10, 6)} <span className="bad-tag">≠ mismatch</span>
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Hash</dt>
+            <dd className="mono">
+              {b.parent === null ? b.id : <><span className="good">{b.id.slice(0, zeros)}</span>{b.id.slice(zeros)}</>}
+            </dd>
+          </>
+        )}
         <dt>Previous</dt>
-        <dd className="mono">{b.parent ? shortHash(b.parent, 10, 6) : "—"}</dd>
+        <dd className={`mono ${brokenAncestor ? "bad-val" : ""}`}>
+          {b.parent ? shortHash(b.parent, 10, 6) : "—"}
+          {brokenAncestor && <span className="bad-tag">broken link</span>}
+        </dd>
         {nonce !== undefined && (
           <>
             <dt>Nonce</dt>
             <dd className="mono">{nonce}</dd>
           </>
         )}
-        {root && (
+        {isTampered ? (
+          <>
+            <dt>Merkle root</dt>
+            <dd className="mono merkle-diff">
+              <span className="muted-strike">{shortHash(tamperReport.originalMerkleRoot, 8, 5)}</span>
+              <span className="bad-val">→ {shortHash(tamperReport.tamperedMerkleRoot, 8, 5)}</span>
+            </dd>
+          </>
+        ) : root ? (
           <>
             <dt>Merkle root</dt>
             <dd className="mono">{shortHash(root, 10, 6)}</dd>
           </>
-        )}
+        ) : null}
       </dl>
-      <p className={`small ${b.parent === null || valid.valid ? "good" : "bad"}`}>
-        {b.parent === null ? "Genesis defines the initial ledger; it is not mined." : valid.valid
-          ? `✓ Valid: the hash starts with ${"0".repeat(zeros)} and matches the contents. Change one coin and it breaks.`
-          : `✗ ${valid.error}`}
-      </p>
+
+      {b.parent === null ? (
+        <p className="small good">Genesis defines the initial ledger; it is not mined.</p>
+      ) : isTampered ? (
+        <div className="tamper-callout" role="status">
+          <p className="tamper-callout-title">✗ verifyBlock(): {tamperReport.verification.error}</p>
+          <p className="tamper-callout-sub">
+            {brokenAncestor ? `Ancestor ${padH(brokenAncestor.ancestorHeight)} is also tampered. ` : ""}
+            {tamperReport.brokenDescendants.length === 0
+              ? "No descendant blocks yet"
+              : `${tamperReport.brokenDescendants.length} descendant block${tamperReport.brokenDescendants.length === 1 ? "" : "s"} broken`}
+            {" · Honest nodes reject this block; balances stay unchanged."}
+          </p>
+        </div>
+      ) : isBroken && brokenAncestor ? (
+        <div className="tamper-callout" role="status">
+          <p className="tamper-callout-title">
+            ⊘ Broken chain: ancestor Block {padH(brokenAncestor.ancestorHeight)} was tampered.
+          </p>
+          <p className="tamper-callout-sub">
+            Its recomputed hash no longer matches the Previous pointer chain. This block&apos;s own verifyBlock() still passes.
+          </p>
+        </div>
+      ) : (
+        <p className={`small ${valid.valid ? "good" : "bad"}`}>
+          {valid.valid
+            ? `✓ Valid: the hash starts with ${"0".repeat(zeros)} and matches the contents. ${props.pinned ? "Edit any transaction below to test tamper detection." : "Change one coin and it breaks."}`
+            : `✗ ${valid.error}`}
+        </p>
+      )}
+
       <div className="tx-list">
         {b.txs.length === 0 && <span className="muted small">no transactions</span>}
-        {b.txs.map((t) => (
-          <div key={t.id} className="tx-row">
-            {t.from === "COINBASE" ? (
-              <>
-                <span>New coins</span>
-                <span>→ {t.to}</span>
-                <strong>+{t.amount}</strong>
-              </>
-            ) : (
-              <>
-                <span>{t.from}</span>
-                <span>→ {t.to}</span>
-                <strong>{t.amount}</strong>
-              </>
-            )}
-          </div>
-        ))}
+        {b.txs.map((t, idx) => {
+          const isCoinbase = t.from === "COINBASE";
+          const diff = tamperReport?.edits.find((e) => e.txIndex === idx);
+          const fmtAmt = (val: number) => (isCoinbase ? `+${val}` : String(val));
+
+          if (canEdit && editingIdx === idx) {
+            return (
+              <form
+                key={t.id}
+                className="tx-edit-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitEdit(idx);
+                }}
+              >
+                <div className="tx-edit-head">
+                  <span>{isCoinbase ? "New coins" : t.from} → {t.to}</span>
+                  <span className="muted mono">orig {fmtAmt(t.amount)}</span>
+                </div>
+                <div className="tx-edit-controls">
+                  <input
+                    ref={inputRef}
+                    type="number"
+                    step="any"
+                    min="0"
+                    max={MAX_TAMPER_AMOUNT}
+                    aria-label={`Edit amount for ${isCoinbase ? "coinbase reward" : t.from} to ${t.to}`}
+                    className="tx-edit-input mono"
+                    value={draftAmount}
+                    onChange={(e) => {
+                      setDraftAmount(e.target.value);
+                      if (inputError) setInputError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cancelEdit();
+                      }
+                    }}
+                  />
+                  <TermButton type="submit" variant="danger" className="tx-form-btn">
+                    Apply
+                  </TermButton>
+                  <TermButton type="button" variant="ghost" className="tx-form-btn" onClick={cancelEdit}>
+                    Cancel
+                  </TermButton>
+                </div>
+                {inputError && <p className="tx-edit-err">{inputError}</p>}
+              </form>
+            );
+          }
+
+          return (
+            <div
+              key={t.id}
+              className={`tx-row ${canEdit ? "can-edit" : ""} ${diff ? "is-tampered" : ""}`.trim()}
+            >
+              <span>{isCoinbase ? "New coins" : t.from}</span>
+              <span>→ {t.to}</span>
+              {diff ? (
+                <span className="tx-amt-diff mono">
+                  <s className="muted">{fmtAmt(t.amount)}</s>{" "}
+                  <strong className="bad-val">{fmtAmt(diff.tamperedAmount)}</strong>
+                </span>
+              ) : (
+                <strong className="mono">{fmtAmt(t.amount)}</strong>
+              )}
+              {canEdit && (
+                <span className="tx-row-actions">
+                  <button
+                    type="button"
+                    className="tx-act-btn"
+                    onClick={() => startEdit(idx, diff ? diff.tamperedAmount : t.amount)}
+                  >
+                    Edit
+                  </button>
+                  {diff && (
+                    <button
+                      type="button"
+                      className="tx-act-btn is-undo"
+                      onClick={() => undoTx(idx, t.amount)}
+                      title="Restore original transaction amount"
+                    >
+                      Undo
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
-      {!props.pinned && <p className="muted small">Click to pin</p>}
+
+      {props.pinned && (isTampered || isBroken) && (
+        <div className="block-card-actions">
+          {isTampered && (
+            <TermButton variant="ghost" className="card-restore-btn" onClick={() => restoreBlock(b.id)}>
+              ↺ Restore block
+            </TermButton>
+          )}
+          {isBroken && brokenAncestor && (
+            <TermButton
+              variant="ghost"
+              className="card-restore-btn"
+              onClick={() => restoreBlock(brokenAncestor.ancestorId)}
+            >
+              ↺ Restore {padH(brokenAncestor.ancestorHeight)}
+            </TermButton>
+          )}
+          {sim.tamperedCount > 1 && (
+            <TermButton variant="ghost" className="card-restore-btn" onClick={restoreAll}>
+              ↺ Restore all ({sim.tamperedCount})
+            </TermButton>
+          )}
+        </div>
+      )}
+
+      {!props.pinned && (
+        <p className="muted small">Click to pin{b.parent !== null ? " & edit transactions" : ""}</p>
+      )}
     </div>
   );
 }

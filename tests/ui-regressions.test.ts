@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { COMPARE_BASELINE, rowsToCsv } from "../src/engine/benchmarks";
 import { datasetFilename, reproductionCommand, runRecord, seedRange } from "../src/engine/benchmarkRun";
+import { buildFrame } from "../src/ui/canvas/frame";
 import { SimController } from "../src/ui/sim/controller";
 
 describe("completed benchmark records", () => {
@@ -49,5 +50,62 @@ describe("attack outcome snapshot", () => {
     assert.equal(result.secretHeight, sim.engine.headOf(0)?.height);
     assert.ok(result.reorgDepth > 0);
     assert.equal(sim.running, false);
+  });
+});
+
+describe("tamper overlay controller and frame derivation", () => {
+  it("pauses playback on tamper, marks descendants broken in frame, and restores cleanly", () => {
+    const sim = new SimController({
+      seed: 42, difficultyBits: 6, txLambda: 20, blockReward: 50, maxBlockTx: 5,
+      miners: [
+        { id: 0, hashrate: 1, address: "miner-0" },
+        { id: 1, hashrate: 1, address: "miner-1" },
+      ],
+      genesisBalances: { alice: 100, bob: 100 },
+      latencyMs: 5, jitterMs: 0, dropRate: 0,
+    }, "bob");
+    sim.stepBlock();
+    sim.stepBlock();
+    const chain = sim.engine.chainOf(0);
+    assert.ok(chain.length >= 5, `expected >= 5 blocks, got ${chain.length}`);
+
+    const b1 = chain[1];
+    const b3 = chain[3];
+    const origAmt = b1.txs[0].amount;
+    const origB3Amt = b3.txs[0].amount;
+
+    sim.running = true;
+    const rep1 = sim.applyTamper(b1.id, 0, origAmt + 10);
+    assert.ok(rep1);
+    assert.equal(sim.running, false);
+    assert.equal(sim.tamperedCount, 1);
+    assert.equal(sim.story[0]?.tone, "bad");
+
+    // Multi-block tamper: earliest tampered ancestor (#1) is recorded for descendants.
+    assert.ok(sim.applyTamper(b3.id, 0, origB3Amt + 5));
+    let frame = buildFrame(sim.engine, sim.tamperedEdits);
+    assert.ok(frame.tampered.has(b1.id));
+    assert.ok(frame.tampered.has(b3.id));
+    assert.equal(frame.brokenBy.get(chain[2].id)?.ancestorId, b1.id);
+    assert.equal(frame.brokenBy.get(chain[4].id)?.ancestorId, b1.id);
+
+    // Restoring #1 leaves #2 clean while #3 remains tampered and #4 stays broken by #3.
+    assert.equal(sim.restoreBlock(b1.id), true);
+    frame = buildFrame(sim.engine, sim.tamperedEdits);
+    assert.equal(frame.tampered.has(b1.id), false);
+    assert.equal(frame.brokenBy.has(chain[2].id), false);
+    assert.ok(frame.tampered.has(b3.id));
+    assert.equal(frame.brokenBy.get(chain[4].id)?.ancestorId, b3.id);
+
+    // Editing back to original value clears the remaining tamper automatically.
+    assert.equal(sim.applyTamper(b3.id, 0, origB3Amt), null);
+    assert.equal(sim.tamperedCount, 0);
+    assert.deepEqual(sim.tamperSummary(), { tamperedCount: 0, brokenCount: 0 });
+    assert.equal(sim.story[0]?.tone, "good");
+
+    // Reset clears any active tampers.
+    assert.ok(sim.applyTamper(b1.id, 0, origAmt + 1));
+    sim.reset();
+    assert.equal(sim.tamperedCount, 0);
   });
 });

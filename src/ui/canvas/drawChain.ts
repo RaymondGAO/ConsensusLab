@@ -47,6 +47,8 @@ export interface Ghost {
   miners: number[];
 }
 
+export type TamperVisualState = "none" | "tampered" | "broken";
+
 /** What the WebGL layer draws for one block (centre x/y, logical px). */
 export interface SceneBlock {
   id: string;
@@ -56,6 +58,7 @@ export interface SceneBlock {
   h: number;
   kind: BlockKind;
   final: boolean;
+  tamper: TamperVisualState;
   payment: boolean;
   secretTx: boolean;
   selected: boolean;
@@ -135,15 +138,23 @@ export function drawChain(
     const b = pos.get(p.block.id)!;
     const x1 = a.x + cardSize(parent.lane).w / 2;
     const x2 = b.x - cardSize(p.lane).w / 2;
-    bg.strokeStyle = p.kind === "private" ? theme.red : p.kind === "orphan" ? theme.ink3 : theme.ink;
-    bg.lineWidth = p.kind === "main" || p.kind === "genesis" ? 2 : 1.5;
-    bg.setLineDash(p.kind === "private" || p.kind === "orphan" ? [5, 4] : []);
+    const linkBroken = f.tampered.has(p.block.parent) || f.brokenBy.has(p.block.parent);
+    bg.strokeStyle = linkBroken
+      ? theme.red
+      : p.kind === "private"
+        ? theme.red
+        : p.kind === "orphan"
+          ? theme.ink3
+          : theme.ink;
+    bg.lineWidth = linkBroken || p.kind === "main" || p.kind === "genesis" ? 2 : 1.5;
+    bg.setLineDash(linkBroken ? [4, 4] : p.kind === "private" || p.kind === "orphan" ? [5, 4] : []);
     bg.beginPath();
     bg.moveTo(x1, a.y);
-    if (Math.abs(a.y - b.y) < 1) {
+    const sameRow = Math.abs(a.y - b.y) < 1;
+    const mx = x1 + 12;
+    if (sameRow) {
       bg.lineTo(x2, b.y);
     } else {
-      const mx = x1 + 12;
       bg.lineTo(mx, a.y);
       bg.lineTo(mx, b.y);
       bg.lineTo(x2, b.y);
@@ -153,6 +164,23 @@ export function drawChain(
     // square arrow head
     bg.fillStyle = bg.strokeStyle as string;
     bg.fillRect(x2 - 5, b.y - 2.5, 5, 5);
+    // crisp break marker on invalidated hash links
+    if (linkBroken) {
+      const bx = sameRow ? (x1 + x2) / 2 : (mx + x2) / 2;
+      const by = b.y;
+      bg.save();
+      bg.fillStyle = theme.paper;
+      bg.fillRect(bx - 5.5, by - 5.5, 11, 11);
+      bg.strokeStyle = theme.red;
+      bg.lineWidth = 1.8;
+      bg.beginPath();
+      bg.moveTo(bx - 3.5, by - 3.5);
+      bg.lineTo(bx + 3.5, by + 3.5);
+      bg.moveTo(bx + 3.5, by - 3.5);
+      bg.lineTo(bx - 3.5, by + 3.5);
+      bg.stroke();
+      bg.restore();
+    }
   }
 
   // ---- ghosts: the block each miner is currently trying to mine
@@ -184,6 +212,11 @@ export function drawChain(
     const { x, y } = pos.get(p.block.id)!;
     const age = realNow - (view.bornAt.get(p.block.id) ?? realNow);
     const size = cardSize(p.lane);
+    const tamper: TamperVisualState = f.tampered.has(p.block.id)
+      ? "tampered"
+      : f.brokenBy.has(p.block.id)
+        ? "broken"
+        : "none";
     const sb: SceneBlock = {
       id: p.block.id,
       x,
@@ -192,6 +225,7 @@ export function drawChain(
       h: size.h,
       kind: p.kind,
       final: p.kind === "main" && f.isFinal(p.block.id),
+      tamper,
       payment: st.stage !== "idle" && p.block.txs.some((t) => t.id === st.paymentTxId),
       secretTx: st.stage !== "idle" && p.block.txs.some((t) => t.id === st.secretTxId),
       selected: selectedId === p.block.id,
@@ -373,6 +407,11 @@ export function drawBody2D(ctx: CanvasRenderingContext2D, b: SceneBlock, theme: 
   ctx.setLineDash(look.dashed ? [5, 4] : []);
   ctx.strokeRect(x + look.lineWidth / 2, y + look.lineWidth / 2, b.w - look.lineWidth, b.h - look.lineWidth);
   ctx.setLineDash([]);
+  if (look.topBar) {
+    const barH = b.h >= BIG.h ? 5 : 4;
+    ctx.fillStyle = look.topBar;
+    ctx.fillRect(x, y, b.w, barH);
+  }
   if (b.payment || b.secretTx) drawBrackets(ctx, x - 7, y - 7, b.w + 14, b.h + 14, b.secretTx ? theme.red : theme.ink);
   ctx.restore();
 }
@@ -385,26 +424,52 @@ export interface BlockLook {
   shadow: boolean;
   alpha: number;
   text: string;
+  topBar: string | null;
 }
 
-/** Shared style table for 2D and WebGL bodies (macOS Graphite light & dark). */
-export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected">, theme: Theme): BlockLook {
+/** Shared style table for 2D and WebGL bodies (Sharp Modern Tech light & dark). */
+export function blockLook(b: Pick<SceneBlock, "kind" | "final" | "selected" | "tamper">, theme: Theme): BlockLook {
   const lw = b.selected ? 3 : theme.dark ? 2.5 : 2;
   const finalText = theme.dark ? theme.ink : theme.paper;
   const darkBorder = "#a6a29a";
+  if (b.tamper === "tampered") {
+    return {
+      fill: theme.card,
+      stroke: theme.red,
+      lineWidth: b.selected ? 3.5 : 3,
+      dashed: false,
+      shadow: true,
+      alpha: 1,
+      text: theme.ink,
+      topBar: theme.red,
+    };
+  }
+  if (b.tamper === "broken") {
+    const keepDashed = b.kind === "private" || b.kind === "orphan" || b.kind === "competing";
+    return {
+      fill: b.kind === "orphan" ? null : theme.card,
+      stroke: theme.red,
+      lineWidth: b.selected ? 3 : 2,
+      dashed: keepDashed,
+      shadow: b.kind === "main",
+      alpha: b.kind === "orphan" ? 0.85 : 1,
+      text: theme.ink,
+      topBar: null,
+    };
+  }
   switch (b.kind) {
     case "genesis":
-      return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText };
+      return { fill: theme.cardFinal, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: false, alpha: 1, text: finalText, topBar: null };
     case "main":
       return b.final
-        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText }
-        : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink };
+        ? { fill: theme.cardFinal, stroke: theme.green, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: finalText, topBar: null }
+        : { fill: theme.card, stroke: theme.dark ? darkBorder : theme.ink, lineWidth: lw, dashed: false, shadow: true, alpha: 1, text: theme.ink, topBar: null };
     case "private":
-      return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red };
+      return { fill: theme.card, stroke: theme.red, lineWidth: lw, dashed: true, shadow: false, alpha: 1, text: theme.red, topBar: null };
     case "competing":
-      return { fill: theme.card, stroke: theme.ink2, lineWidth: 1.5, dashed: true, shadow: false, alpha: 1, text: theme.ink };
+      return { fill: theme.card, stroke: theme.ink2, lineWidth: 1.5, dashed: true, shadow: false, alpha: 1, text: theme.ink, topBar: null };
     case "orphan":
-      return { fill: null, stroke: theme.ink3, lineWidth: 1, dashed: true, shadow: false, alpha: 1, text: theme.ink3 };
+      return { fill: null, stroke: theme.ink3, lineWidth: 1, dashed: true, shadow: false, alpha: 1, text: theme.ink3, topBar: null };
   }
 }
 
@@ -472,41 +537,69 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 17, y + (small ? 24 : 30));
 
   // confirmation / state badge
+  const tamperReport = f.tampered.get(b.id);
+  const brokenAnc = f.brokenBy.get(b.id);
   const conf = f.mainHeadHeight - b.height + 1;
   const badge =
-    p.kind === "main"
-      ? sb.final
-        ? "Confirmed"
-        : `✓${conf}`
-      : p.kind === "private"
-        ? "Hidden"
-        : p.kind === "orphan"
-          ? "Orphan"
-          : p.kind === "competing"
-            ? "Fork"
-            : "";
-  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
+    sb.tamper === "tampered"
+      ? small
+        ? "✕ Bad"
+        : "✕ Tamper"
+      : sb.tamper === "broken"
+        ? small
+          ? "Broken"
+          : "⊘ Broken"
+        : p.kind === "main"
+          ? sb.final
+            ? "Confirmed"
+            : `✓${conf}`
+          : p.kind === "private"
+            ? "Hidden"
+            : p.kind === "orphan"
+              ? "Orphan"
+              : p.kind === "competing"
+                ? "Fork"
+                : "";
+  fg.font = `700 ${small ? 13 : sb.tamper !== "none" ? 13.5 : 14.5}px ${MONO}`;
   fg.textAlign = "right";
-  if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
+  if (sb.tamper !== "none") fg.fillStyle = theme.red;
+  else if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
   fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 30));
   fg.fillStyle = look.text;
   fg.textAlign = "left";
 
-  // hash: bold leading PoW zeros
+  // hash: bold leading PoW zeros (or broken recomputed hash in red when tampered)
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
-  fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
-  const head = b.id.slice(0, zeros);
-  fg.fillText(head, left, y + (small ? 47 : 61));
-  const hw = fg.measureText(head).width;
-  fg.font = `${small ? 13.5 : 14.5}px ${MONO}`;
-  fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.78);
-  fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 47 : 61));
-  fg.globalAlpha = alpha;
+  if (tamperReport) {
+    const rh = tamperReport.recomputedHash;
+    fg.fillStyle = theme.red;
+    fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
+    fg.fillText(`${rh.slice(0, 6)}…${rh.slice(-3)}`, left, y + (small ? 47 : 61));
+    fg.fillStyle = look.text;
+  } else {
+    fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
+    const head = b.id.slice(0, zeros);
+    if (sb.tamper === "broken") fg.globalAlpha = alpha * 0.65;
+    fg.fillText(head, left, y + (small ? 47 : 61));
+    const hw = fg.measureText(head).width;
+    fg.font = `${small ? 13.5 : 14.5}px ${MONO}`;
+    fg.globalAlpha = alpha * (sb.tamper === "broken" ? 0.55 : look.text === theme.ink3 ? 1 : 0.78);
+    fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 47 : 61));
+    fg.globalAlpha = alpha;
+  }
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
   const victimName = st.stage !== "idle" ? st.victim.charAt(0).toUpperCase() + st.victim.slice(1) : "";
   if (small) {
-    if (sb.payment && st.stage !== "idle") {
+    if (sb.tamper === "tampered") {
+      fg.font = `700 13px ${MONO}`;
+      fg.fillStyle = theme.red;
+      fg.fillText("Hash mismatch", left, y + 66);
+    } else if (sb.tamper === "broken" && brokenAnc) {
+      fg.font = `600 13px ${MONO}`;
+      fg.fillStyle = theme.red;
+      fg.fillText(`← #${String(brokenAnc.ancestorHeight).padStart(3, "0")} bad`, left, y + 66);
+    } else if (sb.payment && st.stage !== "idle") {
       fg.font = `700 13.5px ${MONO}`;
       fg.fillStyle = theme.ink;
       fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 66);
@@ -515,7 +608,15 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
     return;
   }
 
-  if (sb.payment && st.stage !== "idle") {
+  if (sb.tamper === "tampered") {
+    fg.font = `700 13.5px ${MONO}`;
+    fg.fillStyle = theme.red;
+    fg.fillText("Merkle mismatch", left, y + 94);
+  } else if (sb.tamper === "broken" && brokenAnc) {
+    fg.font = `600 13.5px ${MONO}`;
+    fg.fillStyle = theme.red;
+    fg.fillText(`Bad parent #${String(brokenAnc.ancestorHeight).padStart(3, "0")}`, left, y + 94);
+  } else if (sb.payment && st.stage !== "idle") {
     fg.font = `700 14px ${MONO}`;
     fg.fillText(`→ ${victimName} +${st.amount}`, left, y + 94);
   } else if (sb.secretTx && st.stage !== "idle") {

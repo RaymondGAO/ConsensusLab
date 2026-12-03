@@ -178,6 +178,10 @@ export class ChainScene {
       g.add(this.rect(look.stroke, b.w, b.h, 0, 0, 1));
       if (look.fill && look.fill !== look.stroke) g.add(this.rect(look.fill, b.w - 2 * lw, b.h - 2 * lw, 0, 0, 2));
     }
+    if (look.topBar) {
+      const barH = b.h >= 100 ? 5 : 4;
+      g.add(this.rect(look.topBar, b.w, barH, 0, b.h / 2 - barH / 2, 3));
+    }
     if (b.payment || b.secretTx) g.add(this.brackets(b.secretTx ? theme.red : theme.ink, b.w + 14, b.h + 14));
     return g;
   }
@@ -186,7 +190,7 @@ export class ChainScene {
     const seen = new Set<string>();
     for (const b of list) {
       seen.add(b.id);
-      const key = `${b.kind}|${b.final}|${b.payment}|${b.secretTx}|${b.selected}|${b.w}x${b.h}`;
+      const key = `${b.kind}|${b.final}|${b.tamper}|${b.payment}|${b.secretTx}|${b.selected}|${b.w}x${b.h}`;
       let obj = this.blocks.get(b.id);
       if (!obj || obj.key !== key) {
         if (obj) this.disposeGroup(obj.group);

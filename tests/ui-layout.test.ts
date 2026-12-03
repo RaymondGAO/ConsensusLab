@@ -89,4 +89,26 @@ describe("story narration", () => {
     assert.match(narrate({ t: 1, type: "pow.reorg", data: { node: 0, depth: 3 } }, ctx)!.text, /3 blocks were thrown away/);
     assert.equal(narrate({ t: 1, type: "pow.tx", data: {} }, ctx), null);
   });
+
+  it("describes tamper detection and restoration events", () => {
+    const tampered = narrate(
+      {
+        t: 5,
+        type: "scenario.tamper",
+        data: { height: 2, originalAmount: 50, tamperedAmount: 500, brokenDescendants: 3 },
+      },
+      ctx,
+    );
+    assert.equal(tampered!.tone, "bad");
+    assert.match(tampered!.text, /Block #002 was tampered \(50 → 500 coins\)/);
+    assert.match(tampered!.text, /3 descendant blocks broke/);
+
+    const restoredOne = narrate({ t: 6, type: "scenario.tamper-restored", data: { height: 2 } }, ctx);
+    assert.equal(restoredOne!.tone, "good");
+    assert.match(restoredOne!.text, /Restored block #002/);
+
+    const restoredAll = narrate({ t: 7, type: "scenario.tamper-restored", data: { all: true } }, ctx);
+    assert.equal(restoredAll!.tone, "good");
+    assert.match(restoredAll!.text, /Restored all tampered blocks/);
+  });
 });

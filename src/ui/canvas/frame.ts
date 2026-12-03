@@ -2,8 +2,14 @@
  * Reads everything the canvas needs from the engine for one frame.
  * Read-only: uses only the engine's side-effect-free accessors.
  */
+import type { BlockTamperReport, TamperTxEdit } from "../../engine/kernel/types";
 import type { AttackStatus, MinerInfo, PowEngine } from "../../engine/protocols/pow";
 import { layoutChain, type PlacedBlock } from "./layout";
+
+export interface TamperAncestor {
+  ancestorId: string;
+  ancestorHeight: number;
+}
 
 export interface Frame {
   placed: PlacedBlock[];
@@ -17,9 +23,16 @@ export interface Frame {
   difficultyBits: number;
   reward: number;
   isFinal: (id: string) => boolean;
+  /** Directly tampered blocks mapped to their full cryptographic audit report. */
+  tampered: Map<string, BlockTamperReport>;
+  /** Descendant blocks broken by an ancestor's tamper (pointing to earliest tampered ancestor). */
+  brokenBy: Map<string, TamperAncestor>;
 }
 
-export function buildFrame(engine: PowEngine): Frame {
+export function buildFrame(
+  engine: PowEngine,
+  tamperedEdits?: ReadonlyMap<string, ReadonlyMap<number, number>>,
+): Frame {
   const blocks = engine.allBlocks();
   const main = engine.chainOf(0);
   const mainIds = main.map((b) => b.id);
@@ -49,6 +62,28 @@ export function buildFrame(engine: PowEngine): Frame {
   let focusCol = mainHeadHeight;
   for (const p of placed) if (p.kind === "private" || p.kind === "competing") focusCol = Math.max(focusCol, p.col);
 
+  const tampered = new Map<string, BlockTamperReport>();
+  const brokenBy = new Map<string, TamperAncestor>();
+  if (tamperedEdits && tamperedEdits.size > 0) {
+    const reports: BlockTamperReport[] = [];
+    for (const [blockId, editsMap] of tamperedEdits) {
+      const edits: TamperTxEdit[] = [...editsMap.entries()].map(([txIndex, amount]) => ({ txIndex, amount }));
+      const report = engine.inspectTamper(blockId, edits);
+      if (report) {
+        tampered.set(blockId, report);
+        reports.push(report);
+      }
+    }
+    reports.sort((a, b) => a.blockHeight - b.blockHeight);
+    for (const report of reports) {
+      for (const descId of report.brokenDescendants) {
+        if (!brokenBy.has(descId)) {
+          brokenBy.set(descId, { ancestorId: report.blockId, ancestorHeight: report.blockHeight });
+        }
+      }
+    }
+  }
+
   return {
     placed,
     byId,
@@ -60,5 +95,7 @@ export function buildFrame(engine: PowEngine): Frame {
     difficultyBits: engine.difficulty,
     reward: engine.reward,
     isFinal: (id) => engine.isFinal(id),
+    tampered,
+    brokenBy,
   };
 }

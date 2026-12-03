@@ -5,13 +5,15 @@ and PBFT share a deterministic event clock, network model and benchmark suite.
 
 **Current status:** the PoW lab and cross-protocol Evaluation lab are interactive.
 PoS and PBFT engines and benchmarks are implemented; their dedicated lab pages
-are previews. The test suite contains 64 tests.
+are previews. The test suite contains 67 tests.
 
 ## Explore
 
 - **PoW lab:** real SHA-256 mining, competing forks, probabilistic confirmation,
-  wallet balances and a guided double-spend attack. Hover or click blocks to
-  inspect them; Escape closes details. Rolling hashes are labelled animation
+  wallet balances, a guided double-spend attack and interactive tamper detection.
+  Hover or click blocks to inspect them, edit any transaction on a pinned card
+  to watch the Merkle root change, `verifyBlock()` fail and descendants break,
+  or press Escape to close details. Rolling hashes are labelled animation
   only, alongside the latest real engine hash.
 - **Evaluation:** run the shared comparison and 20 scenario presets in a Web Worker.
   Change comparison latency, committee size and transaction rate; export CSVs or

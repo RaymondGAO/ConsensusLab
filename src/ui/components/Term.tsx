@@ -226,6 +226,7 @@ export function SectionHead(props: {
   filled?: boolean;
   meta?: ReactNode;
   metaAlign?: "right" | "left";
+  right?: ReactNode;
   id?: string;
 }) {
   const metaLeft = props.metaAlign === "left";
@@ -241,6 +242,7 @@ export function SectionHead(props: {
         {metaLeft && props.meta && <span className="shead-meta mono">{props.meta}</span>}
       </div>
       {!metaLeft && props.meta && <span className="shead-meta mono">{props.meta}</span>}
+      {props.right && <div className="shead-right">{props.right}</div>}
     </div>
   );
 }

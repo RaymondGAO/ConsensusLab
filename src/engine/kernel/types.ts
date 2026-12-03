@@ -68,3 +68,37 @@ export interface MetricSummary {
   p50: number;
   p95: number;
 }
+
+/** A non-destructive transaction amount edit used for tamper detection. */
+export interface TamperTxEdit {
+  /** Index of the edited transaction inside `block.txs`. */
+  txIndex: number;
+  /** Replacement amount applied to the transaction copy. */
+  amount: number;
+}
+
+/** Per-transaction cryptographic diff produced by tampering a block copy. */
+export interface TamperTxDiff {
+  txIndex: number;
+  from: string;
+  to: string;
+  originalAmount: number;
+  tamperedAmount: number;
+  originalTxId: string;
+  tamperedTxId: string;
+}
+
+/** Cryptographic audit report for a tampered block and its broken descendants. */
+export interface BlockTamperReport {
+  blockId: string;
+  blockHeight: number;
+  edits: TamperTxDiff[];
+  originalMerkleRoot: string;
+  tamperedMerkleRoot: string;
+  originalHash: string;
+  recomputedHash: string;
+  /** Exact result returned by `verifyBlock()` on the tampered block copy. */
+  verification: { valid: boolean; error: string };
+  /** All descendant block IDs whose hash chain runs through this block. */
+  brokenDescendants: string[];
+}

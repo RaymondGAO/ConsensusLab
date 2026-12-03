@@ -172,6 +172,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   };
 
   const height = sim.engine.headOf(0)?.height ?? 0;
+  const tamperSummary = sim.tamperSummary();
 
   const setTx = (on: boolean) => {
     setTxOn(on);
@@ -286,8 +287,34 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
 
         <main ref={stageRef} className="stage">
           <section className="panel col-chain" aria-labelledby="chain-title" data-tour="chain">
-            <SectionHead n="02" title="Chain" id="chain-title" meta="Target 00… · 4 miners" metaAlign="left" />
-            <ChainCanvas sim={sim} />
+            <SectionHead
+              n="02"
+              title="Chain"
+              id="chain-title"
+              meta="Target 00… · 4 miners"
+              metaAlign="left"
+              right={
+                tamperSummary.tamperedCount > 0 ? (
+                  <span className="chain-tamper-meta">
+                    <span className="chain-tamper-status mono">
+                      ✕ {tamperSummary.tamperedCount} tampered
+                      {tamperSummary.brokenCount > 0 ? ` · ${tamperSummary.brokenCount} broken` : ""}
+                    </span>
+                    <TermButton
+                      variant="ghost"
+                      className="chain-restore-btn"
+                      onClick={() => {
+                        sim.restoreAllTampers();
+                        refresh();
+                      }}
+                    >
+                      ↺ Restore chain
+                    </TermButton>
+                  </span>
+                ) : undefined
+              }
+            />
+            <ChainCanvas sim={sim} refresh={refresh} />
           </section>
           <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
             <SectionHead n="03" title="51% Attack" id="guide-title" meta={<NumberPopIn value={attackMeta(sim)} />} />
@@ -357,7 +384,7 @@ function Legend() {
       <li>
         <span className="sw brackets" /> Payment
       </li>
-      <li className="muted">Click any block for details</li>
+      <li className="muted">Click any block to inspect or tamper</li>
     </ul>
   );
 }

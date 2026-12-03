@@ -1,7 +1,7 @@
 # ConsensusLab — Plan
 
 The engines are done. The PoW, Casper-lite PoS and PBFT engines, the shared
-kernel and the cross-protocol benchmarks are all built and tested (64 tests
+kernel and the cross-protocol benchmarks are all built and tested (67 tests
 passing). The app exposes the PoW lab and an interactive Evaluation lab; PoS/PBFT lab pages are previews. Our report
 ([RESEARCH.md](../RESEARCH.md)) claims four things that set ConsensusLab
 apart:
@@ -51,9 +51,9 @@ All of these depend on the protocol switcher, except the compare view.
       51% success curve.
       *Done when:* the numbers match `out/bench-compare.csv` for the same
       seeds. This can start in parallel with the labs.
-- [ ] **Tamper detection.** Add "Edit transaction" to a pinned block card. The
+- [x] **Tamper detection.** Add "Edit transaction" to a pinned block card. The
       Merkle root changes, `verifyBlock()` fails, and descendants are marked
-      broken.
+      broken. *(Live in PoW lab; shared tamper report types ready for PoS/PBFT.)*
       *Done when:* tampering any block shows the failure on screen.
 
 ## Later

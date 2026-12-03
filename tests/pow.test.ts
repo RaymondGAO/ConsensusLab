@@ -77,6 +77,39 @@ describe("PowEngine — honest network", () => {
     assert.ok(error.includes("modified"));
   });
 
+  it("inspectTamper recomputes Merkle root and hash, fails verifyBlock, and lists broken descendants without mutating engine state", () => {
+    const engine = new PowEngine(config());
+    engine.run(engine.clock.time + 4000);
+    const chain = engine.chainOf(0);
+    assert.ok(chain.length >= 4, `expected >= 4 blocks, got ${chain.length}`);
+    const target = chain[1];
+    const origAmount = target.txs[0].amount;
+    const beforeBalances = new Map(engine.balancesAt(0));
+    const beforeLog = engine.log.serialize();
+
+    // Genesis cannot be tampered.
+    assert.equal(engine.inspectTamper(engine.genesisId, [{ txIndex: 0, amount: 999 }]), null);
+    // Unchanged amount produces no tamper report.
+    assert.equal(engine.inspectTamper(target.id, [{ txIndex: 0, amount: origAmount }]), null);
+
+    const report = engine.inspectTamper(target.id, [{ txIndex: 0, amount: origAmount + 123 }]);
+    assert.ok(report);
+    assert.equal(report.blockId, target.id);
+    assert.equal(report.blockHeight, target.height);
+    assert.notEqual(report.tamperedMerkleRoot, report.originalMerkleRoot);
+    assert.notEqual(report.recomputedHash, report.originalHash);
+    assert.equal(report.verification.valid, false);
+    assert.match(report.verification.error, /hash mismatch/);
+    for (const desc of chain.slice(2)) {
+      assert.ok(report.brokenDescendants.includes(desc.id), `expected descendant #${desc.height} to be broken`);
+    }
+    // Non-destructive: tree block, verification, balances, and log remain intact.
+    assert.equal(engine.tree.get(target.id)!.block.txs[0].amount, origAmount);
+    assert.equal(engine.verifyBlock(engine.tree.get(target.id)!.block).valid, true);
+    assert.deepEqual([...engine.balancesAt(0)], [...beforeBalances]);
+    assert.equal(engine.log.serialize(), beforeLog);
+  });
+
   it("same seed reproduces the same run exactly", () => {
     const a = new PowEngine(config({ txLambda: 0 }));
     const b = new PowEngine(config({ txLambda: 0 }));

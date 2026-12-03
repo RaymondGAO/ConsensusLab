@@ -111,6 +111,26 @@ export function narrate(e: LogEvent, ctx: NarrateContext): StoryLine | null {
       );
     case "pow.block-rejected":
       return line("🛑", `A block from ${name(d.from)} was rejected: ${d.reason}.`, "bad");
+    case "scenario.tamper": {
+      const h = `#${String(d.height ?? 0).padStart(3, "0")}`;
+      const desc = Number(d.brokenDescendants ?? 0);
+      const tail =
+        desc === 0
+          ? "no descendant blocks yet."
+          : `${desc} descendant block${desc === 1 ? "" : "s"} broke.`;
+      return line(
+        "⚠️",
+        `Block ${h} was tampered (${d.originalAmount} → ${d.tamperedAmount} coins). Merkle root changed, verifyBlock() failed, and ${tail}`,
+        "bad",
+      );
+    }
+    case "scenario.tamper-restored": {
+      if (d.all) {
+        return line("✓", "Restored all tampered blocks. Hash verification passes again.", "good");
+      }
+      const h = `#${String(d.height ?? 0).padStart(3, "0")}`;
+      return line("✓", `Restored block ${h} to its original transactions. Hash verification passes again.`, "good");
+    }
     default:
       return null;
   }
