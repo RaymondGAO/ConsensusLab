@@ -1,0 +1,185 @@
+/* --------------------------------------------------------- PoS lab
+ * Existing tokens only: Honest Green for finality, Signal Red for slashing.
+ */
+
+.pos-canvas-wrap {
+  min-height: 498px;
+}
+.pos-canvas {
+  display: block;
+  user-select: none;
+}
+.pos-block-card p.small {
+  margin: 0 0 6px;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+/* 03 Scenarios */
+.pos-app .guide .tselect {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.pos-app .guide .tselect-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.pos-app .guide .tselect-face {
+  white-space: nowrap;
+  padding: 0 8px;
+}
+.pos-step-readout {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  padding: 2px 7px;
+  border: var(--rule-ctrl);
+  background: var(--surface-solid);
+}
+.pos-app .step.active .step-mark {
+  color: var(--green);
+}
+
+/* 04 Validators & Stake */
+.pos-val-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pos-val-grid li.slashed {
+  background: var(--red-soft);
+}
+.pos-stake-bar {
+  position: relative;
+  height: 10px;
+  background: var(--paper-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.pos-stake-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ink);
+  transition: width 0.5s var(--ease);
+}
+.pos-stake-burn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(-45deg, var(--red) 0 3px, transparent 3px 6px);
+  border-left: 1.5px solid var(--red);
+}
+.pos-stake-num small,
+.pos-share {
+  font: 500 var(--text-meta) var(--sans);
+  color: var(--ink-2);
+}
+.slashed .pos-share {
+  color: var(--red);
+  font-weight: 600;
+}
+.pos-val-meta {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.pos-vote-meter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.pos-vote-label {
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+.pos-vote-track {
+  position: relative;
+  height: 14px;
+  background: var(--paper-2);
+  border: var(--rule-ctrl);
+}
+.pos-vote-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ink-2);
+  transition: width 0.45s var(--ease), background 0.3s var(--ease);
+}
+.pos-vote-fill.reached {
+  background: var(--green);
+}
+.pos-vote-line {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.pos-vote-line span {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 var(--text-meta) var(--mono);
+  line-height: 1;
+}
+.pos-vote-num {
+  font-weight: 700;
+  text-align: right;
+}
+.pos-vote-num.good,
+.pos-final-readout {
+  color: var(--green);
+}
+
+/* 05 Checkpoints */
+.pos-cp-status {
+  font-family: var(--sans);
+  color: var(--ink-2);
+}
+.pos-cp.justified .pos-cp-status {
+  color: var(--ink);
+}
+.pos-cp.final .pos-cp-status {
+  color: var(--green);
+}
+.pos-cp.stalled .pos-cp-status {
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.pos-cp-note {
+  margin: 10px 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+/* Legend swatch: justified = thick ink rule */
+.sw.thick {
+  border: 3px solid var(--ink);
+}
+
+@media (max-width: 720px) {
+  .pos-val-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pos-vote-meter {
+    grid-template-columns: minmax(0, 1fr) 56px;
+  }
+  .pos-vote-label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-stake-fill,
+  .pos-vote-fill {
+    transition: none;
+  }
+}

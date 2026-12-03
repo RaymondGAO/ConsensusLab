@@ -3,9 +3,9 @@
 An interactive blockchain consensus simulator for CSCI2730. PoW, Casper-lite PoS,
 and PBFT share a deterministic event clock, network model and benchmark suite.
 
-**Current status:** the PoW lab and cross-protocol Evaluation lab are interactive.
-PoS and PBFT engines and benchmarks are implemented; their dedicated lab pages
-are previews. The test suite contains 70 tests.
+**Current status:** the PoW lab, PoS lab and cross-protocol Evaluation lab are
+interactive. The PBFT engine and benchmarks are implemented; its lab page is a
+preview. The test suite contains 79 tests.
 
 ## Explore
 
@@ -16,15 +16,23 @@ are previews. The test suite contains 70 tests.
   Merkle root change, `verifyBlock()` fail and descendants break, or press Escape
   to close details. Hover Miner 0's dashed rolling hash for the animation-only
   note, alongside each miner's latest engine `Hash:`.
+- **PoS lab:** a slot-by-slot timeline grouped into epochs. Watch stake-weighted
+  proposers, checkpoints turn Justified at 2/3 of stake and Finalized one epoch
+  later, and validator stake bars with a live 2/3 vote meter. Two guided
+  scenarios: *A · Slashing* (Validator 3 double-votes and loses half its stake
+  while finality continues) and *B · No penalty* (slashing off, a 60/40 network
+  split freezes finality, and validators back both branches for free after
+  reconnecting). A plain-language talk track is in
+  [`docs/pos-presentation-script.md`](docs/pos-presentation-script.md).
 - **Evaluation:** run the shared comparison and 20 scenario presets in a Web Worker.
   Change comparison latency, committee size and transaction rate; export CSVs or
   a ZIP with the completed runs' parameters and reproduction commands.
-- **Session continuity:** switching labs retains completed results and PoW state.
-  PoW pauses off-page. A lab's tour opens on its first visit and can be replayed.
+- **Session continuity:** switching labs retains completed results and PoW/PoS state.
+  Both pause off-page. A lab's tour opens on its first visit and can be replayed.
 - **Appearance:** warm paper and graphite themes, square controls, restrained
-  matching PoW/Evaluation entrances. Gate and Portal retain their entry visuals;
-  the four labs use plain backgrounds, with particle centerpieces in the
-  PoS/PBFT previews.
+  matching PoW/PoS/Evaluation entrances. Gate and Portal retain their entry visuals;
+  the four labs use plain backgrounds, with a particle centerpiece in the PBFT
+  preview.
 
 ## Run locally
 
@@ -67,7 +75,7 @@ src/ui/
   canvas/               block layout, rendering and inspection
   components/           shared controls, header, tours and animation primitives
   eval/                 charts, worker, completed-result exports and ZIP writer
-  sim/                  PoW playback and event snapshots
+  sim/                  shared playback loop, PoW and PoS controllers
   styles/               ordered theme, control, page and responsive styles
 scripts/bench.ts        headless benchmark runner
 tests/                engine, layout and regression tests

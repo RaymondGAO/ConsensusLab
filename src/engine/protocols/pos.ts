@@ -56,6 +56,18 @@ export interface PosAttestation {
   targetId: string;
 }
 
+export interface PosCheckpointStatus {
+  epoch: number;
+  /** Checkpoint block (first block of the epoch on the viewed chain); null if the epoch has none yet. */
+  blockId: string | null;
+  height: number | null;
+  justified: boolean;
+  finalized: boolean;
+  /** Largest active stake that voted a supermajority link into this checkpoint. */
+  votedStake: number;
+  totalStake: number;
+}
+
 export interface PosConfig {
   seed: number;
   validators: PosValidator[];
@@ -346,6 +358,69 @@ export class PosEngine {
 
   epochOfSlot(slot: number): number {
     return slot <= 0 ? 0 : Math.floor((slot - 1) / this.epochSlots) + 1;
+  }
+
+  /** Virtual milliseconds per slot. */
+  get slotDurationMs(): number {
+    return this.slotMs;
+  }
+
+  /** Slots per epoch. */
+  get slotsPerEpoch(): number {
+    return this.epochSlots;
+  }
+
+  get isSlashingEnabled(): boolean {
+    return this.slashingEnabled;
+  }
+
+  get isNothingAtStake(): boolean {
+    return this.nothingAtStake;
+  }
+
+  /** True once `blockId` lies at or below some finalized checkpoint. */
+  isFinal(blockId: string): boolean {
+    return this.finalMarked.has(blockId);
+  }
+
+  /**
+   * Read-only Casper FFG summary for `nodeId`'s view: for each epoch on its
+   * current chain, the checkpoint block, whether it is justified or finalized,
+   * and the best supermajority-link stake that voted for it.
+   */
+  checkpointStatus(nodeId = this.validatorOrder[0]): PosCheckpointStatus[] {
+    const view = this.views.get(nodeId);
+    if (!view) return [];
+    const totalStake = this.totalActiveStake();
+    const out: PosCheckpointStatus[] = [];
+    const lastEpoch = this.epochOfSlot(this.currentSlot);
+    for (let epoch = 1; epoch <= lastEpoch; epoch++) {
+      const blockId = this.checkpointForEpoch(view.head, epoch);
+      if (!blockId) {
+        out.push({ epoch, blockId: null, height: null, justified: false, finalized: false, votedStake: 0, totalStake });
+        continue;
+      }
+      let votedStake = 0;
+      for (const [key, voters] of view.ffgVotes) {
+        if (!key.endsWith(`->${epoch}:${blockId}`)) continue;
+        let s = 0;
+        for (const vid of voters) {
+          const vs = this.validatorStates.get(vid);
+          if (vs && !vs.slashed && vs.stake > 0) s += vs.stake;
+        }
+        votedStake = Math.max(votedStake, s);
+      }
+      out.push({
+        epoch,
+        blockId,
+        height: this.tree.get(blockId)?.block.height ?? null,
+        justified: view.justifiedByEpoch.get(epoch)?.has(blockId) ?? false,
+        finalized: view.finalized.epoch >= epoch && this.finalMarked.has(blockId),
+        votedStake,
+        totalStake,
+      });
+    }
+    return out;
   }
 
   validators(): PosValidatorState[] {

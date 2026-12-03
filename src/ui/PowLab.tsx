@@ -23,6 +23,7 @@ import { ReversalOverlay } from "./components/ReversalOverlay";
 import { SectionHead, TermButton, TermSelect, TermToggle } from "./components/Term";
 import { AttackGuide } from "./panels/AttackGuide";
 import { DevDrawer, Mempool, StoryFeed, Wallets } from "./panels/SidePanels";
+import { SimController } from "./sim/controller";
 import { useSimulation } from "./sim/useSimulation";
 
 const ATTACKER_ID = 3;
@@ -88,7 +89,7 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const stageRef = useRef<HTMLElement>(null);
   const getMinerRectRef = useRef<((minerId: number) => ScreenRect | null) | null>(null);
 
-  const { sim, refresh } = useSimulation(makeConfig(0.67, true), VICTIM, active);
+  const { sim, refresh } = useSimulation(() => new SimController(makeConfig(0.67, true), VICTIM), active);
   const [speedIdx, setSpeedIdx] = useState(1); // default 1.0 BLK/S
   const bps = SPEED_STOPS[speedIdx].value;
 

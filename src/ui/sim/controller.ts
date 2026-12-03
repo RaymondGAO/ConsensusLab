@@ -1,14 +1,14 @@
 /**
  * Drives a PowEngine in real time for the visual page.
  *
- * One requestAnimationFrame loop advances virtual time by
- * `realDt * speed`, then notifies the canvas (every frame) and React
- * panels (throttled by the hook). Engine log events are turned into
- * story lines and short-lived visual effects (flashes, network packets).
+ * The shared SimLoop advances virtual time every animation frame; this
+ * class turns PoW log events into story lines and short-lived visual
+ * effects (flashes, bursts, reversal).
  */
 import { PowEngine, type PoWConfig } from "../../engine/protocols/pow";
 import type { BlockTamperReport, LogEvent, TamperTxEdit } from "../../engine/kernel/types";
-import { narrate, type StoryLine } from "../narrate";
+import { narrate } from "../narrate";
+import { SimLoop } from "./loop";
 
 export type Fx =
   | { kind: "found"; miner: number; height: number; blockId: string; secret: boolean; realT: number }
@@ -16,36 +16,22 @@ export type Fx =
   | { kind: "reorg"; depth: number; realT: number }
   | { kind: "reversed"; realT: number; secretHeight: number; reorgDepth: number; victimBalance: number };
 
-const MAX_STORY = 80;
-
-export class SimController {
+export class SimController extends SimLoop {
   engine: PowEngine;
-  /** Virtual ms advanced per real ms. */
-  speed = 0.03;
-  /** Starts paused so first-time visitors can orient themselves or follow the tour. */
-  running = false;
-  /** Display time (virtual ms); never behind the engine clock. */
-  simNow = 0;
-  story: StoryLine[] = [];
   fx: Fx[] = [];
-  /** Bumped on reset so components can drop per-engine caches. */
-  generation = 0;
-  revision = 0;
   /** Non-destructive tamper overlay: blockId -> (txIndex -> edited amount). */
   tamperedEdits = new Map<string, Map<number, number>>();
   private pendingReversal: { depth: number; head: string } | null = null;
   private shownPayment: string | null = null;
 
   private unsub: (() => void) | null = null;
-  private raf = 0;
-  private lastReal = 0;
-  private frameSubs = new Set<(c: SimController) => void>();
   private forkHeights = new Set<number>();
 
   constructor(
     public config: PoWConfig,
     readonly victim: string,
   ) {
+    super();
     this.engine = new PowEngine(config);
     this.attach();
     this.primeBlocks(3);
@@ -62,48 +48,14 @@ export class SimController {
     this.fx = [];
   }
 
-  // ------------------------------------------------------------ lifecycle
-
-  start(): void {
-    if (this.raf) return;
-    this.lastReal = performance.now();
-    const loop = (now: number) => {
-      const dt = Math.min(100, now - this.lastReal);
-      this.lastReal = now;
-      this.raf = requestAnimationFrame(loop); // schedule first: an error below can't stop the loop
-      if (this.running) this.advance(dt * this.speed);
-      for (const f of this.frameSubs) {
-        try {
-          f(this);
-        } catch (err) {
-          console.error(err);
-        }
-      }
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  stop(): void {
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
-  }
-
-  onFrame(f: (c: SimController) => void): () => void {
-    this.frameSubs.add(f);
-    return () => this.frameSubs.delete(f);
-  }
-
   reset(config: PoWConfig = this.config): void {
     this.config = config;
     this.unsub?.();
     this.engine = new PowEngine(this.config);
-    this.simNow = 0;
-    this.story = [];
+    this.resetLoopState();
     this.fx = [];
     this.forkHeights = new Set();
     this.tamperedEdits = new Map();
-    this.generation++;
-    this.revision++;
     this.pendingReversal = null;
     this.shownPayment = null;
     this.attach();
@@ -249,10 +201,7 @@ export class SimController {
         if (this.forkHeights.has(h)) return;
         this.forkHeights.add(h);
       }
-      if (line) {
-        this.story.unshift(line);
-        if (this.story.length > MAX_STORY) this.story.length = MAX_STORY;
-      }
+      if (line) this.pushStory(line);
       this.effectsFor(e);
     });
   }

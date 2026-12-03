@@ -7,6 +7,17 @@ import { CollapsibleDrawer } from "../components/CollapsibleDrawer";
 import { NumberPopIn } from "../components/NumberPopIn";
 import { SectionHead } from "../components/Term";
 import type { SimController } from "../sim/controller";
+import type { SimLog } from "../../engine/kernel/log";
+import type { Metrics } from "../../engine/kernel/metrics";
+import type { StoryLine } from "../narrate";
+
+/** What the shared Event Log and Developer View need from any lab's controller. */
+interface LogSource {
+  story: StoryLine[];
+}
+interface EngineSource {
+  engine: { headOf(node: number): { height: number } | undefined; metrics: Metrics; log: SimLog };
+}
 
 // Compact fixed counts keep the bottom row calm and scannable.
 const SHOWN_TX = 6;
@@ -148,12 +159,12 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
 
 // ---------------------------------------------------------------- log
 
-export function StoryFeed({ sim }: { sim: SimController }) {
+export function StoryFeed({ sim, emptyText = "Press Play to start mining." }: { sim: LogSource; emptyText?: string }) {
   return (
     <section className="panel term" aria-labelledby="story-title" data-tour="event-log">
       <SectionHead n="06" title="Event Log" id="story-title" meta="Live narration" />
       <ol className="termlog" aria-live="polite">
-        {sim.story.length === 0 && <li className="dim">Press Play to start mining.</li>}
+        {sim.story.length === 0 && <li className="dim">{emptyText}</li>}
         {sim.story.slice(0, SHOWN_LOG).map((l, i) => (
           <li key={`${l.t}-${i}-${sim.story.length}`} className={`tone-${l.tone}`}>
             <span className="t mono">{(l.t / 1000).toFixed(2)}s</span>
@@ -167,16 +178,16 @@ export function StoryFeed({ sim }: { sim: SimController }) {
 
 // ------------------------------------------------------ developer view
 
-export function DevDrawer({ sim }: { sim: SimController }) {
+export function DevDrawer({ sim, finalityMetric = "pow.finality-ms" }: { sim: EngineSource; finalityMetric?: string }) {
   return <CollapsibleDrawer title="Developer view — Raw metrics and event log">
-    {() => <DeveloperData sim={sim} />}
+    {() => <DeveloperData sim={sim} finalityMetric={finalityMetric} />}
   </CollapsibleDrawer>;
 }
 
-function DeveloperData({ sim }: { sim: SimController }) {
+function DeveloperData({ sim, finalityMetric }: { sim: EngineSource; finalityMetric: string }) {
   const engine = sim.engine;
   const snapshot = engine.metrics.snapshot();
-  const finality = engine.metrics.statsOf("pow.finality-ms");
+  const finality = engine.metrics.statsOf(finalityMetric);
   const events = engine.log.events
     .slice(-40)
     .map((e) => `${e.t.toFixed(1)}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`);

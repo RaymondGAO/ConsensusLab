@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PoWConfig } from "../../engine/protocols/pow";
-import { SimController } from "./controller";
+import type { SimLoop } from "./loop";
 
-/** Keep the experiment for this session; suspend its animation loop off-route. */
-export function useSimulation(config: PoWConfig, victim: string, active: boolean) {
-  const [sim] = useState(() => new SimController(config, victim));
+/**
+ * Keep one experiment for this session (any engine); suspend its animation
+ * loop off-route. `create` runs once.
+ */
+export function useSimulation<S extends SimLoop>(create: () => S, active: boolean) {
+  const [sim] = useState(create);
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => { sim.revision++; setTick(t => t + 1); }, [sim]);
   useEffect(() => {

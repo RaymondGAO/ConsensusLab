@@ -232,3 +232,23 @@ describe("PosEngine — partitions & 1/3 offline liveness threshold", () => {
     }
   });
 });
+
+describe("PosEngine — read-only checkpoint inspection", () => {
+  it("reports checkpoint status consistent with justified/finalized checkpoints", () => {
+    const engine = new PosEngine(config());
+    engine.run(4500);
+    const cps = engine.checkpointStatus(0);
+    const justified = engine.justifiedCheckpoint(0);
+    const finalized = engine.finalizedCheckpoint(0);
+    assert.equal(cps.length, engine.epoch);
+    const j = cps.find((c) => c.epoch === justified.epoch)!;
+    assert.equal(j.blockId, justified.blockId);
+    assert.equal(j.justified, true);
+    assert.ok(j.votedStake * 3 >= j.totalStake * 2, "justified checkpoint should show >= 2/3 voted stake");
+    const f = cps.find((c) => c.epoch === finalized.epoch)!;
+    assert.equal(f.finalized, true);
+    assert.equal(engine.isFinal(finalized.blockId), true);
+    assert.equal(engine.slotDurationMs, 250);
+    assert.equal(engine.slotsPerEpoch, 4);
+  });
+});

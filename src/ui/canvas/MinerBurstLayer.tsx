@@ -1,12 +1,24 @@
 /**
- * Fullscreen background burst layer rendered behind PoW's translucent glass panels.
- * When a miner broadcasts a mined block (or releases a secret chain), 10–12 crisp
+ * Fullscreen background burst layer rendered behind the labs' translucent glass panels.
+ * When a miner broadcasts a mined block (or releases a secret chain), or a PoS
+ * validator proposes or is slashed, 10–12 crisp
  * solid squares launch strictly from the winning miner card's four outer borders
  * and radiate all the way to the viewport edges, softly refracted behind 0.80 glass.
  */
 import { useEffect, useRef } from "react";
 import { readTheme, type Theme } from "../colors";
-import type { Fx, SimController } from "../sim/controller";
+import type { SimLoop } from "../sim/loop";
+
+/** Any lab controller whose `fx` list may contain edge-burst effects. */
+type BurstSource = SimLoop & { fx: ReadonlyArray<{ kind: string; realT: number }> };
+interface BurstFx {
+  kind: "burst";
+  miner: number;
+  secret: boolean;
+  /** Explicit colour; PoW leaves it out (Miner 3 / secret = red). */
+  tone?: "green" | "red";
+  realT: number;
+}
 
 export interface ScreenRect {
   left: number;
@@ -63,7 +75,7 @@ export function MinerBurstLayer({
   active,
   getMinerRectRef,
 }: {
-  sim: SimController;
+  sim: BurstSource;
   active: boolean;
   getMinerRectRef: React.MutableRefObject<((minerId: number) => ScreenRect | null) | null>;
 }) {
@@ -98,17 +110,17 @@ export function MinerBurstLayer({
     resize();
     window.addEventListener("resize", resize);
 
-    const seen = new WeakSet<Fx>();
+    const seen = new WeakSet<object>();
     let particles: BurstParticle[] = [];
     let generation = sim.generation;
     let dirty = false;
 
-    const spawn = (minerId: number, secret: boolean, now: number) => {
+    const spawn = (minerId: number, secret: boolean, now: number, tone?: "green" | "red") => {
       if (reduced) return;
       const rect = getMinerRectRef.current?.(minerId);
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const count = secret ? 12 : 10;
-      const color: "green" | "red" = secret || minerId === 3 ? "red" : "green";
+      const color: "green" | "red" = tone ?? (secret || minerId === 3 ? "red" : "green");
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + Math.PI / count;
         const geom = edgeRayGeometry(rect, angle, vw, vh, 6);
@@ -141,10 +153,11 @@ export function MinerBurstLayer({
         return;
       }
 
-      for (const e of sim.fx) {
-        if (e.kind !== "burst" || seen.has(e)) continue;
-        seen.add(e);
-        if (now - e.realT < 350) spawn(e.miner, e.secret, now);
+      for (const raw of sim.fx) {
+        if (raw.kind !== "burst" || seen.has(raw)) continue;
+        seen.add(raw);
+        const e = raw as BurstFx;
+        if (now - e.realT < 350) spawn(e.miner, e.secret, now, e.tone);
       }
 
       if (particles.length === 0) {

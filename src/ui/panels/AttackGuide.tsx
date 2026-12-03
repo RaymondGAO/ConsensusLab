@@ -153,7 +153,7 @@ function stepOf(st: AttackStatus): number {
   }
 }
 
-function Step(props: {
+export function Step(props: {
   n: number;
   current: number;
   title: string;

@@ -132,6 +132,104 @@ export function narrate(e: LogEvent, ctx: NarrateContext): StoryLine | null {
       return line("✓", `Restored block ${h} to its original transactions. Hash verification passes again.`, "good");
     }
     default:
+      return e.type.startsWith("pos.") || e.type.startsWith("net.") || e.type.startsWith("scenario.")
+        ? narratePos(e, d, ctx, line)
+        : null;
+  }
+}
+
+const val = (id: unknown) => `Validator ${String(id)}`;
+
+/** Proof-of-Stake and network events (PoS lab). */
+function narratePos(
+  e: LogEvent,
+  d: Record<string, unknown>,
+  ctx: NarrateContext,
+  line: (icon: string, text: string, tone?: Tone) => StoryLine,
+): StoryLine | null {
+  switch (e.type) {
+    case "pos.block-proposed":
+      if (d.malicious) {
+        return line("🛑", `${val(d.proposer)} sent a forged block for slot ${d.slot}. Its hash doesn't match, so everyone rejects it.`, "bad");
+      }
+      return line("📦", `Slot ${d.slot}: the stake lottery picked ${val(d.proposer)}, who proposed block #${d.height}.`);
+    case "pos.slot-missed":
+      if (d.reason === "no-active-validators") return line("⏸", `Slot ${d.slot} is empty: no validator has stake left.`, "warn");
+      return line("⏸", `Slot ${d.slot} is empty: ${val(d.proposer)} was picked but is offline.`, "warn");
+    case "pos.checkpoint-justified":
+      if (d.node !== ctx.viewNode) return null;
+      return line(
+        "☑",
+        `Epoch ${d.epoch} checkpoint (block #${d.height}) is JUSTIFIED: validators holding ${pct(d.votedStake, d.totalStake)} of the stake voted for it (2/3 needed).`,
+        "good",
+      );
+    case "pos.checkpoint-finalized":
+      if (d.node !== ctx.viewNode) return null;
+      return line(
+        "🔒",
+        `Epoch ${d.epoch} checkpoint (block #${d.height}) is FINALIZED: the next epoch was justified on top of it. It and every block before it can never be reversed.`,
+        "good",
+      );
+    case "pos.fork-observed":
+      if (d.node !== ctx.viewNode) return null;
+      return line("🍴", `Two different blocks #${d.height} exist: the chain has forked. Votes decide which branch wins.`);
+    case "pos.reorg": {
+      if (d.node !== ctx.viewNode) return null;
+      const depth = Number(d.depth ?? 0);
+      return line(
+        "🔀",
+        `The network switched to the branch with more stake behind it. ${depth} block${depth === 1 ? " was" : "s were"} dropped.`,
+        depth >= 2 ? "bad" : "info",
+      );
+    }
+    case "pos.equivocation-attempt":
+      return line(
+        "◆",
+        `${val(d.validator)} signed two votes for two DIFFERENT checkpoints in epoch ${d.epoch}, like signing two contradicting contracts.`,
+        "attack",
+      );
+    case "pos.equivocation-proposal":
+      return line("◆", `${val(d.proposer)} proposed two different blocks for the same slot ${d.slot}.`, "attack");
+    case "pos.slashed":
+      return line(
+        "🔥",
+        `${val(d.validator)} was caught (${d.reason === "double-proposal" ? "two blocks in one slot" : "two votes in one epoch"}) and SLASHED: ${d.burned} staked coins burned and it is removed from the validator set.`,
+        "bad",
+      );
+    case "pos.equivocation-unpunished":
+      return line(
+        "⚠️",
+        `${val(d.validator)} backed two conflicting ${d.reason === "double-proposal" ? "blocks" : "checkpoints"}${d.epoch !== undefined ? ` in epoch ${d.epoch}` : ""}. Slashing is off, so it lost nothing.`,
+        "warn",
+      );
+    case "pos.block-rejected":
+      return null;
+    case "scenario.slashing":
+      return d.enabled
+        ? line("⚖️", "Slashing is ON: a validator caught double-voting loses half its stake.")
+        : line("⚖️", "Slashing is OFF: double-voting now costs nothing.", "warn");
+    case "scenario.nothing-at-stake":
+      return d.enabled
+        ? line("🎲", "Nothing-at-stake behaviour is ON: with no penalty, validators vote for every competing branch just in case.", "warn")
+        : line("🎲", "Nothing-at-stake behaviour is OFF: each validator votes for one branch only.");
+    case "net.partition": {
+      const groups = (d.groups as number[][] | undefined) ?? [];
+      const text = groups.map((g) => g.map((id) => `V${id}`).join("+")).join(" | ");
+      return line("✂️", `The network split into two groups (${text}) that can't hear each other. Each group keeps building its own branch.`, "warn");
+    }
+    case "net.heal":
+      return line("🔗", "The network reconnected. Everyone sees both branches and must agree on one.");
+    case "net.node-crash":
+      return line("⏻", `${val(d.node)} went offline.`, "warn");
+    case "net.node-recover":
+      return line("⏻", `${val(d.node)} is back online.`);
+    default:
       return null;
   }
+}
+
+function pct(part: unknown, total: unknown): string {
+  const t = Number(total);
+  if (!t) return "0%";
+  return `${Math.round((Number(part) / t) * 100)}%`;
 }

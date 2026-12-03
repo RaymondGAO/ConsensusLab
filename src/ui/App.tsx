@@ -16,6 +16,8 @@ const loadEval = () => import("./EvalLab");
 const EvalLab = lazy(() => loadEval().then(m => ({ default: m.EvalLab })));
 const loadPow = () => import("./PowLab");
 const PowLab = lazy(() => loadPow().then(m => ({ default: m.PowLab })));
+const loadPos = () => import("./PosLab");
+const PosLab = lazy(() => loadPos().then(m => ({ default: m.PosLab })));
 
 type ThemeName = "light" | "dark";
 
@@ -102,9 +104,9 @@ export default function App() {
   }, [gateOpen, route]);
 
   // Prevent accidental Space page-scrolling across Portal, Eval, and preview routes
-  // (PoW Lab handles Space directly as its Play/Pause shortcut).
+  // (PoW and PoS labs handle Space directly as their Play/Pause shortcut).
   useEffect(() => {
-    if (route === "pow") return;
+    if (route === "pow" || route === "pos") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement | null;
@@ -160,7 +162,7 @@ export default function App() {
     cancelAnimationFrame(routeRaf.current ?? 0);
     if (next === route) { setTransitioning(false); return; }
     setTransitioning(true);
-    const loaded = next === "pow" ? loadPow() : next === "eval" ? loadEval() : Promise.resolve();
+    const loaded = next === "pow" ? loadPow() : next === "pos" ? loadPos() : next === "eval" ? loadEval() : Promise.resolve();
     routeTimer.current = window.setTimeout(() => {
       void loaded.then(() => {
         if (id !== navigationId.current) return;
@@ -205,10 +207,13 @@ export default function App() {
           {visited.includes("pow") && <div hidden={route !== "pow"}>
             <PowLab active={route === "pow"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
           </div>}
+          {visited.includes("pos") && <div hidden={route !== "pos"}>
+            <PosLab active={route === "pos"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
+          </div>}
           {visited.includes("eval") && <div hidden={route !== "eval"}>
             <EvalLab active={route === "eval"} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate} />
           </div>}
-          {(route === "pos" || route === "pbft") && <PlaceholderLab
+          {route === "pbft" && <PlaceholderLab
             moduleId={route} theme={theme} onToggleTheme={toggleTheme} onNavigate={navigate}
           />}
         </Suspense>
