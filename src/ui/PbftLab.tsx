@@ -36,14 +36,14 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "Welcome",
     title: "PBFT Lab",
     accent: "cyan",
-    body: "A known committee of N replicas agrees in three phases (PRE-PREPARE, PREPARE, COMMIT). Once 2f + 1 replicas commit, the block is final immediately with zero forks.",
+    body: "A known committee of N replicas tolerates up to f faulty nodes (N ≥ 3f + 1). Each block passes three phases — Pre-Prepare, Prepare, and Commit — and becomes final immediately once 2f + 1 replicas commit, with zero forks.",
   },
   {
     id: "controls",
     target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step through rounds. Adjust playback speed, change committee size, or toggle Background Trading.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step through rounds. Adjust playback speed, change committee size, or toggle Background Trading (auto-generated transfers between users).",
   },
   {
     id: "chain",
@@ -51,7 +51,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "02 · Replicas & Messages",
     title: "All-to-All Message Flow",
     accent: "cyan",
-    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to pin and inspect its SHA-256 hash (on-chain data is immutable).",
+    body: "Because all-to-all voting creates O(N²) messages, one watched replica is highlighted in dashed cyan so its incoming votes stay clear while other traffic stays faint. Cyan = leader proposal, ink = Prepare, green = Commit, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to pin and inspect its SHA-256 hash (on-chain data is immutable).",
   },
   {
     id: "scenarios",
@@ -66,7 +66,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-replicas",
     section: "04 · Replicas",
     title: "Committee & Quorum Meters",
-    body: "Shows each replica's role, phase, and committed count. Click any honest card to watch it, and track PREPARE and COMMIT votes against the 2f + 1 quorum line.",
+    body: "Shows each replica's role, phase, and committed count. Click any honest card to watch it, and track Prepare and Commit votes against the 2f + 1 quorum line.",
   },
   {
     id: "rounds",
@@ -81,7 +81,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs proposals, commits, view changes, and faults in plain English. Expand Developer View below for raw message counters.",
+    body: "Records proposals, commits, view changes, and faults as a live timeline. Expand Developer View below for raw message counters.",
   },
   {
     id: "ready",

@@ -38,7 +38,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step block by block. Adjust mining speed, toggle background trading, or set Miner 3's hashpower share.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step block by block. Adjust mining speed, toggle Background Trading (auto-generated transfers between users), or set Miner 3's hashpower share.",
   },
   {
     id: "chain",
@@ -74,7 +74,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs every block, fork, reorg, and reversal in plain English. Expand Developer View below for raw counters and JSON.",
+    body: "Records every block, fork, reorg, and reversal as a live timeline. Expand Developer View below for raw counters and JSON.",
   },
   {
     id: "ready",
@@ -269,7 +269,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
   const placement = useMemo(() => {
     const estH = cardH;
     if (!docRect) {
-      const cardW = Math.min(540, vp.w - 32);
+      const cardW = Math.min(580, vp.w - 32);
       const cardLeft = Math.max(16, (vp.w - cardW) / 2);
       const cardTop = vp.scrollY + Math.max(24, (vp.h - estH) / 2);
       return {
@@ -289,7 +289,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const cy = docRect.top + docRect.height / 2;
 
     if (docRect.height > vp.h * 0.45 && spaceRight >= 310) {
-      const cardW = Math.min(440, spaceRight - GAP - 18);
+      const cardW = Math.min(460, spaceRight - GAP - 18);
       const cardLeft = docRect.left + docRect.width + GAP;
       const cardTop = Math.max(16, Math.min(docSize.h - estH - 16, cy - estH / 2));
       const ly = Math.max(
@@ -308,7 +308,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     }
 
     if (docRect.height > vp.h * 0.45 && spaceLeft >= 310) {
-      const cardW = Math.min(440, spaceLeft - GAP - 18);
+      const cardW = Math.min(460, spaceLeft - GAP - 18);
       const cardLeft = Math.max(16, docRect.left - cardW - GAP);
       const cardTop = Math.max(16, Math.min(docSize.h - estH - 16, cy - estH / 2));
       const ly = Math.max(
@@ -329,7 +329,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     // Smart docked mode: when a full-width target + card exceed one viewport height,
     // float the card neatly at bottom-right so both the target and card stay visible together.
     if (docRect.height + GAP + estH > vp.h - 32) {
-      const cardW = Math.min(440, vp.w - 32);
+      const cardW = Math.min(460, vp.w - 32);
       const cardLeft = Math.max(16, vp.w - cardW - 24);
       const cardTop = Math.max(
         16,
@@ -346,7 +346,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
       };
     }
 
-    const cardW = Math.min(460, vp.w - 32);
+    const cardW = Math.min(520, vp.w - 32);
     const spaceBelowDoc = docSize.h - (docRect.top + docRect.height);
     const placeBelow = spaceBelowDoc >= estH + GAP + 16 || docRect.top < estH + GAP + 16;
 

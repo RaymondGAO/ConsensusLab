@@ -46,7 +46,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step slot by slot. Adjust slot speed, toggle Slashing penalties, or switch Background Trading.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step slot by slot. Adjust slot speed, toggle Slashing penalties, or switch Background Trading (auto-generated transfers between users).",
   },
   {
     id: "chain",
@@ -54,7 +54,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "02 · Chain",
     title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The first block (⚑) becomes Justified at 2/3 stake, then Finalized once the next epoch is also justified. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
@@ -84,7 +84,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs proposals, checkpoints, splits, and slashings in plain English. Expand Developer View below for raw metrics.",
+    body: "Records proposals, checkpoints, splits, and slashings as a live timeline. Expand Developer View below for raw metrics.",
   },
   {
     id: "ready",
@@ -94,7 +94,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     body: "Simulation starts paused. Quick sequence:",
     checklist: [
       "Click ▶ Play in 01 Controls.",
-      "Wait until Epoch 1 is marked FINAL.",
+      "Wait until Epoch 1 is Finalized.",
       "In 03 Scenarios, click ◆ Double-vote and watch Validator 3's stake burn.",
     ],
   },

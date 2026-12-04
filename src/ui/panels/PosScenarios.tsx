@@ -55,7 +55,7 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
             <>
               Press Play.
               <br />
-              Wait until an epoch is marked FINAL.
+              Wait until an epoch is Finalized.
             </>
           ) : (
             <>

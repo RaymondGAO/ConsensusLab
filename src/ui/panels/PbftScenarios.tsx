@@ -54,7 +54,7 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: () => void }) {
   const run = sim.leaderFault;
   const blocks = sim.blocks;
-  const step = blocks < 2 && !run ? 1 : !run ? 2 : 3;
+  const step = blocks < 2 && !run ? 1 : !run ? 2 : run.recoveredAt !== null ? 4 : 3;
   const leader = sim.engine.primaryOf(sim.engine.currentView());
 
   const fault = (kind: LeaderFault) => {
