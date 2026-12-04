@@ -38,7 +38,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step block by block. Adjust mining speed, toggle Background Trading (auto-generated transfers between users), or set Miner 3's hashpower share.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step block by block. Adjust mining speed, toggle Background Trading, or set Miner 3's hashpower share.",
   },
   {
     id: "chain",

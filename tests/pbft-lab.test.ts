@@ -43,6 +43,26 @@ describe("PBFT lab — scenario A: bad leader → view change", () => {
     assert.equal(sim.engine.faultyCount(), 0);
     assert.equal(sim.leaderFault, null);
   });
+
+  it("allows consecutively faulting the new leader after each view change (R0 → R1 → R2)", () => {
+    const sim = new PbftSimController(makePbftConfig(4, true));
+    play(sim, 3000);
+
+    sim.faultLeader("crash");
+    assert.equal(sim.leaderFault?.replica, 0);
+    play(sim, 8000);
+    assert.equal(sim.leaderFault?.newLeader, 1);
+    assert.equal(sim.engine.currentView(), 1);
+
+    // Fault the new leader R1: R0 recovers cleanly into view 1 and the committee rotates to R2.
+    sim.faultLeader("lie");
+    assert.equal(sim.leaderFault?.replica, 1, "must target new leader R1, not previously crashed R0");
+    assert.equal(sim.leaderFault?.view, 1);
+    play(sim, 8000);
+    assert.equal(sim.leaderFault?.newLeader, 2);
+    assert.equal(sim.engine.currentView(), 2);
+    assert.equal(sim.engine.hasSafetyViolation(), false);
+  });
 });
 
 describe("PBFT lab — scenario B: the N ≥ 3f + 1 boundary", () => {

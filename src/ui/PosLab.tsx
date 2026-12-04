@@ -46,7 +46,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step slot by slot. Adjust slot speed, toggle Slashing penalties, or switch Background Trading (auto-generated transfers between users).",
+    body: "Use ▶ Play (or Space) and ▸| Next to step slot by slot. Adjust slot speed, toggle Slashing penalties, or switch Background Trading.",
   },
   {
     id: "chain",
@@ -318,7 +318,13 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                   refresh();
                 }}
               />
-              <TermToggle label="Background Trading" checked={txOn} onChange={setTx} />
+              <TermToggle
+                label="Background Trading"
+                labelHint="Auto-generated transfers between users"
+                labelTipAlign="right"
+                checked={txOn}
+                onChange={setTx}
+              />
             </div>
           </div>
         </section>

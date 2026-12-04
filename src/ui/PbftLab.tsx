@@ -43,7 +43,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next to step through rounds. Adjust playback speed, change committee size, or toggle Background Trading (auto-generated transfers between users).",
+    body: "Use ▶ Play (or Space) and ▸| Next to step through rounds. Adjust playback speed, change committee size, or toggle Background Trading.",
   },
   {
     id: "chain",
@@ -321,7 +321,13 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 value={replicas}
                 onChange={(v) => setReplicas(v as 4 | 7)}
               />
-              <TermToggle label="Background Trading" checked={txOn} onChange={setTx} />
+              <TermToggle
+                label="Background Trading"
+                labelHint="Auto-generated transfers between users"
+                labelTipAlign="right"
+                checked={txOn}
+                onChange={setTx}
+              />
             </div>
           </div>
         </section>

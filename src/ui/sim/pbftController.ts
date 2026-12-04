@@ -238,9 +238,9 @@ export class PbftSimController extends SimLoop {
 
   /** Scenario A: the current leader misbehaves in the chosen way. */
   faultLeader(kind: LeaderFault): void {
-    this.restoreAll(false);
     const view = this.engine.currentView();
     const replica = this.engine.primaryOf(view);
+    this.restoreAll(false);
     this.engine.setStrategy(replica, kind);
     this.faulty = this.engine.faultyCount();
     this.faultyAt = this.simNow;
