@@ -54,7 +54,9 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: () => void }) {
   const run = sim.leaderFault;
   const blocks = sim.blocks;
-  const step = blocks < 2 && !run ? 1 : !run ? 2 : run.recoveredAt !== null ? 4 : 3;
+  const faultyCount = sim.engine.faultyCount();
+  const over = faultyCount > sim.f;
+  const step = blocks < 2 && !run ? 1 : !run ? 2 : run.recoveredAt !== null && !over ? 4 : 3;
   const leader = sim.engine.primaryOf(sim.engine.currentView());
 
   const fault = (kind: LeaderFault) => {
@@ -92,8 +94,8 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
                 variant={f.kind === "lie" || f.kind === "equivocate" ? "danger" : "default"}
                 tipAlign={f.tipAlign}
                 onClick={() => fault(f.kind)}
-                disabled={step < 2}
-                title={f.title}
+                disabled={step < 2 || over}
+                title={over ? "Quorum lost — use Restore first" : f.title}
               >
                 {f.label}
               </TermButton>
@@ -118,6 +120,16 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
               <br />
               This is a view change.
             </>
+          ) : over ? (
+            <div className="step-callout tone-red">
+              <div>
+                Safe Stall · <span className="callout-num">{faultyCount}</span> faulty (&gt; f = {sim.f})
+              </div>
+              <div>
+                Only {sim.n - faultyCount} honest replicas ({sim.quorum} needed) · Safety held.
+              </div>
+              <div>Use ↺ Restore to resume consensus.</div>
+            </div>
           ) : run.recoveredAt === null ? (
             <div className="step-callout tone-cyan">
               <div>
@@ -167,6 +179,8 @@ function TraitorsScenario({ sim, refresh }: { sim: PbftSimController; refresh: (
         <Step n={1} current={step} title="Add traitors" action={null}>
           <TermSelect
             label="Faulty replicas"
+            labelHint="Byzantine traitors sending forged votes"
+            labelTipAlign="left"
             options={meter}
             value={k}
             onChange={(v) => {

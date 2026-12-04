@@ -64,6 +64,19 @@
 .pos-val-grid li.slashed {
   background: var(--red-soft);
 }
+.pos-split-meta {
+  color: var(--red);
+  font-weight: 600;
+}
+.pos-val-grid .tag.split-a {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.pos-val-grid .tag.split-b {
+  border-color: var(--ink-2);
+  color: var(--ink-2);
+  border-style: dashed;
+}
 .pos-stake-bar {
   position: relative;
   height: 10px;
@@ -174,10 +187,13 @@
   border: 1.5px dashed var(--ink-2);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .pos-val-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+@media (max-width: 720px) {
   .pos-vote-meter {
     grid-template-columns: minmax(0, 1fr) 56px;
   }

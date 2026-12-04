@@ -62,7 +62,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "03 · Scenarios",
     title: "Slashing & Nothing-at-Stake",
     accent: "red",
-    body: "A: Validator 3 double-votes and loses half its stake. B: turn off penalties and split the network to see Safe Stall below 2/3 stake and free double-voting.",
+    body: "A: Validator 3 double-votes and loses half its stake immediately. B: turn off penalties and partition the network into 60% vs 40% — neither side reaches 2/3 (Safe Stall), and after reconnecting, rational validators vote on both forks for free (Nothing-at-Stake), showing why slashing is essential.",
   },
   {
     id: "validators",

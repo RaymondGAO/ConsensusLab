@@ -506,6 +506,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: var(--text-body);
   font-weight: 600;
   white-space: nowrap;
@@ -513,6 +514,7 @@
   text-overflow: ellipsis;
 }
 .wallets .tag {
+  flex-shrink: 0;
   font-style: normal;
   font-size: var(--text-meta);
   font-weight: 600;

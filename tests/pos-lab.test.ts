@@ -72,6 +72,34 @@ describe("PoS lab — scenario B: nothing-at-stake → finality stall", () => {
     assert.equal(sim.engine.isNothingAtStake, false);
   });
 
+  it("does not retroactively slash honest validators when re-enabling slashing mid-epoch after a split", () => {
+    const sim = new PosSimController(makePosConfig(true));
+    play(sim, 6000);
+    sim.allowNothingAtStake();
+    sim.splitNetwork();
+    // Advance right past heal so multi-branch no-penalty votes happen in the current epoch
+    play(sim, SPLIT_SLOTS * sim.slotMs + 1200);
+    assert.equal(sim.isSplit, false);
+    assert.ok(sim.unpunished > 0, "free double votes should be observed during no-penalty heal");
+
+    // Immediately re-enable slashing mid-epoch and advance several epochs
+    sim.restoreSlashing();
+    play(sim, 8000);
+    const slashedHonest = sim.engine.validators().filter((v) => v.slashed);
+    assert.equal(slashedHonest.length, 0, "honest validators must not be retroactively slashed");
+
+    // Explicit malicious double-vote must still slash Validator 3 immediately
+    assert.equal(sim.doubleVote(3), true);
+    play(sim, 2000);
+    const v3 = sim.engine.validators().find((v) => v.id === 3)!;
+    assert.equal(v3.slashed, true, "explicit double-vote must still be slashed after restoring slashing");
+    assert.equal(
+      sim.engine.validators().filter((v) => v.slashed).length,
+      1,
+      "only the explicitly equivocating validator should be slashed",
+    );
+  });
+
   it("reset clears scenario state and restarts from genesis", () => {
     const sim = new PosSimController(makePosConfig(true));
     play(sim, 4000);

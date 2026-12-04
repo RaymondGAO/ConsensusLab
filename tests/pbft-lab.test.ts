@@ -44,24 +44,43 @@ describe("PBFT lab — scenario A: bad leader → view change", () => {
     assert.equal(sim.leaderFault, null);
   });
 
-  it("allows consecutively faulting the new leader after each view change (R0 → R1 → R2)", () => {
-    const sim = new PbftSimController(makePbftConfig(4, true));
-    play(sim, 3000);
+  it("accumulates consecutive leader faults: N=7 survives 2 (R0→R1→R2) and N=4 stalls safely at 2", () => {
+    // N=7 (f=2): crashing R0 and then faulting R1 keeps both faulty (2 <= f) and still rotates to R2.
+    const sim7 = new PbftSimController(makePbftConfig(7, true));
+    play(sim7, 3000);
+    sim7.faultLeader("crash");
+    assert.equal(sim7.leaderFault?.replica, 0);
+    play(sim7, 8000);
+    assert.equal(sim7.leaderFault?.newLeader, 1);
+    assert.equal(sim7.engine.currentView(), 1);
+    assert.equal(sim7.engine.faultyCount(), 1);
 
-    sim.faultLeader("crash");
-    assert.equal(sim.leaderFault?.replica, 0);
-    play(sim, 8000);
-    assert.equal(sim.leaderFault?.newLeader, 1);
-    assert.equal(sim.engine.currentView(), 1);
+    sim7.faultLeader("lie");
+    assert.equal(sim7.leaderFault?.replica, 1, "must target new leader R1");
+    assert.equal(sim7.engine.faultyCount(), 2, "R0 stays faulted while R1 is also faulted");
+    play(sim7, 8000);
+    assert.equal(sim7.leaderFault?.newLeader, 2);
+    assert.equal(sim7.engine.currentView(), 2);
+    assert.equal(sim7.engine.hasSafetyViolation(), false);
 
-    // Fault the new leader R1: R0 recovers cleanly into view 1 and the committee rotates to R2.
-    sim.faultLeader("lie");
-    assert.equal(sim.leaderFault?.replica, 1, "must target new leader R1, not previously crashed R0");
-    assert.equal(sim.leaderFault?.view, 1);
-    play(sim, 8000);
-    assert.equal(sim.leaderFault?.newLeader, 2);
-    assert.equal(sim.engine.currentView(), 2);
-    assert.equal(sim.engine.hasSafetyViolation(), false);
+    // N=4 (f=1): crashing R0 rotates to R1; faulting R1 too hits 2 > f -> Safe Stall until restoreAll().
+    const sim4 = new PbftSimController(makePbftConfig(4, true));
+    play(sim4, 3000);
+    sim4.faultLeader("crash");
+    play(sim4, 8000);
+    assert.equal(sim4.leaderFault?.newLeader, 1);
+    sim4.faultLeader("lie");
+    assert.equal(sim4.leaderFault?.replica, 1);
+    assert.equal(sim4.engine.faultyCount(), 2);
+    play(sim4, 1500);
+    const settled = sim4.blocks;
+    play(sim4, 8000);
+    assert.equal(sim4.blocks, settled, "N=4 with 2 faulty leaders must stall safely");
+    assert.equal(sim4.engine.hasSafetyViolation(), false);
+
+    sim4.restoreAll();
+    play(sim4, 10000);
+    assert.ok(sim4.blocks > settled, "restoreAll resumes consensus");
   });
 });
 
