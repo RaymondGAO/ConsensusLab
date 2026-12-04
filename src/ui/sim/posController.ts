@@ -9,10 +9,9 @@
  * same fact once per receiving node) and short-lived canvas effects.
  */
 import { PosEngine, type PosConfig } from "../../engine/protocols/pos";
-import type { BlockTamperReport, LogEvent } from "../../engine/kernel/types";
+import type { LogEvent } from "../../engine/kernel/types";
 import { narrate } from "../narrate";
 import { SimLoop } from "./loop";
-import { TamperStore } from "./tamper";
 
 export type PosFx =
   | { kind: "proposed"; blockId: string; proposer: number; realT: number }
@@ -74,8 +73,6 @@ export class PosSimController extends SimLoop {
   finalizedAtSplit: number | null = null;
   /** Whether a split has happened and healed in this run. */
   healedOnce = false;
-  /** Non-destructive block tamper inspection overlay. */
-  readonly tamper = new TamperStore();
 
   private unsub: (() => void) | null = null;
   private seenOnce = new Set<string>();
@@ -112,31 +109,9 @@ export class PosSimController extends SimLoop {
     this.finalizedAtSplit = null;
     this.healedOnce = false;
     this.doubleVote_ = null;
-    this.tamper.clear();
     this.seenOnce = new Set();
     this.attach();
     this.primeSlots(3);
-  }
-
-  // -------------------------------------------------------------- tamper
-
-  applyTamper(blockId: string, txIndex: number, amount: number): BlockTamperReport | null {
-    const block = this.engine.allBlocks().find((b) => b.id === blockId);
-    if (!block) return null;
-    this.running = false;
-    const report = this.tamper.apply(this.engine, block, txIndex, amount);
-    this.revision++;
-    return report;
-  }
-
-  restoreBlock(blockId: string): void {
-    this.tamper.restoreBlock(this.engine, blockId);
-    this.revision++;
-  }
-
-  restoreAllTampers(): void {
-    this.tamper.restoreAll(this.engine);
-    this.revision++;
   }
 
   // ------------------------------------------------------------- controls
@@ -160,7 +135,6 @@ export class PosSimController extends SimLoop {
     }
     this.engine.run(target);
     this.simNow = target;
-    this.tamper.refresh(this.engine);
     this.fx = this.fx.filter((f) => performance.now() - f.realT < FX_TTL_MS);
   }
 

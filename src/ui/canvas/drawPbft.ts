@@ -9,7 +9,7 @@
  *
  * Without WebGL the same scene is painted in 2D. Palette follows PoW/PoS:
  * ink for structure, subtle Cyan-Teal for PBFT watched/proposal focus,
- * green for COMMIT / finality / reached quorum, red for faulty or tampered state.
+ * green for COMMIT / finality / reached quorum, red for faulty state.
  *
  * Teaching focus: the page "watches" one replica. The leader's proposals and
  * the votes arriving at the watched replica fly at full strength; the rest of
@@ -147,9 +147,6 @@ function drawRing(
   fg.textBaseline = "middle";
   fg.fillStyle = theme.cyan;
   fg.fillText(`■ Watching R${frame.viewNode}`, 12, 18);
-  fg.font = `500 13px ${MONO}`;
-  fg.fillStyle = theme.ink2;
-  fg.fillText("click to switch", 12, 36);
 
   // Full mesh: every pair of replicas has a link.
   bg.strokeStyle = theme.ink3;
@@ -504,10 +501,6 @@ function drawChainStrip(
   fg.font = `600 13.5px ${MONO}`;
   fg.fillStyle = theme.ink;
   fg.fillText("■ Committed chain", 12, PBFT_CHAIN_TOP + 16);
-  fg.font = `500 13px ${MONO}`;
-  fg.fillStyle = theme.ink2;
-  fg.textAlign = "right";
-  fg.fillText(W > 560 ? "final the moment it is written · no forks" : "final at once", W - PAD_X, PBFT_CHAIN_TOP + 16);
 
   const cols = pbftVisibleCols(W) + 2;
   const first = cam.first;
@@ -548,7 +541,6 @@ function drawChainStrip(
   for (const { idx, block: b } of visibleEntries) {
     const cx = colX(idx);
     const age = now - (anim.bornAt.get(b.id) ?? now);
-    const tamper: "none" | "tampered" | "broken" = frame.tamperState[b.id] ?? "none";
     const sb: SceneBlock = {
       id: b.id,
       x: cx,
@@ -557,7 +549,7 @@ function drawChainStrip(
       h: PBFT_CARD.h,
       kind: b.parent === null ? "genesis" : "main",
       final: true,
-      tamper,
+      tamper: "none",
       payment: false,
       secretTx: false,
       selected: b.id === opts.hoverId,
@@ -592,17 +584,6 @@ function drawChainStrip(
       fg.fillText(`#${String(b.height).padStart(3, "0")}`, x + 8, y + 36);
       fg.font = `400 13px ${MONO}`;
       fg.fillText(b.id.slice(0, 7), x + 8, y + 55);
-      if (tamper !== "none") {
-        const chip = tamper === "tampered" ? "TAMPERED" : "BROKEN";
-        fg.font = `600 12.5px ${MONO}`;
-        const cw = fg.measureText(chip).width + 8;
-        const chy = y + PBFT_CARD.h + 4;
-        fg.fillStyle = theme.red;
-        fg.fillRect(cx - cw / 2, chy, cw, 16);
-        fg.fillStyle = "#ffffff";
-        fg.textAlign = "center";
-        fg.fillText(chip, cx, chy + 8.5);
-      }
     }
     fg.restore();
   }

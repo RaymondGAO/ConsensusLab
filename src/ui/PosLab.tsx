@@ -54,7 +54,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "02 · Chain",
     title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to inspect or tamper, and swipe or drag to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
@@ -84,7 +84,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs proposals, checkpoints, splits, tamper checks, and slashings in plain English. Expand Developer View below for raw metrics.",
+    body: "Logs proposals, checkpoints, splits, and slashings in plain English. Expand Developer View below for raw metrics.",
   },
   {
     id: "ready",
@@ -332,7 +332,7 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               meta={`${sim.engine.slotsPerEpoch} slots / epoch · 4 validators${sim.isSplit ? " · Network split" : ""}`}
               metaAlign="left"
             />
-            <PosChainCanvas sim={sim} active={active} onMutate={refresh} getValidatorRectRef={getValidatorRectRef} />
+            <PosChainCanvas sim={sim} active={active} getValidatorRectRef={getValidatorRectRef} />
           </section>
           <section className="panel col-side guide" aria-labelledby="pos-guide-title" data-tour="pos-scenarios">
             <SectionHead
@@ -404,9 +404,9 @@ function PosLegend({ scenario }: { scenario: ScenarioId }) {
         <span className="sw hollow" /> Missed slot
       </li>
       <li className="red">
-        <span className="sw dashed-red" /> Slashed / Tampered
+        <span className="sw dashed-red" /> Slashed proposer
       </li>
-      <li className="muted">Click any block to inspect or tamper</li>
+      <li className="muted">Click any block to inspect</li>
     </ul>
   );
 }

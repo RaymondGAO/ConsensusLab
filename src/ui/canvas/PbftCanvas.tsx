@@ -3,11 +3,11 @@
  * a ring of replicas with flying message squares, a phase ladder for the
  * watched replica, and a pannable committed-chain strip below.
  * Click an honest replica to watch it, drag or scroll the chain strip to
- * browse history, click any committed block to inspect or tamper.
+ * browse history, click any committed block to inspect.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TamperBlockFooter, TamperHashRows, type TamperCardActions } from "../components/TamperPanel";
-import { TermButton } from "../components/Term";
+import { shortHash } from "../colors";
+import { TermButton, TermTip } from "../components/Term";
 import type { PbftSimController } from "../sim/pbftController";
 import {
   drawPbft,
@@ -66,7 +66,7 @@ export function PbftCanvas({
   const frameOf = (): PbftFrame => {
     const cached = frameRef.current;
     if (cached && cached.rev === sim.revision && cached.gen === sim.generation) return cached.frame;
-    const frame = buildPbftFrame(sim.engine, sim.viewNode(), sim.tamper);
+    const frame = buildPbftFrame(sim.engine, sim.viewNode());
     frameRef.current = { rev: sim.revision, gen: sim.generation, frame };
     return frame;
   };
@@ -266,26 +266,6 @@ export function PbftCanvas({
   const frame = frameOf();
   const shownBlock = shown ? (frame.chain.find((b) => b.id === shown.id) ?? null) : null;
   const canPan = maxPbftPanOffset(frame, widthRef.current) > 0;
-  const tamperActions: TamperCardActions = {
-    pauseForEdit: () => {
-      if (sim.running) {
-        sim.running = false;
-        onMutate();
-      }
-    },
-    applyTamper: (blockId, txIndex, amount) => {
-      sim.applyTamper(blockId, txIndex, amount);
-      onMutate();
-    },
-    restoreBlock: (blockId) => {
-      sim.restoreBlock(blockId);
-      onMutate();
-    },
-    restoreAllTampers: () => {
-      sim.restoreAllTampers();
-      onMutate();
-    },
-  };
 
   return (
     <div className="canvas-scroll">
@@ -296,7 +276,7 @@ export function PbftCanvas({
           ref={canvasRef}
           className="layer top pbft-canvas"
           role="img"
-          aria-label={`PBFT: ${frame.n} replicas, leader replica ${frame.primary}, watching replica ${frame.viewNode}, view ${frame.view}, ${frame.chain.length - 1} blocks final. Click an honest replica to watch, drag or scroll the chain strip to browse history, click any block to inspect or tamper.`}
+          aria-label={`PBFT: ${frame.n} replicas, leader replica ${frame.primary}, watching replica ${frame.viewNode}, view ${frame.view}, ${frame.chain.length - 1} blocks final. Click an honest replica to watch, drag or scroll the chain strip to browse history, click any block to inspect.`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(e) => endDrag(e, e.button === 0)}
@@ -313,20 +293,6 @@ export function PbftCanvas({
             touchAction: "pan-y",
           }}
         />
-        {sim.tamper.hasTampers && (
-          <div className="pbft-tamper-bar">
-            <TermButton
-              variant="danger"
-              className="canvas-latest-btn"
-              onClick={() => {
-                sim.restoreAllTampers();
-                onMutate();
-              }}
-            >
-              ✕ Tampered · ↺ Restore
-            </TermButton>
-          </div>
-        )}
         {offset > 0 && (
           <div className="pbft-latest-wrap">
             <TermButton className="canvas-latest-btn" onClick={() => setOffset(0)}>
@@ -343,7 +309,6 @@ export function PbftCanvas({
             x={shown.x}
             y={shown.y}
             width={widthRef.current}
-            actions={tamperActions}
             onClose={() => setPinned(null)}
           />
         )}
@@ -360,7 +325,6 @@ function PbftBlockCard({
   x,
   y,
   width,
-  actions,
   onClose,
 }: {
   block: PbftFrame["chain"][number];
@@ -370,11 +334,10 @@ function PbftBlockCard({
   x: number;
   y: number;
   width: number;
-  actions: TamperCardActions;
   onClose: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [cardH, setCardH] = useState(260);
+  const [cardH, setCardH] = useState(240);
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -395,24 +358,19 @@ function PbftBlockCard({
   const left = Math.max(8, Math.min(width - cardW - 8, preferred));
   const top = Math.max(8, Math.min(PBFT_H - cardH - 8, y - cardH + 68));
 
-  const tamperReport = sim.tamper.reportOf(block.id);
-  const brokenAncestor = sim.tamper.brokenOf(block.id);
   const valid = sim.engine.verifyBlock(block);
-  const isTampered = tamperReport !== null;
-  const isBroken = !isTampered && brokenAncestor !== null;
+  const root = typeof block.extra.merkleRoot === "string" ? block.extra.merkleRoot : undefined;
 
   return (
     <div
       ref={cardRef}
-      className={`block-card pos-block-card ${pinned ? "pinned" : ""} ${isTampered ? "is-tampered" : isBroken ? "is-broken" : ""}`.trim()}
+      className={`block-card pos-block-card ${pinned ? "pinned" : ""}`.trim()}
       style={{ left, top, width: cardW }}
     >
       <div className="block-card-head">
         <span>#{String(block.height).padStart(3, "0")}</span>
         {block.parent && <span className="chip">Leader R{Number(block.extra.primaryId ?? 0)}</span>}
         <span className="chip">{block.parent ? "Final" : "Genesis"}</span>
-        {isTampered && <span className="chip bad-chip">✕ Tampered</span>}
-        {isBroken && <span className="chip bad-chip">⊘ Broken</span>}
         {pinned && (
           <button type="button" className="link" onClick={onClose} aria-label="Close block details">
             ✕
@@ -433,18 +391,51 @@ function PbftBlockCard({
             </dd>
           </>
         )}
-        <TamperHashRows block={block} tamperReport={tamperReport} brokenAncestor={brokenAncestor} />
+        <dt>Hash</dt>
+        <dd>{block.parent === null ? block.id : shortHash(block.id, 10, 6)}</dd>
+        <dt>Parent</dt>
+        <dd>{block.parent ? shortHash(block.parent, 10, 6) : "—"}</dd>
+        {root && (
+          <>
+            <dt>Merkle root</dt>
+            <dd>{shortHash(root, 10, 6)}</dd>
+          </>
+        )}
       </dl>
-      <TamperBlockFooter
-        block={block}
-        pinned={pinned}
-        valid={valid}
-        tamperReport={tamperReport}
-        brokenAncestor={brokenAncestor}
-        hasAnyTamper={sim.tamper.hasTampers}
-        emptyLabel="None"
-        actions={actions}
-      />
+      {block.parent === null ? (
+        <p className="small good">Genesis defines the initial ledger.</p>
+      ) : (
+        <p className={`small ${valid.valid ? "good" : "bad"}`}>
+          {valid.valid ? (
+            <>
+              ✓ Hash verified ·{" "}
+              <TermTip
+                tip="On-chain data cannot be edited directly. Changing any transaction invalidates this block's SHA-256 hash and breaks every later block."
+                align="left"
+                up
+              >
+                Immutable
+              </TermTip>
+            </>
+          ) : (
+            `✗ ${valid.error}`
+          )}
+        </p>
+      )}
+      <div className="tx-list">
+        {block.txs.length === 0 && <span className="muted small">No transactions</span>}
+        {block.txs.map((t) => {
+          const isCoinbase = t.from === "COINBASE";
+          return (
+            <div key={t.id} className="tx-row">
+              <span>{isCoinbase ? "New coins" : t.from}</span>
+              <span>→ {t.to}</span>
+              <strong className="mono">{isCoinbase ? `+${t.amount}` : String(t.amount)}</strong>
+            </div>
+          );
+        })}
+      </div>
+      {!pinned && <p className="muted small">Click to pin</p>}
     </div>
   );
 }

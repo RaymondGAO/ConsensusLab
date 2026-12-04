@@ -256,9 +256,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
   margin-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 .eval-kpi-name {
   font-family: var(--display);
@@ -311,8 +309,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--border);
 }
 .eval-chart-head h3 {
   font-family: var(--display);
@@ -489,9 +485,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
-  margin: 2px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  margin: 4px 0 0;
 }
 .eval-mini-stats dt {
   font-family: var(--sans);

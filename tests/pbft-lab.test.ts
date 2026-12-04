@@ -186,7 +186,7 @@ describe("PBFT narration", () => {
   });
 });
 
-describe("PBFT lab — fault sync, chain pan & tamper overlay", () => {
+describe("PBFT lab — fault sync, chain pan & immutability", () => {
   it("syncs sim.faulty with engine.faultyCount() when Scenario A faults the leader", () => {
     const sim = new PbftSimController(makePbftConfig(4, true));
     sim.faultLeader("crash");
@@ -196,40 +196,29 @@ describe("PBFT lab — fault sync, chain pan & tamper overlay", () => {
 
   it("clamps committed-chain pan offset down to Genesis (index 0)", () => {
     const sim = new PbftSimController(makePbftConfig(4, false));
-    const early = buildPbftFrame(sim.engine, sim.viewNode(), sim.tamper);
+    const early = buildPbftFrame(sim.engine, sim.viewNode());
     assert.equal(maxPbftPanOffset(early, 900), 0);
 
     for (let i = 0; i < 8; i++) sim.stepBlock();
-    const later = buildPbftFrame(sim.engine, sim.viewNode(), sim.tamper);
+    const later = buildPbftFrame(sim.engine, sim.viewNode());
     const maxBack = maxPbftPanOffset(later, 500);
     assert.ok(maxBack > 0);
     assert.equal(targetFirstPbftIndex(later, 500, maxBack), 0, "must reach Genesis index 0");
   });
 
-  it("tamper detects edits on tx-bearing and empty blocks, cascades broken descendants, and restores cleanly", () => {
-    const sim = new PbftSimController(makePbftConfig(4, false)); // txLambda = 0 -> empty blocks
+  it("engine verifies committed blocks and detects edits without mutating chain state", () => {
+    const sim = new PbftSimController(makePbftConfig(4, false));
     for (let i = 0; i < 3; i++) sim.stepBlock();
     const chain = sim.engine.chainOf(sim.viewNode());
     assert.ok(chain.length >= 4);
     const target = chain[1];
-    assert.equal(target.txs.length, 0);
+    assert.equal(sim.engine.verifyBlock(target).valid, true);
 
-    sim.running = true;
-    const report = sim.applyTamper(target.id, 0, 50);
-    assert.ok(report, "tampering an empty PBFT block injects a forged tx and returns a report");
-    assert.equal(sim.running, false, "tampering pauses playback");
+    const report = sim.engine.inspectTamper(target.id, [{ txIndex: 0, amount: 50 }]);
+    assert.ok(report);
     assert.equal(report.verification.valid, false);
     assert.notEqual(report.recomputedHash, report.originalHash);
     assert.ok(report.brokenDescendants.length >= 2);
     assert.equal(sim.engine.verifyBlock(target).valid, true, "engine block remains unmutated");
-
-    const frame = buildPbftFrame(sim.engine, sim.viewNode(), sim.tamper);
-    assert.equal(frame.tamperState[target.id], "tampered");
-    assert.equal(frame.tamperState[chain[2].id], "broken");
-
-    sim.restoreAllTampers();
-    assert.equal(sim.tamper.hasTampers, false);
-    const restored = buildPbftFrame(sim.engine, sim.viewNode(), sim.tamper);
-    assert.equal(restored.tamperState[target.id], undefined);
   });
 });

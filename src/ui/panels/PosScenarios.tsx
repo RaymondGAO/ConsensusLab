@@ -49,9 +49,6 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
 
   return (
     <>
-      <p className="lede">
-        Validator 3 signs two votes for two different checkpoints in the same epoch. Watch what the network does to its deposit.
-      </p>
       <ol className="steps">
         <Step n={1} current={step} title="Reach finality" action={<span className="pos-step-readout mono"><NumberPopIn value={`E${finalized}`} /></span>}>
           {finalized < 1 ? (
@@ -141,9 +138,6 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
 
   return (
     <>
-      <p className="lede">
-        If cheating is free, validators back every branch just in case. Split the network and see why a 2/3 quorum matters.
-      </p>
       <ol className="steps">
         <Step
           n={1}

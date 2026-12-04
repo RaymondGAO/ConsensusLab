@@ -172,7 +172,7 @@ export function StoryFeed({
 }) {
   return (
     <section className="panel term" aria-labelledby={titleId} data-tour={tourId}>
-      <SectionHead n="06" title="Event Log" id={titleId} meta="Live narration" />
+      <SectionHead n="06" title="Event Log" id={titleId} />
       <ol className="termlog" aria-live="polite">
         {sim.story.length === 0 && <li className="dim">{emptyText}</li>}
         {sim.story.slice(0, SHOWN_LOG).map((l, i) => (

@@ -10,7 +10,7 @@
  *
  * Without WebGL the same scene is painted in 2D (bodies, square cubes, votes).
  * Visual vocabulary matches drawChain.ts: ink rules, light FINAL bodies with a
- * green border, dashed forks, red for slashed validators or tampered blocks.
+ * green border, dashed forks, red for slashed validators.
  */
 import { drawMark, type Theme } from "../colors";
 import { blockLook, drawBody2D, DISPLAY, MONO, type Ghost, type SceneBlock } from "./drawChain";
@@ -258,7 +258,7 @@ export function drawPosChain(
               ? "private"
               : "main",
       final: b.status === "finalized",
-      tamper: b.tamperState,
+      tamper: "none",
       payment: false,
       secretTx: false,
       selected: b.block.id === opts.hoverId,
@@ -708,24 +708,19 @@ function drawPosBlockText(
     ctx.fillText("⚑ CHECKPOINT", x + w / 2, y - 11);
   }
   const chip =
-    b.tamperState === "tampered"
-      ? "TAMPERED"
-      : b.tamperState === "broken"
-        ? "BROKEN"
-        : b.status === "finalized"
-          ? "FINAL"
-          : b.status === "justified"
-            ? "JUSTIFIED"
-            : null;
+    b.status === "finalized"
+      ? "FINAL"
+      : b.status === "justified"
+        ? "JUSTIFIED"
+        : null;
   if (chip) {
     ctx.font = `600 12.5px ${MONO}`;
     const cw = ctx.measureText(chip).width + 10;
     const chx = x + w / 2 - cw / 2;
     const chy = y + h + 5;
-    ctx.fillStyle =
-      b.tamperState !== "none" ? theme.red : b.status === "finalized" ? theme.green : theme.ink;
+    ctx.fillStyle = b.status === "finalized" ? theme.green : theme.ink;
     ctx.fillRect(chx, chy, cw, 17);
-    ctx.fillStyle = b.tamperState !== "none" ? "#ffffff" : theme.dark ? theme.paper : theme.card;
+    ctx.fillStyle = theme.dark ? theme.paper : theme.card;
     ctx.textAlign = "center";
     ctx.fillText(chip, x + w / 2, chy + 9);
   }

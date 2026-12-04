@@ -51,10 +51,6 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
 
   return (
     <>
-      <p className="lede">
-        {attacker} pays {victimLabel}, then secretly builds a longer chain where that payment never happened.
-      </p>
-
       <div className={`hint-collapse ${showTip ? "open" : ""}`} aria-hidden={!showTip}>
         <div className="hint-collapse-inner">
           <p className="hint">

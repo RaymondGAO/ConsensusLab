@@ -6,7 +6,7 @@
  * effects (flashes, bursts, reversal).
  */
 import { PowEngine, type PoWConfig } from "../../engine/protocols/pow";
-import type { BlockTamperReport, LogEvent, TamperTxEdit } from "../../engine/kernel/types";
+import type { LogEvent } from "../../engine/kernel/types";
 import { narrate } from "../narrate";
 import { SimLoop } from "./loop";
 
@@ -19,8 +19,6 @@ export type Fx =
 export class SimController extends SimLoop {
   engine: PowEngine;
   fx: Fx[] = [];
-  /** Non-destructive tamper overlay: blockId -> (txIndex -> edited amount). */
-  tamperedEdits = new Map<string, Map<number, number>>();
   private pendingReversal: { depth: number; head: string } | null = null;
   private shownPayment: string | null = null;
 
@@ -55,98 +53,9 @@ export class SimController extends SimLoop {
     this.resetLoopState();
     this.fx = [];
     this.forkHeights = new Set();
-    this.tamperedEdits = new Map();
     this.pendingReversal = null;
     this.shownPayment = null;
     this.attach();
-  }
-
-  // ------------------------------------------------------- tamper overlay
-
-  get tamperedCount(): number {
-    return this.tamperedEdits.size;
-  }
-
-  editsFor(blockId: string): TamperTxEdit[] {
-    const map = this.tamperedEdits.get(blockId);
-    if (!map) return [];
-    return [...map.entries()].map(([txIndex, amount]) => ({ txIndex, amount }));
-  }
-
-  tamperReport(blockId: string): BlockTamperReport | null {
-    const edits = this.editsFor(blockId);
-    if (edits.length === 0) return null;
-    return this.engine.inspectTamper(blockId, edits);
-  }
-
-  tamperSummary(): { tamperedCount: number; brokenCount: number } {
-    const broken = new Set<string>();
-    for (const blockId of this.tamperedEdits.keys()) {
-      const report = this.tamperReport(blockId);
-      if (!report) continue;
-      for (const id of report.brokenDescendants) {
-        if (!this.tamperedEdits.has(id)) broken.add(id);
-      }
-    }
-    return { tamperedCount: this.tamperedEdits.size, brokenCount: broken.size };
-  }
-
-  /**
-   * Apply a non-destructive transaction amount edit to `blockId`.
-   * Pauses live playback so the user can inspect the hash mismatch and broken
-   * descendants without the camera scrolling away.
-   */
-  applyTamper(blockId: string, txIndex: number, newAmount: number): BlockTamperReport | null {
-    const node = this.engine.tree.get(blockId);
-    if (!node || node.block.parent === null) return null;
-    if (!Number.isInteger(txIndex) || txIndex < 0 || txIndex >= node.block.txs.length) return null;
-    if (!Number.isFinite(newAmount) || newAmount < 0) return null;
-
-    const orig = node.block.txs[txIndex];
-    const existing = this.tamperedEdits.get(blockId);
-
-    if (newAmount === orig.amount) {
-      if (!existing || !existing.has(txIndex)) return this.tamperReport(blockId);
-      existing.delete(txIndex);
-      if (existing.size === 0) {
-        this.tamperedEdits.delete(blockId);
-        this.engine.recordTamperEvent("restored", { blockId, height: node.block.height });
-        return null;
-      }
-      this.revision++;
-      return this.tamperReport(blockId);
-    }
-
-    const blockEdits = existing ?? new Map<number, number>();
-    blockEdits.set(txIndex, newAmount);
-    this.tamperedEdits.set(blockId, blockEdits);
-    this.running = false;
-
-    const report = this.tamperReport(blockId);
-    this.engine.recordTamperEvent("tampered", {
-      blockId,
-      height: node.block.height,
-      txIndex,
-      originalAmount: orig.amount,
-      tamperedAmount: newAmount,
-      brokenDescendants: report?.brokenDescendants.length ?? 0,
-    });
-    return report;
-  }
-
-  restoreBlock(blockId: string): boolean {
-    if (!this.tamperedEdits.has(blockId)) return false;
-    this.tamperedEdits.delete(blockId);
-    const height = this.engine.tree.get(blockId)?.block.height ?? 0;
-    this.engine.recordTamperEvent("restored", { blockId, height });
-    return true;
-  }
-
-  restoreAllTampers(): boolean {
-    if (this.tamperedEdits.size === 0) return false;
-    this.tamperedEdits.clear();
-    this.engine.recordTamperEvent("restored", { all: true });
-    return true;
   }
 
   // ------------------------------------------------------------- controls

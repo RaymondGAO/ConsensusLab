@@ -5,7 +5,6 @@
  *   B. How many traitors? (the N ≥ 3f + 1 boundary for N = 4 and N = 7)
  */
 import { TermButton, TermSelect } from "../components/Term";
-import { quorumSentence } from "../canvas/pbftFrame";
 import type { LeaderFault, PbftSimController } from "../sim/pbftController";
 import { Step } from "./AttackGuide";
 
@@ -34,18 +33,17 @@ interface Props {
   sim: PbftSimController;
   scenario: PbftScenarioId;
   onScenario: (s: PbftScenarioId) => void;
-  onReplicas: (n: 4 | 7) => void;
   refresh: () => void;
 }
 
-export function PbftScenarios({ sim, scenario, onScenario, onReplicas, refresh }: Props) {
+export function PbftScenarios({ sim, scenario, onScenario, refresh }: Props) {
   return (
     <>
       <TermSelect label="Scenario" options={SCENARIOS} value={scenario} onChange={onScenario} tourId="pbft-scenario-pick" />
       {scenario === "leader" ? (
         <BadLeaderScenario sim={sim} refresh={refresh} />
       ) : (
-        <TraitorsScenario sim={sim} refresh={refresh} onReplicas={onReplicas} />
+        <TraitorsScenario sim={sim} refresh={refresh} />
       )}
     </>
   );
@@ -70,7 +68,6 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
 
   return (
     <>
-      <p className="lede">The leader proposes every block. What happens when the leader misbehaves?</p>
       <ol className="steps">
         <Step n={1} current={step} title="Watch a block finish" action={<span className="pos-step-readout mono">#{String(blocks).padStart(3, "0")}</span>}>
           {blocks < 2 ? <>Press Play. Watch one proposal and two voting phases.</> : <>Blocks are finalizing. Leader is R{leader}.</>}
@@ -121,7 +118,7 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
   );
 }
 
-function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController; refresh: () => void; onReplicas: (n: 4 | 7) => void }) {
+function TraitorsScenario({ sim, refresh }: { sim: PbftSimController; refresh: () => void }) {
   const n = sim.n;
   const f = sim.f;
   const q = sim.quorum;
@@ -129,7 +126,7 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
   const honest = n - k;
   const over = k > f;
   const since = Math.max(0, sim.blocks - sim.blocksAtFaulty);
-  const step = k === 0 ? 2 : 3;
+  const step = k === 0 ? 1 : 2;
   const meter = Array.from({ length: f + 2 }, (_, i) => ({
     value: i,
     label: String(i),
@@ -140,21 +137,8 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
 
   return (
     <>
-      <p className="lede">Traitors send fake votes. How many can the committee survive before it has to stop?</p>
       <ol className="steps">
-        <Step n={1} current={step} title="Committee size" action={null}>
-          <TermSelect
-            label="Replicas"
-            options={[
-              { value: 4, label: "N = 4", hint: "f = 1, needs 3 votes" },
-              { value: 7, label: "N = 7", hint: "f = 2, needs 5 votes", hintAlign: "right" },
-            ]}
-            value={n as 4 | 7}
-            onChange={(v) => onReplicas(v)}
-          />
-          <span className="pbft-rule">{quorumSentence(n, f, q)}.</span>
-        </Step>
-        <Step n={2} current={step} title="Add traitors" action={null}>
+        <Step n={1} current={step} title="Add traitors" action={null}>
           <TermSelect
             label="Faulty replicas"
             options={meter}
@@ -165,7 +149,7 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
             }}
           />
         </Step>
-        <Step n={3} current={step} title="Result" action={null}>
+        <Step n={2} current={step} title="Result" action={null}>
           {k === 0 ? (
             <>Everyone is honest. Press Play, then add traitors one at a time.</>
           ) : !over ? (
@@ -175,7 +159,7 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
           ) : (
             <span className="red-text">
               Safe Stall for {secs(sim.stalledMs())}: only {honest} honest replicas, {q} votes needed. Nothing wrong was written (safety held).
-              {n === 4 ? " Now try N = 7: the boundary moves to 3." : ""}
+              {n === 4 ? " Switch Replicas to 7 in 01 Controls to raise the bound to 3." : ""}
             </span>
           )}
         </Step>

@@ -45,7 +45,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "chain",
     section: "02 · Chain",
     title: "Live Blockchain & Miners",
-    body: "Public chain in the center, competing forks below, and Miner 3's secret branch in red above. Swipe or drag horizontally to browse history, and click any block to inspect or tamper.",
+    body: "Public chain in the center, competing forks below, and Miner 3's secret branch in red above. Swipe or drag horizontally to browse history, and click any block to inspect its SHA-256 hash (on-chain data is immutable).",
   },
   {
     id: "attack",
@@ -74,7 +74,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs every block, fork, reorg, tamper check, and reversal in plain English. Expand Developer View below for raw counters and JSON.",
+    body: "Logs every block, fork, reorg, and reversal in plain English. Expand Developer View below for raw counters and JSON.",
   },
   {
     id: "ready",

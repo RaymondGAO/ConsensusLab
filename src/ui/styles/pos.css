@@ -5,8 +5,7 @@
 .pos-canvas-wrap {
   min-height: 396px;
 }
-.pos-canvas-wrap .canvas-latest-wrap,
-.pos-canvas-wrap .canvas-tamper-bar {
+.pos-canvas-wrap .canvas-latest-wrap {
   top: 42px;
 }
 .pos-canvas {
@@ -53,8 +52,7 @@
   padding: 9px 15px 10px;
 }
 .pos-validators .shead {
-  padding-bottom: 6px;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .pos-val-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -105,9 +103,8 @@
   grid-template-columns: auto minmax(0, 1fr) 56px;
   align-items: center;
   gap: 14px;
-  margin-top: 8px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 16px;
 }
 .pos-vote-label {
   font-size: var(--text-meta);
@@ -166,12 +163,6 @@
 }
 .pos-cp.stalled .pos-cp-status {
   color: var(--red);
-}
-.pos-cp-note {
-  margin: 10px 0 0;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-  line-height: 1.45;
 }
 
 /* Legend swatches: justified = thick ink rule, fork = filled dashed */

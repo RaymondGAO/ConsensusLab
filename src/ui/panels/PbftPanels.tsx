@@ -106,9 +106,6 @@ export function PbftReplicas({ sim, refresh }: { sim: PbftSimController; refresh
             q={q}
           />
         </div>
-        <span className="pbft-quorum-note">
-          Replica {watched} votes for round #{String(round?.seq ?? 0).padStart(3, "0")} ({q} matching votes / 2f + 1 per phase) · click any honest replica to watch.
-        </span>
       </div>
     </section>
   );
@@ -160,7 +157,14 @@ export function PbftRounds({ sim }: { sim: PbftSimController }) {
             <li key={r.seq} className={`tx pos-cp pbft-round ${state}`}>
               <span className="mono">
                 #{String(r.seq).padStart(3, "0")} · view {r.view} · R{r.primary}
-                {r.viewChanges > 0 && r.finalAt !== null ? " ↻" : ""}
+                {r.viewChanges > 0 && r.finalAt !== null && (
+                  <>
+                    {" "}
+                    <TermTip tip="Leader was replaced via view change before this round finalized" align="left" up>
+                      ↻
+                    </TermTip>
+                  </>
+                )}
               </span>
               <strong className="pos-cp-status">
                 {r.finalAt !== null ? (
@@ -181,7 +185,6 @@ export function PbftRounds({ sim }: { sim: PbftSimController }) {
           );
         })}
       </ul>
-      <p className="pos-cp-note">Each round finishes with one block that is final at once. ↻ = the leader was replaced first.</p>
     </section>
   );
 }

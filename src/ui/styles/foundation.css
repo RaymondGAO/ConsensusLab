@@ -294,9 +294,8 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 9px;
+  padding-bottom: 0;
   margin-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 .shead-left {
   display: flex;

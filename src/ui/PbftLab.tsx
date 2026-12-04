@@ -53,7 +53,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "02 · Replicas & Messages",
     title: "All-to-All Message Flow",
     accent: "cyan",
-    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to inspect or tamper.",
+    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to inspect its SHA-256 hash (on-chain data is immutable).",
   },
   {
     id: "scenarios",
@@ -83,7 +83,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs proposals, commits, view changes, tamper checks, and faults in plain English. Expand Developer View below for raw message counters.",
+    body: "Logs proposals, commits, view changes, and faults in plain English. Expand Developer View below for raw message counters.",
   },
   {
     id: "ready",
@@ -359,7 +359,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 )
               }
             />
-            <PbftScenarios sim={sim} scenario={scenario} onScenario={setScenario} onReplicas={setReplicas} refresh={refresh} />
+            <PbftScenarios sim={sim} scenario={scenario} onScenario={setScenario} refresh={refresh} />
           </section>
           <PbftLegend />
         </main>
@@ -407,7 +407,7 @@ function PbftLegend() {
         <span className="sw pbft-green" /> COMMIT vote
       </li>
       <li className="red">
-        <span className="sw pbft-red" /> Traitor / Tampered
+        <span className="sw pbft-red" /> Traitor&apos;s message
       </li>
       <li>
         <span className="sw pbft-faint" /> Other traffic
@@ -415,7 +415,7 @@ function PbftLegend() {
       <li>
         <span className="sw pbft-watch" /> Watched replica
       </li>
-      <li className="muted">Click a replica to watch · Click a block to inspect or tamper</li>
+      <li className="muted">Click a replica to watch · Click a block to inspect</li>
     </ul>
   );
 }

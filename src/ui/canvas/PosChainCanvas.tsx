@@ -2,12 +2,12 @@
  * PoS slot timeline on the PoW chain's three-layer stack: a 2D background,
  * the shared three.js ChainScene (tilting block drop-ins, spinning lottery
  * cube, validator cubes, vote squares) and a 2D text layer on top.
- * Hover a block for details, click to pin or tamper, Escape to dismiss,
+ * Hover a block for details, click to pin, Escape to dismiss,
  * drag or scroll horizontally to browse history.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TamperBlockFooter, TamperHashRows, type TamperCardActions } from "../components/TamperPanel";
-import { TermButton } from "../components/Term";
+import { shortHash } from "../colors";
+import { TermButton, TermTip } from "../components/Term";
 import type { PosSimController } from "../sim/posController";
 import {
   drawPosChain,
@@ -34,12 +34,10 @@ interface Pick {
 export function PosChainCanvas({
   sim,
   active = true,
-  onMutate,
   getValidatorRectRef,
 }: {
   sim: PosSimController;
   active?: boolean;
-  onMutate: () => void;
   getValidatorRectRef?: React.MutableRefObject<((validatorId: number) => ScreenRect | null) | null>;
 }) {
   const { wrapRef, canvasRef, glHostRef, bgRef, glRef, widthRef, themeRef, contexts } = useLayeredCanvas(POS_H);
@@ -64,7 +62,7 @@ export function PosChainCanvas({
   const frameOf = (): PosFrame => {
     const cached = frameRef.current;
     if (cached && cached.rev === sim.revision && cached.gen === sim.generation) return cached.frame;
-    const frame = buildPosFrame(sim.engine, sim.tamper);
+    const frame = buildPosFrame(sim.engine);
     frameRef.current = { rev: sim.revision, gen: sim.generation, frame };
     return frame;
   };
@@ -236,26 +234,6 @@ export function PosChainCanvas({
 
   const shown = pinned ?? hover;
   const shownBlock = shown ? (frameOf().blocks.find((b) => b.block.id === shown.id) ?? null) : null;
-  const tamperActions: TamperCardActions = {
-    pauseForEdit: () => {
-      if (sim.running) {
-        sim.running = false;
-        onMutate();
-      }
-    },
-    applyTamper: (blockId, txIndex, amount) => {
-      sim.applyTamper(blockId, txIndex, amount);
-      onMutate();
-    },
-    restoreBlock: (blockId) => {
-      sim.restoreBlock(blockId);
-      onMutate();
-    },
-    restoreAllTampers: () => {
-      sim.restoreAllTampers();
-      onMutate();
-    },
-  };
 
   return (
     <div className="canvas-scroll">
@@ -266,7 +244,7 @@ export function PosChainCanvas({
           ref={canvasRef}
           className="layer top pos-canvas"
           role="img"
-          aria-label={`Proof-of-Stake slot timeline, slot ${sim.engine.slot}, finalized epoch ${sim.engine.finalizedCheckpoint(0).epoch}. Drag or scroll horizontally to browse history, click any block to inspect or tamper.`}
+          aria-label={`Proof-of-Stake slot timeline, slot ${sim.engine.slot}, finalized epoch ${sim.engine.finalizedCheckpoint(0).epoch}. Drag or scroll horizontally to browse history, click any block to inspect.`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(e) => endDrag(e, e.button === 0)}
@@ -276,20 +254,6 @@ export function PosChainCanvas({
           }}
           style={{ cursor: shown ? "pointer" : "grab", touchAction: "pan-y" }}
         />
-        {sim.tamper.hasTampers && (
-          <div className="canvas-tamper-bar">
-            <TermButton
-              variant="danger"
-              className="canvas-latest-btn"
-              onClick={() => {
-                sim.restoreAllTampers();
-                onMutate();
-              }}
-            >
-              ✕ Tampered · ↺ Restore
-            </TermButton>
-          </div>
-        )}
         {offset > 0 && (
           <div className="canvas-latest-wrap">
             <TermButton className="canvas-latest-btn" onClick={() => setOffset(0)}>
@@ -305,7 +269,6 @@ export function PosChainCanvas({
             x={shown.x}
             y={shown.y}
             width={widthRef.current}
-            actions={tamperActions}
             onClose={() => setPinned(null)}
           />
         )}
@@ -338,7 +301,6 @@ function PosBlockCard({
   x,
   y,
   width,
-  actions,
   onClose,
 }: {
   b: PosSceneBlock;
@@ -347,11 +309,10 @@ function PosBlockCard({
   x: number;
   y: number;
   width: number;
-  actions: TamperCardActions;
   onClose: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [cardH, setCardH] = useState(260);
+  const [cardH, setCardH] = useState(240);
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -372,17 +333,13 @@ function PosBlockCard({
   const left = Math.max(8, Math.min(width - cardW - 8, preferred));
   const top = Math.max(8, Math.min(POS_H - cardH - 8, y - 20));
 
-  const tamperReport = sim.tamper.reportOf(b.block.id);
-  const brokenAncestor = sim.tamper.brokenOf(b.block.id);
   const valid = sim.engine.verifyBlock(b.block);
-  const isTampered = tamperReport !== null;
-  const isBroken = !isTampered && brokenAncestor !== null;
-  const hasUserTxs = b.block.txs.some((t) => t.from !== "COINBASE");
+  const root = typeof b.block.extra.merkleRoot === "string" ? b.block.extra.merkleRoot : undefined;
 
   return (
     <div
       ref={cardRef}
-      className={`block-card pos-block-card ${pinned ? "pinned" : ""} ${isTampered ? "is-tampered" : isBroken ? "is-broken" : ""}`.trim()}
+      className={`block-card pos-block-card ${pinned ? "pinned" : ""}`.trim()}
       style={{ left, top, width: cardW }}
     >
       <div className="block-card-head">
@@ -404,8 +361,6 @@ function PosBlockCard({
                   ? "Genesis"
                   : "Proposed"}
         </span>
-        {isTampered && <span className="chip bad-chip">✕ Tampered</span>}
-        {isBroken && <span className="chip bad-chip">⊘ Broken</span>}
         {pinned && (
           <button type="button" className="link" onClick={onClose} aria-label="Close block details">
             ✕
@@ -423,18 +378,51 @@ function PosBlockCard({
             </dd>
           </>
         )}
-        <TamperHashRows block={b.block} tamperReport={tamperReport} brokenAncestor={brokenAncestor} />
+        <dt>Hash</dt>
+        <dd>{b.block.parent === null ? b.block.id : shortHash(b.block.id, 10, 6)}</dd>
+        <dt>Parent</dt>
+        <dd>{b.block.parent ? shortHash(b.block.parent, 10, 6) : "—"}</dd>
+        {root && (
+          <>
+            <dt>Merkle root</dt>
+            <dd>{shortHash(root, 10, 6)}</dd>
+          </>
+        )}
       </dl>
-      <TamperBlockFooter
-        block={b.block}
-        pinned={pinned}
-        valid={valid}
-        tamperReport={tamperReport}
-        brokenAncestor={brokenAncestor}
-        hasAnyTamper={sim.tamper.hasTampers}
-        emptyLabel={hasUserTxs ? "None" : "Reward only"}
-        actions={actions}
-      />
+      {b.status === "genesis" ? (
+        <p className="small good">Genesis defines the initial ledger.</p>
+      ) : (
+        <p className={`small ${valid.valid ? "good" : "bad"}`}>
+          {valid.valid ? (
+            <>
+              ✓ Hash verified ·{" "}
+              <TermTip
+                tip="On-chain data cannot be edited directly. Changing any transaction invalidates this block's SHA-256 hash and breaks every later block."
+                align="left"
+                up
+              >
+                Immutable
+              </TermTip>
+            </>
+          ) : (
+            `✗ ${valid.error}`
+          )}
+        </p>
+      )}
+      <div className="tx-list">
+        {b.block.txs.length === 0 && <span className="muted small">No transactions</span>}
+        {b.block.txs.map((t) => {
+          const isCoinbase = t.from === "COINBASE";
+          return (
+            <div key={t.id} className="tx-row">
+              <span>{isCoinbase ? "New coins" : t.from}</span>
+              <span>→ {t.to}</span>
+              <strong className="mono">{isCoinbase ? `+${t.amount}` : String(t.amount)}</strong>
+            </div>
+          );
+        })}
+      </div>
+      {!pinned && <p className="muted small">Click to pin</p>}
     </div>
   );
 }

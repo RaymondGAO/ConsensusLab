@@ -126,6 +126,14 @@ export function PosCheckpoints({ sim }: { sim: PosSimController }) {
                   <TermTip tip="Finality pauses safely rather than finalizing conflicting branches" align="right" up>
                     Safe Stall
                   </TermTip>
+                ) : c.finalized ? (
+                  <TermTip tip="Irreversible once the next consecutive epoch is also justified" align="right" up>
+                    Finalized
+                  </TermTip>
+                ) : c.justified ? (
+                  <TermTip tip="Checkpoint backed by ≥ 2/3 of active stake in a single epoch" align="right" up>
+                    Justified
+                  </TermTip>
                 ) : (
                   epochLabel(c)
                 )}
@@ -134,16 +142,6 @@ export function PosCheckpoints({ sim }: { sim: PosSimController }) {
           );
         })}
       </ul>
-      <p className="pos-cp-note">
-        <TermTip tip="Checkpoint backed by ≥ 2/3 of active stake in a single epoch" align="left" up>
-          Justified
-        </TermTip>{" "}
-        = 2/3 stake voted ·{" "}
-        <TermTip tip="Irreversible once the next consecutive epoch is also justified" align="left" up>
-          Finalized
-        </TermTip>{" "}
-        = next epoch justified too.
-      </p>
     </section>
   );
 }

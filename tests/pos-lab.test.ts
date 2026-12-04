@@ -138,7 +138,7 @@ describe("PoS narration", () => {
   });
 });
 
-describe("PoS lab — pan clamping & tamper overlay", () => {
+describe("PoS lab — pan clamping & block immutability", () => {
   it("clamps pan offset cleanly on wide and narrow canvases down to Genesis (slot 0)", () => {
     const sim = new PosSimController(makePosConfig(false));
     const early = buildPosFrame(sim.engine);
@@ -151,7 +151,7 @@ describe("PoS lab — pan clamping & tamper overlay", () => {
     assert.equal(targetFirstSlot(later, 340, maxNarrow), 0, "narrow canvas must reach Genesis slot 0");
   });
 
-  it("tamper pauses playback, cascades broken descendants without mutating engine, and restores cleanly", () => {
+  it("engine verifies intact blocks and detects any modified transaction without mutating state", () => {
     const sim = new PosSimController(makePosConfig(true));
     for (let i = 0; i < 4; i++) sim.stepSlot();
     const chain = sim.engine.chainOf(0);
@@ -159,23 +159,13 @@ describe("PoS lab — pan clamping & tamper overlay", () => {
     const target = chain[1];
     const origAmount = target.txs[0].amount;
 
-    sim.running = true;
-    const report = sim.applyTamper(target.id, 0, origAmount + 77);
+    assert.equal(sim.engine.verifyBlock(target).valid, true);
+    const report = sim.engine.inspectTamper(target.id, [{ txIndex: 0, amount: origAmount + 77 }]);
     assert.ok(report);
-    assert.equal(sim.running, false, "tampering pauses playback");
     assert.equal(report.verification.valid, false);
     assert.notEqual(report.recomputedHash, report.originalHash);
     assert.notEqual(report.tamperedMerkleRoot, report.originalMerkleRoot);
     assert.ok(report.brokenDescendants.length >= 2);
     assert.equal(sim.engine.verifyBlock(target).valid, true, "engine block stays unmutated");
-
-    const frame = buildPosFrame(sim.engine, sim.tamper);
-    assert.equal(frame.blocks.find((b) => b.block.id === target.id)?.tamperState, "tampered");
-    assert.equal(frame.blocks.find((b) => b.block.id === chain[2].id)?.tamperState, "broken");
-
-    sim.restoreBlock(target.id);
-    assert.equal(sim.tamper.hasTampers, false);
-    const restored = buildPosFrame(sim.engine, sim.tamper);
-    assert.equal(restored.blocks.find((b) => b.block.id === target.id)?.tamperState, "none");
   });
 });

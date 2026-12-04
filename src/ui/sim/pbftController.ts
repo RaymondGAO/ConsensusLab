@@ -7,11 +7,10 @@
  * Every network send becomes a flying packet (sim-timed, so the speed slider
  * applies), and log events become story lines, round rows and canvas effects.
  */
-import type { BlockTamperReport, LogEvent } from "../../engine/kernel/types";
+import type { LogEvent } from "../../engine/kernel/types";
 import { PbftEngine, type PbftConfig } from "../../engine/protocols/pbft";
 import { narrate, type NarrateContext } from "../narrate";
 import { SimLoop } from "./loop";
-import { TamperStore } from "./tamper";
 
 export type PbftMsgKind = "pre-prepare" | "prepare" | "commit" | "view-change" | "new-view";
 export type LeaderFault = "crash" | "silent" | "lie" | "equivocate";
@@ -102,8 +101,6 @@ export class PbftSimController extends SimLoop {
   faulty = 0;
   faultyAt = 0;
   blocksAtFaulty = 0;
-  /** Non-destructive block tamper inspection overlay. */
-  readonly tamper = new TamperStore();
 
   private unsubs: Array<() => void> = [];
   private seenOnce = new Set<string>();
@@ -177,31 +174,9 @@ export class PbftSimController extends SimLoop {
     this.faulty = 0;
     this.faultyAt = 0;
     this.blocksAtFaulty = 0;
-    this.tamper.clear();
     this.seenOnce = new Set();
     this.attach();
     this.prime();
-  }
-
-  // -------------------------------------------------------------- tamper
-
-  applyTamper(blockId: string, txIndex: number, amount: number): BlockTamperReport | null {
-    const block = this.engine.allBlocks().find((b) => b.id === blockId);
-    if (!block) return null;
-    this.running = false;
-    const report = this.tamper.apply(this.engine, block, txIndex, amount);
-    this.revision++;
-    return report;
-  }
-
-  restoreBlock(blockId: string): void {
-    this.tamper.restoreBlock(this.engine, blockId);
-    this.revision++;
-  }
-
-  restoreAllTampers(): void {
-    this.tamper.restoreAll(this.engine);
-    this.revision++;
   }
 
   // ------------------------------------------------------------- controls
@@ -237,7 +212,6 @@ export class PbftSimController extends SimLoop {
   private runTo(target: number): void {
     this.engine.run(target);
     this.simNow = target;
-    this.tamper.refresh(this.engine);
     const now = performance.now();
     this.fx = this.fx.filter((f) => now - f.realT < FX_TTL_MS);
     this.packets = this.packets.filter((p) => p.arriveT > target - 30);

@@ -58,12 +58,6 @@
   right: 12px;
   z-index: 2;
 }
-.canvas-tamper-bar {
-  position: absolute;
-  top: 56px;
-  left: 12px;
-  z-index: 2;
-}
 .canvas-latest-btn {
   min-height: 28px;
   padding: 3px 10px;
@@ -188,18 +182,12 @@
 .block-card.pinned {
   pointer-events: auto;
 }
-.block-card.is-tampered,
-.block-card.is-broken {
-  border-color: var(--red);
-}
 .block-card-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 10px;
-  padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--border);
   font-family: var(--display);
   font-weight: 600;
 }
@@ -256,49 +244,6 @@
 .block-card .bad {
   color: var(--red);
 }
-.block-card .muted-strike {
-  color: var(--ink-2);
-  text-decoration: line-through;
-}
-.block-card .bad-val {
-  color: var(--red);
-  font-weight: 600;
-}
-.block-card .bad-tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 5px;
-  font: 600 12.5px var(--mono);
-  background: var(--red-soft);
-  border: 1px solid var(--red);
-  color: var(--red);
-  border-radius: 0;
-}
-.block-card .merkle-diff {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.tamper-callout {
-  margin: 8px 0;
-  padding: 8px 10px;
-  background: var(--red-soft);
-  border: 1.5px solid var(--red);
-  border-radius: 0;
-}
-.tamper-callout-title {
-  margin: 0 0 4px !important;
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--red);
-  line-height: 1.4;
-}
-.tamper-callout-sub {
-  margin: 0 !important;
-  font-size: var(--text-meta);
-  color: var(--ink);
-  line-height: 1.45;
-}
 .tx-list {
   max-height: 168px;
   overflow-y: auto;
@@ -321,147 +266,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tx-row + .tx-row,
-.tx-row + .tx-edit-form,
-.tx-edit-form + .tx-row {
+.tx-row + .tx-row {
   border-top: 1px solid var(--border);
-}
-.tx-row.can-edit {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
-}
-.tx-row.is-tampered {
-  background: var(--red-soft);
-  padding: 4px 6px;
-}
-.tx-amt-diff {
-  white-space: nowrap;
-}
-.tx-row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.tx-act-btn {
-  appearance: none;
-  font: 600 12.5px var(--sans);
-  line-height: 1;
-  padding: 4px 7px;
-  border-radius: 0;
-  border: 1px solid var(--border-mid);
-  background: var(--surface-2);
-  color: var(--ink);
-  cursor: pointer;
-  transition: background 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease);
-}
-.tx-act-btn:hover {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-.tx-act-btn.is-undo {
-  border-color: var(--red);
-  color: var(--red);
-  background: var(--surface-solid);
-}
-.tx-act-btn.is-undo:hover {
-  background: var(--red);
-  color: #ffffff;
-}
-.tx-act-btn:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.tx-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 7px 8px;
-  margin: 4px 0;
-  background: var(--surface-2);
-  border: var(--rule-ctrl);
-  border-radius: 0;
-}
-.tx-edit-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-meta);
-  font-weight: 600;
-}
-.tx-edit-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.tx-edit-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 30px;
-  padding: 2px 8px;
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface-solid);
-  border: var(--rule-ctrl);
-  border-radius: 0;
-}
-.tx-edit-input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
-.tx-form-btn {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: var(--text-meta);
-}
-.tx-edit-err {
-  margin: 0 !important;
-  font-size: var(--text-meta);
-  color: var(--red);
-  font-weight: 500;
-}
-.block-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-.card-restore-btn {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: var(--text-meta);
 }
 .shead-right {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-left: auto;
-}
-.chain-tamper-meta {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chain-tamper-status {
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--red);
-}
-.chain-restore-btn {
-  min-height: 26px;
-  padding: 2px 9px;
-  font-size: var(--text-meta);
-  border-color: var(--red);
-  color: var(--red);
-}
-.chain-restore-btn:hover {
-  background: var(--red-soft);
-  border-color: var(--red);
-  color: var(--red);
 }
 
 /* --------------------------------------------------------- attack guide */
@@ -508,11 +320,8 @@
   display: grid;
   grid-template-columns: 38px 1fr;
   gap: 10px;
-  padding: 12px 0;
+  padding: 9px 0;
   transition: opacity 0.35s var(--ease);
-}
-.step + .step {
-  border-top: 1px solid var(--border);
 }
 .step.todo {
   opacity: 1;

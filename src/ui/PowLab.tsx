@@ -179,7 +179,6 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   };
 
   const height = sim.engine.headOf(0)?.height ?? 0;
-  const tamperSummary = sim.tamperSummary();
 
   const setTx = (on: boolean) => {
     setTxOn(on);
@@ -301,28 +300,8 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               id="chain-title"
               meta="Target 00… · 4 miners"
               metaAlign="left"
-              right={
-                tamperSummary.tamperedCount > 0 ? (
-                  <span className="chain-tamper-meta">
-                    <span className="chain-tamper-status mono">
-                      ✕ {tamperSummary.tamperedCount} tampered
-                      {tamperSummary.brokenCount > 0 ? ` · ${tamperSummary.brokenCount} broken` : ""}
-                    </span>
-                    <TermButton
-                      variant="ghost"
-                      className="chain-restore-btn"
-                      onClick={() => {
-                        sim.restoreAllTampers();
-                        refresh();
-                      }}
-                    >
-                      ↺ Restore chain
-                    </TermButton>
-                  </span>
-                ) : undefined
-              }
             />
-            <ChainCanvas sim={sim} refresh={refresh} active={active} getMinerRectRef={getMinerRectRef} />
+            <ChainCanvas sim={sim} active={active} getMinerRectRef={getMinerRectRef} />
           </section>
           <section className="panel col-side guide" aria-labelledby="guide-title" data-tour="attack">
             <SectionHead n="03" title="51% Attack" id="guide-title" meta={<NumberPopIn value={attackMeta(sim)} />} />
@@ -392,7 +371,7 @@ function Legend() {
       <li>
         <span className="sw brackets" /> Payment
       </li>
-      <li className="muted">Click any block to inspect or tamper</li>
+      <li className="muted">Click any block to inspect</li>
     </ul>
   );
 }

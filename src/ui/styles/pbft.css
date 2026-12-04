@@ -1,7 +1,7 @@
 /* --------------------------------------------------------- PBFT lab
  * Same palette as PoW/PoS: ink for structure, Cyan-Teal for PBFT module focus
  * (active scenario step, watched replica, leader proposals), Honest Green for
- * COMMIT / finality / reached quorum, Signal Red for faulty or tampered state.
+ * COMMIT / finality / reached quorum, Signal Red for faulty state.
  */
 
 .pbft-canvas-wrap {
@@ -17,20 +17,11 @@
   right: 12px;
   z-index: 2;
 }
-.pbft-tamper-bar {
-  position: absolute;
-  top: 318px;
-  left: 12px;
-  z-index: 2;
-}
 .good-text {
   color: var(--green);
 }
 
 /* 03 Scenarios */
-.pbft-app .guide .lede {
-  margin-bottom: 6px;
-}
 .pbft-app .guide .step {
   padding: 8px 0;
 }
@@ -67,11 +58,6 @@
   width: 100%;
   justify-content: center;
 }
-.pbft-rule {
-  display: block;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-}
 
 /* 04 Replicas */
 .pbft-replicas {
@@ -79,8 +65,7 @@
   padding: 9px 15px 10px;
 }
 .pbft-replicas .shead {
-  padding-bottom: 6px;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .pbft-rep-grid.n4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -135,9 +120,8 @@
   font-weight: 600;
 }
 .pbft-quorum {
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 18px;
 }
 .pbft-quorum-grid {
   display: grid;
@@ -154,12 +138,6 @@
 }
 .pbft-quorum .pos-vote-label {
   min-width: 68px;
-}
-.pbft-quorum-note {
-  display: block;
-  margin-top: 8px;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
 }
 .pbft-final-readout {
   color: var(--green);
