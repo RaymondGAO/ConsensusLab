@@ -274,6 +274,8 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               />
               <TermToggle
                 label="Background Trading"
+                labelHint="Auto-generated transfers between users"
+                labelTipAlign="center"
                 checked={txOn}
                 onChange={setTx}
                 tourId="ctrl-trading"

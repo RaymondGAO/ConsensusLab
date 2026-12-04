@@ -22,16 +22,13 @@
 }
 
 /* 03 Scenarios */
-.pbft-app .guide .step {
-  padding: 14px 0;
-}
 .pbft-app .guide .tselect {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   padding: 0;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .pbft-app .guide .tselect-opts {
   display: grid;

@@ -8,6 +8,17 @@
       name="description"
       content="Interactive simulator of Proof-of-Work, Proof-of-Stake, and PBFT consensus with an attack playground."
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("cl-theme-override");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

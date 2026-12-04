@@ -3,7 +3,7 @@
 
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 344px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 368px);
   gap: 10px 14px;
   align-items: stretch;
 }
@@ -327,17 +327,23 @@
 }
 .step {
   display: grid;
-  grid-template-columns: 40px 1fr;
-  gap: 10px;
-  padding: 15px 0;
+  grid-template-columns: 26px 1fr;
+  gap: 8px;
+  padding: 8px 0;
   transition: opacity 0.35s var(--ease);
+}
+.step:first-child {
+  padding-top: 4px;
+}
+.step:last-child {
+  padding-bottom: 0;
 }
 .step.todo {
   opacity: 1;
 }
 .step-num {
   font-weight: 700;
-  font-size: 17px;
+  font-size: 15.5px;
   line-height: 1.2;
   display: flex;
   flex-direction: column;
@@ -369,17 +375,17 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 7px;
+  margin-bottom: 4px;
 }
 .step-title strong {
   font-family: var(--display);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .step-text {
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.44;
   color: var(--ink-2);
 }
 .step.active .step-text {
@@ -388,14 +394,14 @@
 .step-callout {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
-  padding: 12px 14px;
+  gap: 3px;
+  margin-top: 3px;
+  padding: 8px 11px;
   background: var(--surface-2);
   border: var(--rule-ctrl);
   border-left: 3px solid var(--ink);
-  font-size: 15.5px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.4;
   color: var(--ink);
 }
 .step-callout.tone-red {
@@ -421,7 +427,7 @@
 }
 .step-callout .callout-num {
   font-family: var(--mono);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -506,6 +512,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: var(--text-body);
   font-weight: 600;
   white-space: nowrap;
@@ -513,6 +520,7 @@
   text-overflow: ellipsis;
 }
 .wallets .tag {
+  flex-shrink: 0;
   font-style: normal;
   font-size: var(--text-meta);
   font-weight: 600;
@@ -964,7 +972,7 @@
   margin-bottom: 8px;
 }
 .tour-section {
-  font-size: var(--text-meta);
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-2);
   transition: color 0.35s var(--ease);
@@ -984,16 +992,16 @@
   gap: 10px;
 }
 .tour-step {
-  font-size: var(--text-meta);
+  font-size: 13.5px;
   color: var(--ink-2);
 }
 .tour-skip {
-  font: 500 12.5px var(--sans);
+  font: 500 13.5px var(--sans);
   background: var(--surface-2);
   color: var(--ink-2);
   border: var(--rule-ctrl);
   border-radius: var(--radius-xs);
-  padding: 3px 10px;
+  padding: 4px 11px;
   cursor: pointer;
   transition: color 0.18s var(--ease), background 0.18s var(--ease);
 }
@@ -1004,17 +1012,17 @@
 
 .tour-title {
   font-family: var(--display);
-  font-size: var(--text-title);
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.022em;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   animation: tourFadeIn 0.6s var(--ease-glide) both;
 }
 
 .tour-body {
   margin: 0;
-  font-size: var(--text-section);
-  line-height: 1.62;
+  font-size: 16.5px;
+  line-height: 1.65;
   color: var(--ink);
 }
 .tour-word {
@@ -1032,12 +1040,12 @@
 
 .tour-checklist {
   margin: 14px 0 0;
-  padding: 12px 16px 12px 32px;
+  padding: 13px 18px 13px 34px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: var(--rule-ctrl);
-  font-size: var(--text-section);
-  line-height: 1.62;
+  font-size: 16px;
+  line-height: 1.65;
   opacity: 0;
   transform: translateY(5px);
   transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
@@ -1091,7 +1099,7 @@
   background: var(--cyan);
 }
 .tour-hint {
-  font-size: var(--text-meta);
+  font-size: 13.5px;
   color: var(--ink-2);
 }
 

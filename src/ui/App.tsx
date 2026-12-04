@@ -21,15 +21,26 @@ const loadPbft = () => import("./PbftLab");
 const PbftLab = lazy(() => loadPbft().then(m => ({ default: m.PbftLab })));
 
 type ThemeName = "light" | "dark";
+const THEME_STORAGE_KEY = "cl-theme-override";
 
-function initialTheme(): ThemeName {
+function systemTheme(): ThemeName {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+function storedTheme(): ThemeName | null {
   try {
-    const t = localStorage.getItem("cl-theme");
+    const t = localStorage.getItem(THEME_STORAGE_KEY);
     if (t === "light" || t === "dark") return t;
   } catch {
     /* ignore */
   }
-  return "light";
+  return null;
+}
+
+function initialTheme(): ThemeName {
+  return storedTheme() ?? systemTheme();
 }
 
 function parseHash(): RouteId {
@@ -78,12 +89,20 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem("cl-theme", theme);
-    } catch {
-      /* ignore */
-    }
   }, [theme]);
+
+  // Follow OS light/dark changes automatically unless the user manually toggled the theme.
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => {
+      if (storedTheme() === null) {
+        setTheme(e.matches ? "dark" : "light");
+      }
+    };
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   // Keep background scroll locked across the ENTIRE Gate + exit fade so neither Space repeat
   // nor focus transitions can ever scroll the Portal down before it settles at y = 0.
@@ -121,7 +140,16 @@ export default function App() {
   }, [route, gateOpen]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((t) => (t === "light" ? "dark" : "light"));
+    setTheme((t) => {
+      const next: ThemeName = t === "light" ? "dark" : "light";
+      try {
+        if (next === systemTheme()) localStorage.removeItem(THEME_STORAGE_KEY);
+        else localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   }, []);
 
   const triggerFlightWindow = useCallback((ms = 1100) => {

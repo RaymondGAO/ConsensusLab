@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { maxPosPanOffset, targetFirstSlot } from "../src/ui/canvas/drawPosChain";
 import { buildPosFrame, epochLabel } from "../src/ui/canvas/posFrame";
 import { narrate } from "../src/ui/narrate";
-import { makePosConfig, PosSimController, SPLIT_SLOTS } from "../src/ui/sim/posController";
+import { makePosConfig, PosSimController } from "../src/ui/sim/posController";
 
 /** Advance a controller in Play-sized chunks, like the rAF loop does. */
 function play(sim: PosSimController, virtualMs: number) {
@@ -43,7 +43,7 @@ describe("PoS lab — scenario A: equivocation → slashing", () => {
 });
 
 describe("PoS lab — scenario B: nothing-at-stake → finality stall", () => {
-  it("freezes finality during the 60/40 split, heals on schedule, and records free double votes", () => {
+  it("freezes finality during the 60/40 split until manual heal, records free double votes, and allows repeating rounds", () => {
     const sim = new PosSimController(makePosConfig(true));
     play(sim, 6000);
     sim.allowNothingAtStake();
@@ -51,12 +51,13 @@ describe("PoS lab — scenario B: nothing-at-stake → finality stall", () => {
     assert.equal(sim.isSplit, true);
     const frozenAt = sim.finalizedAtSplit!;
 
-    // Just before the automatic heal: still split, finality frozen (at most one in-flight epoch may land).
-    play(sim, SPLIT_SLOTS * sim.slotMs - 100);
-    assert.equal(sim.isSplit, true);
+    // Stays split indefinitely until manually reconnected; finality stays frozen (at most one in-flight epoch).
+    play(sim, 4000);
+    assert.equal(sim.isSplit, true, "split must remain active until manual reconnect");
     assert.ok(sim.engine.finalizedCheckpoint(0).epoch <= frozenAt + 1);
     assert.ok(buildPosFrame(sim.engine).blocks.some((b) => b.lane === 1), "the other group's branch should be visible");
 
+    sim.heal();
     play(sim, 8000);
     assert.equal(sim.isSplit, false);
     assert.equal(sim.healedOnce, true);
@@ -70,6 +71,48 @@ describe("PoS lab — scenario B: nothing-at-stake → finality stall", () => {
     sim.restoreSlashing();
     assert.equal(sim.engine.isSlashingEnabled, true);
     assert.equal(sim.engine.isNothingAtStake, false);
+
+    // Round 2: calling allowNothingAtStake starts a clean fresh round on the same chain
+    sim.allowNothingAtStake();
+    assert.equal(sim.healedOnce, false);
+    assert.equal(sim.unpunished, 0);
+    sim.splitNetwork();
+    assert.equal(sim.isSplit, true);
+    play(sim, 2500);
+    sim.heal();
+    play(sim, 4000);
+    assert.equal(sim.healedOnce, true);
+    assert.equal(sim.isSplit, false);
+  });
+
+  it("does not retroactively slash honest validators when re-enabling slashing mid-epoch after a split", () => {
+    const sim = new PosSimController(makePosConfig(true));
+    play(sim, 6000);
+    sim.allowNothingAtStake();
+    sim.splitNetwork();
+    play(sim, 2500);
+    sim.heal();
+    // Advance right past heal so multi-branch no-penalty votes happen in the current epoch
+    play(sim, 1200);
+    assert.equal(sim.isSplit, false);
+    assert.ok(sim.unpunished > 0, "free double votes should be observed during no-penalty heal");
+
+    // Immediately re-enable slashing mid-epoch and advance several epochs
+    sim.restoreSlashing();
+    play(sim, 8000);
+    const slashedHonest = sim.engine.validators().filter((v) => v.slashed);
+    assert.equal(slashedHonest.length, 0, "honest validators must not be retroactively slashed");
+
+    // Explicit malicious double-vote must still slash Validator 3 immediately
+    assert.equal(sim.doubleVote(3), true);
+    play(sim, 2000);
+    const v3 = sim.engine.validators().find((v) => v.id === 3)!;
+    assert.equal(v3.slashed, true, "explicit double-vote must still be slashed after restoring slashing");
+    assert.equal(
+      sim.engine.validators().filter((v) => v.slashed).length,
+      1,
+      "only the explicitly equivocating validator should be slashed",
+    );
   });
 
   it("reset clears scenario state and restarts from genesis", () => {
@@ -79,7 +122,6 @@ describe("PoS lab — scenario B: nothing-at-stake → finality stall", () => {
     sim.splitNetwork();
     sim.reset();
     assert.equal(sim.isSplit, false);
-    assert.equal(sim.healAt, null);
     assert.equal(sim.unpunished, 0);
     assert.equal(sim.engine.isSlashingEnabled, true);
     assert.equal(sim.engine.slot, 3, "reset primes three slots");

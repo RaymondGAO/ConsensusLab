@@ -6,7 +6,7 @@
  */
 import { NumberPopIn } from "../components/NumberPopIn";
 import { TermButton, TermSelect } from "../components/Term";
-import { SPLIT_SLOTS, type PosSimController } from "../sim/posController";
+import type { PosSimController } from "../sim/posController";
 import { Step } from "./AttackGuide";
 
 export type ScenarioId = "slash" | "nas";
@@ -55,7 +55,7 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
             <>
               Press Play.
               <br />
-              Wait until an epoch is marked FINAL.
+              Wait until an epoch is Finalized.
             </>
           ) : (
             <>
@@ -139,7 +139,6 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
   const finalized = engine.finalizedCheckpoint(0).epoch;
   const noPenalty = !engine.isSlashingEnabled && engine.isNothingAtStake;
   const split = sim.isSplit;
-  const left = sim.slotsUntilHeal();
   const step = !noPenalty && !sim.healedOnce ? 1 : !sim.healedOnce ? 2 : noPenalty ? 3 : 4;
   const vals = engine.validators();
   const activeTotal = Math.max(1, engine.totalActiveStake());
@@ -165,7 +164,7 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
           current={step}
           title="Remove the penalty"
           action={
-            <TermButton onClick={act(() => sim.allowNothingAtStake())} disabled={noPenalty || sim.healedOnce}>
+            <TermButton onClick={act(() => sim.allowNothingAtStake())} disabled={noPenalty || split}>
               Slashing off
             </TermButton>
           }
@@ -180,10 +179,16 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
             <TermButton
               variant={split ? "ghost" : "default"}
               morphWidth
+              tipAlign="right"
+              title={
+                split
+                  ? "Rejoin Group A and Group B to observe post-split voting"
+                  : "Partitions V0+V1 (60%) vs V2+V3 (40%) — neither reaches the 2/3 finality quorum"
+              }
               onClick={act(() => (split ? sim.heal() : sim.splitNetwork()))}
               disabled={!split && (!noPenalty || sim.healedOnce)}
             >
-              {split ? "Reconnect now" : "✂ Split"}
+              {split ? "Reconnect" : "✂ Split"}
             </TermButton>
           }
         >
@@ -195,23 +200,22 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
                   <button type="button" className="link" onClick={act(() => sim.reset())}>
                     Reset
                   </button>{" "}
-                  for 60% / 40% stall · Reconnects in <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                  for 60% / 40% stall · Use Reconnect when ready.
                 </div>
               </div>
             ) : (
               <div className="step-callout tone-red">
-                <div>Split {groupAPct}% / {groupBPct}% — below 2/3 quorum.</div>
+                <div>Group A {groupAPct}% | Group B {groupBPct}% — both below 2/3.</div>
                 <div>
-                  Safe Stall at <span className="callout-num">E{sim.finalizedAtSplit ?? finalized}</span> · Reconnects in{" "}
-                  <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                  Safe Stall at <span className="callout-num">E{sim.finalizedAtSplit ?? finalized}</span> · Use Reconnect when ready.
                 </div>
               </div>
             )
           ) : (
             <>
-              Splits the network in two for {SPLIT_SLOTS} slots.
+              V0+V1 (60%) vs V2+V3 (40%).
               <br />
-              Keep Play running.
+              Neither reaches 2/3, so forks grow.
             </>
           )}
         </Step>
@@ -228,16 +232,20 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
           }
         >
           {!sim.healedOnce ? (
-            <>After reconnecting, every validator sees both branches and must pick one.</>
+            <>
+              After reconnecting, both forks become visible.
+              <br />
+              With no penalty, validators vote on both branches for free.
+            </>
           ) : (
             <div className={`step-callout ${sim.unpunished > 0 && noPenalty ? "tone-red" : "tone-green"}`}>
               <div>
                 Finality resumed: E{sim.finalizedAtSplit} → <span className="callout-num">E<NumberPopIn value={finalized} /></span>.
               </div>
               <div>
-                <span className="callout-num"><NumberPopIn value={sim.unpunished} /></span> free double vote{sim.unpunished === 1 ? "" : "s"} cast.
+                <span className="callout-num"><NumberPopIn value={sim.unpunished} /></span> free double vote{sim.unpunished === 1 ? "" : "s"} — zero penalty.
               </div>
-              <div>{noPenalty ? "Turn slashing back on to restore penalties." : "Slashing is back on."}</div>
+              <div>{noPenalty ? "Turn slashing on to restore penalties." : "Slashing is back on · Ready to repeat."}</div>
             </div>
           )}
         </Step>

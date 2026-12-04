@@ -291,11 +291,28 @@ export class PbftEngine {
   // ----------------------------------------------------------- scenarios
 
   setStrategy(id: number, strategy: ByzantineStrategy): void {
+    const wasHonest = this.network.isOnline(id) && (this.network.strategyOf(id) ?? "honest") === "honest";
     this.network.setStrategy(id, strategy);
     if (strategy === "crash") {
       this.network.crash(id);
     } else if (!this.network.isOnline(id)) {
       this.network.recover(id);
+    }
+    if (strategy === "honest" && !wasHonest) {
+      const r = this.replicas.get(id);
+      if (r) {
+        let maxSeq = 0;
+        for (const s of this.committedBySeq.keys()) if (s > maxSeq) maxSeq = s;
+        if (maxSeq >= r.seq) this.catchUpTo(r, maxSeq + 1);
+        const clusterView = this.currentView();
+        if (clusterView > r.view && this.validViews.has(clusterView)) {
+          r.view = clusterView;
+          r.viewChangeTarget = clusterView;
+          r.inViewChange = false;
+          r.phase = "idle";
+        }
+        this.armViewChangeTimer(id, this.viewChangeTimeoutMs);
+      }
     }
     this.log.event("scenario.strategy", { node: id, strategy });
   }
@@ -313,13 +330,15 @@ export class PbftEngine {
   }
 
   currentView(): number {
-    // Return the view of the first online honest replica (fallback to replica 0).
+    // Return the highest view among online honest replicas (never a lagging recovered node's stale view).
+    let best = -1;
     for (const id of this.replicaIds) {
       if (this.network.isOnline(id) && this.network.strategyOf(id) === "honest") {
-        return this.replicas.get(id)!.view;
+        const v = this.replicas.get(id)!.view;
+        if (v > best) best = v;
       }
     }
-    return this.replicas.get(this.replicaIds[0])?.view ?? 0;
+    return best >= 0 ? best : (this.replicas.get(this.replicaIds[0])?.view ?? 0);
   }
 
   replicaSnapshots(): PbftReplicaSnapshot[] {

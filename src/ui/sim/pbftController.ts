@@ -236,9 +236,8 @@ export class PbftSimController extends SimLoop {
 
   // ------------------------------------------------------------ scenarios
 
-  /** Scenario A: the current leader misbehaves in the chosen way. */
+  /** Scenario A: the current leader misbehaves in the chosen way (faults accumulate until restoreAll). */
   faultLeader(kind: LeaderFault): void {
-    this.restoreAll(false);
     const view = this.engine.currentView();
     const replica = this.engine.primaryOf(view);
     this.engine.setStrategy(replica, kind);

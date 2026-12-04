@@ -61,6 +61,10 @@ export interface PosAttestation {
   sourceId: string;
   targetEpoch: number;
   targetId: string;
+  /** Cast while penalties were off under nothing-at-stake (must not retroactively slash honest validators). */
+  noPenalty?: boolean;
+  /** Explicit malicious equivocation attempt (always slashable when slashing is enabled). */
+  malicious?: boolean;
 }
 
 export interface PosCheckpointStatus {
@@ -163,6 +167,7 @@ export class PosEngine {
   private readonly validatorOrder: number[] = [];
   private readonly views = new Map<number, ValidatorView>();
   private readonly finalMarked = new Set<string>();
+  private readonly noPenaltyVotes = new Set<string>();
   private readonly genesisBalances = new Map<string, number>();
   private readonly userAccounts: string[] = [];
   private readonly nextNonce = new Map<string, number>();
@@ -331,6 +336,7 @@ export class PosEngine {
       sourceId: view.justified.blockId,
       targetEpoch: epoch,
       targetId: targetA,
+      malicious: true,
     };
     const voteB: PosAttestation = {
       validatorId,
@@ -340,6 +346,7 @@ export class PosEngine {
       sourceId: view.justified.blockId,
       targetEpoch: epoch,
       targetId: fakeTargetB,
+      malicious: true,
     };
 
     this.log.event("pos.equivocation-attempt", {
@@ -778,8 +785,10 @@ export class PosEngine {
         const tips = this.competingTipsFor(id);
         if (tips.length > 1) {
           this.metrics.inc("pos.nothing-at-stake.votes", tips.length);
+          this.noPenaltyVotes.add(`${id}:${epoch}`);
           for (const tipId of tips) {
             const targetId = this.checkpointForEpoch(tipId, epoch) ?? tipId;
+            if (!view.ownEpochVote.has(epoch)) view.ownEpochVote.set(epoch, targetId);
             const att: PosAttestation = {
               validatorId: id,
               slot,
@@ -788,6 +797,7 @@ export class PosEngine {
               sourceId: view.justified.blockId,
               targetEpoch: epoch,
               targetId,
+              noPenalty: true,
             };
             this.processAttestation(id, att);
             this.network.broadcast(id, "pos.attestation", att);
@@ -808,6 +818,7 @@ export class PosEngine {
           sourceId: view.justified.blockId,
           targetEpoch: epoch,
           targetId: targetA,
+          malicious: true,
         };
         const attB: PosAttestation = {
           validatorId: id,
@@ -817,6 +828,7 @@ export class PosEngine {
           sourceId: view.justified.blockId,
           targetEpoch: epoch,
           targetId: fakeTargetB,
+          malicious: true,
         };
         this.processAttestation(id, attA);
         this.network.broadcast(id, "pos.attestation", attA);
@@ -828,7 +840,7 @@ export class PosEngine {
       const candidateTarget = this.checkpointForEpoch(view.head, epoch);
       if (!candidateTarget) continue; // no block yet in this epoch
 
-      const previousTarget = view.ownEpochVote.get(epoch);
+      const previousTarget = view.ownEpochVote.get(epoch) ?? view.seenTargetVotes.get(`${id}:${epoch}`);
       // Honest Casper guard: if we already voted for a target in this epoch, keep voting for it
       // (never slash ourselves by switching target mid-epoch).
       const targetId = previousTarget ?? candidateTarget;
@@ -1014,13 +1026,17 @@ export class PosEngine {
     const voteKey = `${att.validatorId}:${att.targetEpoch}`;
     const prevTarget = view.seenTargetVotes.get(voteKey);
     if (prevTarget && prevTarget !== att.targetId) {
-      this.handleEquivocationDetected(att.validatorId, "double-vote", {
-        epoch: att.targetEpoch,
-        targetA: prevTarget,
-        targetB: att.targetId,
-        detectedBy: nodeId,
-      });
-      if (this.slashingEnabled) return;
+      const wasNoPenalty = Boolean(att.noPenalty) || this.noPenaltyVotes.has(voteKey);
+      const isHonest = (this.network.strategyOf(att.validatorId) ?? "honest") === "honest";
+      if (!(this.slashingEnabled && wasNoPenalty && isHonest && !att.malicious)) {
+        this.handleEquivocationDetected(att.validatorId, "double-vote", {
+          epoch: att.targetEpoch,
+          targetA: prevTarget,
+          targetB: att.targetId,
+          detectedBy: nodeId,
+        });
+        if (this.slashingEnabled) return;
+      }
     } else {
       view.seenTargetVotes.set(voteKey, att.targetId);
     }

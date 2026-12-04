@@ -4,7 +4,7 @@
  * Adds the two guided scenarios on top of the engine's own API:
  *   A. Equivocation → slashing (`doubleVote`).
  *   B. Nothing-at-stake → finality stall (`allowNothingAtStake`, `splitNetwork`,
- *      automatic `heal` after SPLIT_SLOTS slots).
+ *      manual `heal` whenever the user clicks Reconnect).
  * Log events become story lines (deduplicated where the engine reports the
  * same fact once per receiving node) and short-lived canvas effects.
  */
@@ -21,8 +21,6 @@ export type PosFx =
   | { kind: "finalized"; blockId: string; realT: number }
   | { kind: "slashed"; validator: number; realT: number };
 
-/** Slots the scenario-B split lasts before the network reconnects by itself. */
-export const SPLIT_SLOTS = 5;
 export const SPLIT_GROUPS: number[][] = [
   [0, 1],
   [2, 3],
@@ -65,9 +63,7 @@ export function makePosConfig(txOn = true): PosConfig {
 export class PosSimController extends SimLoop {
   engine: PosEngine;
   fx: PosFx[] = [];
-  /** Virtual time at which the scenario-B split heals automatically. */
-  healAt: number | null = null;
-  /** Unpunished double votes seen since the last reset (for scenario B's result line). */
+  /** Unpunished double votes seen since the current round started (for scenario B's result line). */
   unpunished = 0;
   /** Finalized epoch at the moment the network split (scenario B). */
   finalizedAtSplit: number | null = null;
@@ -104,7 +100,6 @@ export class PosSimController extends SimLoop {
     this.engine = new PosEngine(config);
     this.resetLoopState();
     this.fx = [];
-    this.healAt = null;
     this.unpunished = 0;
     this.finalizedAtSplit = null;
     this.healedOnce = false;
@@ -127,12 +122,8 @@ export class PosSimController extends SimLoop {
     this.runTo(Math.max(next, this.simNow));
   }
 
-  /** Advance to `target`, healing a scenario-B split exactly on schedule. */
+  /** Advance the engine to `target` and expire old visual effects. */
   private runTo(target: number): void {
-    if (this.healAt !== null && target >= this.healAt) {
-      this.engine.run(this.healAt);
-      this.heal();
-    }
     this.engine.run(target);
     this.simNow = target;
     this.fx = this.fx.filter((f) => performance.now() - f.realT < FX_TTL_MS);
@@ -183,34 +174,29 @@ export class PosSimController extends SimLoop {
     this.revision++;
   }
 
-  /** Scenario B step 1: switch slashing off and let validators back every branch. */
+  /** Scenario B step 1: switch slashing off, let validators back every branch, and start a fresh round. */
   allowNothingAtStake(): void {
+    this.healedOnce = false;
+    this.unpunished = 0;
+    this.finalizedAtSplit = null;
     this.engine.setSlashingEnabled(false);
     this.engine.setNothingAtStake(true);
     this.revision++;
   }
 
-  /** Scenario B step 2: split 60% | 40% stake; reconnects after SPLIT_SLOTS slots. */
+  /** Scenario B step 2: split 60% | 40% stake until the user clicks Reconnect. */
   splitNetwork(): void {
     if (this.isSplit) return;
     this.finalizedAtSplit = this.engine.finalizedCheckpoint(0).epoch;
     this.engine.network.partition(SPLIT_GROUPS);
-    this.healAt = Math.max(this.simNow, this.engine.clock.time) + SPLIT_SLOTS * this.slotMs;
     this.revision++;
   }
 
   heal(): void {
     if (!this.isSplit) return;
     this.engine.network.heal();
-    this.healAt = null;
     this.healedOnce = true;
     this.revision++;
-  }
-
-  /** Slots left before an active split heals itself. */
-  slotsUntilHeal(): number | null {
-    if (this.healAt === null) return null;
-    return Math.max(0, Math.ceil((this.healAt - this.simNow) / this.slotMs));
   }
 
   // --------------------------------------------------------------- events

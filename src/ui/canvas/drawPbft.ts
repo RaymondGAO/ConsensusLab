@@ -347,30 +347,45 @@ function drawLadder(
   const round = frame.round;
   const q = frame.quorum;
   const w = x1 - x0;
+  const lastFinal = [...opts.fx].reverse().find((f): f is Extract<PbftFx, { kind: "finalized" }> => f.kind === "finalized" && opts.now - f.realT < 1600);
+  const inVc = Boolean(round?.inViewChange);
+  // Hold the just-completed round in green while waiting for the next proposal so Prepare/Commit quorums stay readable.
+  const holdCompleted = !inVc && !round?.blockId && Boolean(lastFinal);
+  const shownSeq = holdCompleted ? lastFinal!.seq : (round?.seq ?? 0);
+  const shownPrimary = holdCompleted ? lastFinal!.primary : frame.primary;
+  const prepares = holdCompleted ? q : (round?.prepares ?? 0);
+  const commits = holdCompleted ? q : (round?.commits ?? 0);
+  const step = inVc ? -1 : holdCompleted ? 4 : !round?.blockId ? 0 : prepares < q ? 1 : commits < q ? 2 : 3;
+
   fg.textBaseline = "middle";
   fg.textAlign = "left";
   fg.font = `600 13.5px ${MONO}`;
   fg.fillStyle = theme.ink;
-  fg.fillText(`ROUND #${String(round?.seq ?? 0).padStart(3, "0")} · AS R${frame.viewNode} SEES IT`, x0, 16);
+  fg.fillText(`ROUND #${String(shownSeq).padStart(3, "0")} · AS R${frame.viewNode} SEES IT`, x0, 16);
   fg.textAlign = "right";
   fg.font = `500 13px ${MONO}`;
   fg.fillStyle = theme.ink2;
   fg.fillText(`View ${round?.view ?? 0}`, x1, 16);
 
-  const lastFinal = [...opts.fx].reverse().find((f): f is Extract<PbftFx, { kind: "finalized" }> => f.kind === "finalized" && opts.now - f.realT < 1600);
-  const inVc = Boolean(round?.inViewChange);
-  const prepares = round?.prepares ?? 0;
-  const commits = round?.commits ?? 0;
-  const step = inVc ? -1 : !round?.blockId ? 0 : prepares < q ? 1 : commits < q ? 2 : 3;
-
   const me = `R${frame.viewNode}`;
   const rows: Array<{ title: string; sub: string; votes?: number }> = [
-    { title: "1 PRE-PREPARE", sub: round?.blockId ? `Leader R${frame.primary} sent the block` : `Waiting for leader R${frame.primary}…` },
-    { title: "2 PREPARE", sub: `${me} collects “I saw it too”`, votes: prepares },
-    { title: "3 COMMIT", sub: `${me} collects “ready to write”`, votes: commits },
+    {
+      title: "1 PRE-PREPARE",
+      sub: step > 0 ? `Leader R${shownPrimary} broadcast block` : `Waiting for leader R${frame.primary}…`,
+    },
+    {
+      title: "2 PREPARE",
+      sub: prepares >= q ? `Quorum reached (${Math.min(prepares, frame.n)}/${q})` : `${me} collecting prepare votes…`,
+      votes: prepares,
+    },
+    {
+      title: "3 COMMIT",
+      sub: commits >= q ? `Quorum reached (${Math.min(commits, frame.n)}/${q})` : `${me} collecting commit votes…`,
+      votes: commits,
+    },
     {
       title: "FINAL",
-      sub: lastFinal ? `Block #${String(lastFinal.seq).padStart(3, "0")} final ✓` : `Needs ${q} commits · no undo`,
+      sub: holdCompleted || (step >= 3 && lastFinal) ? `Block #${String(lastFinal!.seq).padStart(3, "0")} finalized` : `Final once ${q} commits arrive`,
     },
   ];
   const top = 34;
@@ -378,31 +393,31 @@ function drawLadder(
   const gap = 8;
   rows.forEach((row, i) => {
     const y = top + i * (rh + gap);
-    const activeRow = i === step || (i === 3 && Boolean(lastFinal));
-    const done = step > i && !inVc;
-    const isFinalLit = i === 3 && Boolean(lastFinal);
+    const done = !inVc && (step > i || (i === 3 && holdCompleted));
+    const activeRow = !inVc && !done && i === step;
+    const isFinalLit = i === 3 && done;
     bg.fillStyle = theme.card;
     bg.globalAlpha = inVc ? 0.45 : 1;
     bg.fillRect(x0, y, w, rh);
-    if (isFinalLit && !inVc) {
+    if (done) {
       bg.save();
       bg.fillStyle = theme.green;
-      bg.globalAlpha = theme.dark ? 0.16 : 0.1;
+      bg.globalAlpha = isFinalLit ? (theme.dark ? 0.16 : 0.1) : theme.dark ? 0.09 : 0.055;
       bg.fillRect(x0, y, w, rh);
       bg.restore();
     }
-    bg.strokeStyle = isFinalLit ? theme.green : activeRow ? theme.cyan : theme.ink3;
-    bg.lineWidth = activeRow ? 2.5 : 1;
+    bg.strokeStyle = done ? theme.green : activeRow ? theme.cyan : theme.ink3;
+    bg.lineWidth = isFinalLit || activeRow ? 2.5 : done ? 1.5 : 1;
     bg.strokeRect(x0 + 0.5, y + 0.5, w - 1, rh - 1);
     bg.globalAlpha = 1;
 
     fg.globalAlpha = inVc ? 0.45 : 1;
     fg.textAlign = "left";
     fg.font = `700 14.5px ${DISPLAY}`;
-    fg.fillStyle = theme.ink;
+    fg.fillStyle = done ? theme.green : theme.ink;
     fg.fillText(done ? `${row.title} ✓` : row.title, x0 + 12, y + 18);
     fg.font = `500 13.5px ${MONO}`;
-    fg.fillStyle = isFinalLit ? theme.green : theme.ink2;
+    fg.fillStyle = done ? theme.green : theme.ink2;
     fg.fillText(row.sub, x0 + 12, y + 39, w - (row.votes !== undefined ? 120 : 24));
 
     if (row.votes !== undefined) {
@@ -442,11 +457,18 @@ function drawLadder(
   if (inVc && round) {
     const y = top + rh + gap - 4;
     const h = rh * 2 + gap + 8;
-    bg.fillStyle = theme.card;
-    bg.fillRect(x0 + 18, y, w - 36, h);
-    bg.strokeStyle = theme.ink;
-    bg.lineWidth = 2.5;
-    bg.strokeRect(x0 + 19, y + 1, w - 38, h - 2);
+    const cx = x0 + 18;
+    const cw = w - 36;
+    // Draw the card on `fg` (above the dimmed ladder text) so it is 100% opaque.
+    fg.save();
+    fg.globalAlpha = 1;
+    fg.fillStyle = theme.shadow;
+    fg.fillRect(cx + 4, y + 4, cw, h);
+    fg.fillStyle = theme.card;
+    fg.fillRect(cx, y, cw, h);
+    fg.strokeStyle = theme.ink;
+    fg.lineWidth = 2.5;
+    fg.strokeRect(cx + 1, y + 1, cw - 2, h - 2);
     fg.textAlign = "center";
     fg.font = `700 15px ${DISPLAY}`;
     fg.fillStyle = theme.ink;
@@ -455,6 +477,7 @@ function drawLadder(
     fg.font = `500 13px ${MONO}`;
     fg.fillStyle = theme.ink2;
     fg.fillText(`Votes to replace the leader: ${round.viewChangeVotes}/${q}`, x0 + w / 2, y + h / 2 + 12);
+    fg.restore();
   }
 
   // Quorum rule and the current verdict.

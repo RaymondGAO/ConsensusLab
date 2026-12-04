@@ -54,7 +54,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "02 · Chain",
     title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The top row follows Validator 0's canonical chain — blocks from other proposers briefly appear below while propagating across the network, or stay below on a competing fork. The first block (⚑) becomes Justified at 2/3 stake, then Finalized once the next epoch is also justified. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
@@ -62,7 +62,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "03 · Scenarios",
     title: "Slashing & Nothing-at-Stake",
     accent: "red",
-    body: "A: Validator 3 double-votes and loses half its stake. B: turn off penalties and split the network to see Safe Stall below 2/3 stake and free double-voting.",
+    body: "A: Validator 3 double-votes and loses half its stake immediately. B: turn off penalties and partition the network into 60% vs 40% — neither side reaches 2/3 (Safe Stall), and after reconnecting, rational validators vote on both forks for free (Nothing-at-Stake), showing why slashing is essential.",
   },
   {
     id: "validators",
@@ -84,7 +84,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Logs proposals, checkpoints, splits, and slashings in plain English. Expand Developer View below for raw metrics.",
+    body: "Records proposals, checkpoints, splits, and slashings as a live timeline. Expand Developer View below for raw metrics.",
   },
   {
     id: "ready",
@@ -94,7 +94,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     body: "Simulation starts paused. Quick sequence:",
     checklist: [
       "Click ▶ Play in 01 Controls.",
-      "Wait until Epoch 1 is marked FINAL.",
+      "Wait until Epoch 1 is Finalized.",
       "In 03 Scenarios, click ◆ Double-vote and watch Validator 3's stake burn.",
     ],
   },
@@ -318,7 +318,13 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                   refresh();
                 }}
               />
-              <TermToggle label="Background Trading" checked={txOn} onChange={setTx} />
+              <TermToggle
+                label="Background Trading"
+                labelHint="Auto-generated transfers between users"
+                labelTipAlign="right"
+                checked={txOn}
+                onChange={setTx}
+              />
             </div>
           </div>
         </section>
@@ -329,7 +335,18 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               n="02"
               title="Chain"
               id="pos-chain-title"
-              meta={`${sim.engine.slotsPerEpoch} slots / epoch · 4 validators${sim.isSplit ? " · Network split" : ""}`}
+              meta={
+                <>
+                  {sim.engine.slotsPerEpoch} slots / epoch · 4 validators ·{" "}
+                  <TermTip
+                    tip="Top row follows Validator 0's canonical chain — blocks from V1–V3 appear below briefly while propagating across the network, or stay below on a competing fork"
+                    align="left"
+                  >
+                    V0's view
+                  </TermTip>
+                  {sim.isSplit ? " · Network split" : ""}
+                </>
+              }
               metaAlign="left"
             />
             <PosChainCanvas sim={sim} active={active} getValidatorRectRef={getValidatorRectRef} />

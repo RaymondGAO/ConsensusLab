@@ -14,6 +14,17 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
   const vals = engine.validators();
   const totalActive = engine.totalActiveStake();
   const maxInitial = Math.max(...vals.map((v) => v.initialStake), 1);
+  const split = sim.isSplit;
+  const groups = engine.network.partitions;
+  const groupOf = (id: number) => Math.max(0, groups.findIndex((g) => g.includes(id)));
+  const pctA =
+    split && totalActive > 0
+      ? Math.round((vals.filter((v) => !v.slashed && groupOf(v.id) === 0).reduce((s, v) => s + v.stake, 0) / totalActive) * 100)
+      : 0;
+  const pctB =
+    split && totalActive > 0
+      ? Math.round((vals.filter((v) => !v.slashed && groupOf(v.id) === 1).reduce((s, v) => s + v.stake, 0) / totalActive) * 100)
+      : 0;
   const proposed = new Map<number, number>();
   for (const b of engine.chainOf(0)) {
     const p = Number(b.extra.proposerId ?? -1);
@@ -32,12 +43,28 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
 
   return (
     <section className="panel wallets-panel pos-validators" aria-labelledby="validators-title" data-tour="pos-validators">
-      <SectionHead n="04" title="Validators & Stake" id="validators-title" meta={<>Active stake <NumberPopIn value={totalActive} /></>} />
+      <SectionHead
+        n="04"
+        title="Validators & Stake"
+        id="validators-title"
+        meta={
+          split ? (
+            <>
+              <span className="pos-split-meta">Split · {pctA}% | {pctB}%</span> · Active stake <NumberPopIn value={totalActive} />
+            </>
+          ) : (
+            <>Active stake <NumberPopIn value={totalActive} /></>
+          )
+        }
+      />
       <ul className="wallets pos-val-grid">
         {vals.map((v) => {
           const online = engine.network.isOnline(v.id);
+          const group = groupOf(v.id);
           const pct = totalActive > 0 && !v.slashed ? Math.round((v.stake / totalActive) * 100) : 0;
           const burned = v.initialStake - v.stake;
+          const tagLabel = v.slashed ? "Slashed" : !online ? "Offline" : split ? (group === 0 ? "Group A" : "Group B") : "Active";
+          const tagTone = v.slashed ? "red" : split && online ? (group === 0 ? "split-a" : "split-b") : "";
           return (
             <li key={v.id} className={`${v.slashed ? "attacker slashed" : ""}`}>
               <div className="wallet-head">
@@ -45,7 +72,7 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
                   <span className={`mk m${v.id}`}>{minerMark(v.id)}</span>
                   Validator {v.id}
                 </span>
-                <em className={`tag ${v.slashed ? "red" : ""}`}>{v.slashed ? "Slashed" : online ? "Active" : "Offline"}</em>
+                <em className={`tag ${tagTone}`}>{tagLabel}</em>
               </div>
               <div className="pos-stake-bar" role="img" aria-label={`Stake ${v.stake} of ${v.initialStake}${burned > 0 ? `, ${burned} burned` : ""}`}>
                 <span className="pos-stake-fill" style={{ width: `${(v.stake / maxInitial) * 100}%` }} />
