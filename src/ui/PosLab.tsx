@@ -54,7 +54,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "02 · Chain",
     title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is one slot and four slots form an epoch. The first block (⚑) becomes Justified at 2/3 stake, then Finalized once the next epoch is also justified. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The top row follows Validator 0's canonical chain — blocks from other proposers briefly appear below while propagating across the network, or stay below on a competing fork. The first block (⚑) becomes Justified at 2/3 stake, then Finalized once the next epoch is also justified. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
@@ -335,7 +335,18 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               n="02"
               title="Chain"
               id="pos-chain-title"
-              meta={`${sim.engine.slotsPerEpoch} slots / epoch · 4 validators${sim.isSplit ? " · Network split" : ""}`}
+              meta={
+                <>
+                  {sim.engine.slotsPerEpoch} slots / epoch · 4 validators ·{" "}
+                  <TermTip
+                    tip="Top row follows Validator 0's canonical chain — blocks from V1–V3 appear below briefly while propagating across the network, or stay below on a competing fork"
+                    align="left"
+                  >
+                    V0's view
+                  </TermTip>
+                  {sim.isSplit ? " · Network split" : ""}
+                </>
+              }
               metaAlign="left"
             />
             <PosChainCanvas sim={sim} active={active} getValidatorRectRef={getValidatorRectRef} />

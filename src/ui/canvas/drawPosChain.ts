@@ -65,6 +65,9 @@ export interface CardRect {
 /** Per-canvas animation memory that survives between frames. */
 export interface PosAnim {
   bornAt: Map<string, number>;
+  /** Smoothed vertical centre per block id so lane transitions (propagating → canonical / reorg) glide smoothly. */
+  blockY: Map<string, number>;
+  lastNow: number;
   /** Replays a left-to-right drop-in wave over visible blocks on the next frame. */
   wavePending: boolean;
   scene: SceneBlock[];
@@ -75,7 +78,17 @@ export interface PosAnim {
 }
 
 export function newPosAnim(): PosAnim {
-  return { bornAt: new Map(), wavePending: true, scene: [], ghosts: [], cubes: [], packets: [], cards: new Map() };
+  return {
+    bornAt: new Map(),
+    blockY: new Map(),
+    lastNow: 0,
+    wavePending: true,
+    scene: [],
+    ghosts: [],
+    cubes: [],
+    packets: [],
+    cards: new Map(),
+  };
 }
 
 export function visibleSlots(width: number): number {
@@ -205,15 +218,30 @@ export function drawPosChain(
   const visible = frame.blocks.filter((b) => b.slot >= lo && b.slot <= hi);
 
   // -------------------------------------------------- drop-in timing (age)
+  const dt = anim.lastNow > 0 ? Math.min(0.1, Math.max(0, (now - anim.lastNow) / 1000)) : 0;
+  anim.lastNow = now;
+  const laneEase = 1 - Math.exp(-dt * 8.5);
+
   if (anim.wavePending) {
     anim.wavePending = false;
     const ordered = [...visible].sort((a, b) => a.slot - b.slot || a.lane - b.lane);
     ordered.forEach((b, i) => anim.bornAt.set(b.block.id, now + 120 + i * 55));
   }
-  for (const b of frame.blocks) if (!anim.bornAt.has(b.block.id)) anim.bornAt.set(b.block.id, now);
+  for (const b of frame.blocks) {
+    if (!anim.bornAt.has(b.block.id)) anim.bornAt.set(b.block.id, now);
+    const ty = LANE_Y[b.lane];
+    const curY = anim.blockY.get(b.block.id);
+    if (curY === undefined || opts.reduced) {
+      anim.blockY.set(b.block.id, ty);
+    } else if (curY !== ty) {
+      const nextY = Math.abs(ty - curY) < 0.4 ? ty : curY + (ty - curY) * laneEase;
+      anim.blockY.set(b.block.id, nextY);
+    }
+  }
   if (anim.bornAt.size > 160) {
     const keep = new Set(visible.map((b) => b.block.id));
     for (const id of anim.bornAt.keys()) if (!keep.has(id)) anim.bornAt.delete(id);
+    for (const id of anim.blockY.keys()) if (!keep.has(id)) anim.blockY.delete(id);
   }
 
   // ------------------------------------------------------------ parent links
@@ -223,13 +251,13 @@ export function drawPosChain(
     const age = now - (anim.bornAt.get(b.block.id) ?? now);
     if (!opts.reduced && age < 0) continue;
     const x1 = colX(b.slot, first) - POS_CARD.w / 2;
-    const y1 = LANE_Y[b.lane];
+    const y1 = anim.blockY.get(b.block.id) ?? LANE_Y[b.lane];
     const x0 = colX(b.parentSlot, first) + POS_CARD.w / 2;
-    const y0 = LANE_Y[b.parentLane];
+    const y0 = (b.block.parent ? anim.blockY.get(b.block.parent) : undefined) ?? LANE_Y[b.parentLane];
     bg.strokeStyle = b.lane === 1 ? theme.ink3 : theme.ink2;
     bg.beginPath();
     bg.moveTo(x0, y0);
-    if (y0 === y1) bg.lineTo(x1, y1);
+    if (Math.abs(y0 - y1) < 0.5) bg.lineTo(x1, y1);
     else bg.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1);
     bg.stroke();
   }
@@ -240,9 +268,10 @@ export function drawPosChain(
   anim.scene = [];
   for (const b of visible) {
     const cx = colX(b.slot, first);
-    const cy = LANE_Y[b.lane];
+    const cy = anim.blockY.get(b.block.id) ?? LANE_Y[b.lane];
     centers.set(b.block.id, { x: cx, y: cy });
     const age = now - (anim.bornAt.get(b.block.id) ?? now);
+    const midLaneY = (LANE_Y[0] + LANE_Y[1]) / 2;
     const sb: SceneBlock = {
       id: b.block.id,
       x: cx,
@@ -252,7 +281,7 @@ export function drawPosChain(
       kind:
         b.status === "genesis"
           ? "genesis"
-          : b.lane === 1
+          : b.lane === 1 || cy > midLaneY
             ? "competing"
             : b.slashedProposer && b.status !== "finalized"
               ? "private"
@@ -337,8 +366,27 @@ export function drawPosChain(
   }
 
   // -------------------------------------------------------- fork caption
-  const hasFork = visible.some((b) => b.lane === 1) || opts.split;
-  const caption = opts.split ? "SPLIT · OTHER GROUP'S BRANCH" : hasFork ? "COMPETING BRANCH" : "COMPETING BRANCHES APPEAR HERE";
+  const lane1 = visible.filter((b) => b.lane === 1);
+  const isRealFork =
+    !opts.split &&
+    lane1.some(
+      (b) =>
+        b.slot < frame.currentSlot ||
+        visible.some((o) => o.block.id !== b.block.id && o.block.height === b.block.height),
+    );
+  const isPropagating =
+    !opts.split &&
+    !isRealFork &&
+    (lane1.length > 0 ||
+      visible.some((b) => b.lane === 0 && Math.abs((anim.blockY.get(b.block.id) ?? LANE_Y[0]) - LANE_Y[0]) > 4));
+  const hasFork = opts.split || isRealFork || isPropagating;
+  const caption = opts.split
+    ? "SPLIT · OTHER GROUP'S BRANCH"
+    : isRealFork
+      ? "COMPETING BRANCH"
+      : isPropagating
+        ? "PROPAGATING TO V0…"
+        : "PROPAGATING / COMPETING BRANCHES";
   fg.font = `500 13px ${MONO}`;
   fg.textAlign = "right";
   fg.textBaseline = "middle";
