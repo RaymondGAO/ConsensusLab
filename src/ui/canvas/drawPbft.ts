@@ -457,11 +457,18 @@ function drawLadder(
   if (inVc && round) {
     const y = top + rh + gap - 4;
     const h = rh * 2 + gap + 8;
-    bg.fillStyle = theme.card;
-    bg.fillRect(x0 + 18, y, w - 36, h);
-    bg.strokeStyle = theme.ink;
-    bg.lineWidth = 2.5;
-    bg.strokeRect(x0 + 19, y + 1, w - 38, h - 2);
+    const cx = x0 + 18;
+    const cw = w - 36;
+    // Draw the card on `fg` (above the dimmed ladder text) so it is 100% opaque.
+    fg.save();
+    fg.globalAlpha = 1;
+    fg.fillStyle = theme.shadow;
+    fg.fillRect(cx + 4, y + 4, cw, h);
+    fg.fillStyle = theme.card;
+    fg.fillRect(cx, y, cw, h);
+    fg.strokeStyle = theme.ink;
+    fg.lineWidth = 2.5;
+    fg.strokeRect(cx + 1, y + 1, cw - 2, h - 2);
     fg.textAlign = "center";
     fg.font = `700 15px ${DISPLAY}`;
     fg.fillStyle = theme.ink;
@@ -470,6 +477,7 @@ function drawLadder(
     fg.font = `500 13px ${MONO}`;
     fg.fillStyle = theme.ink2;
     fg.fillText(`Votes to replace the leader: ${round.viewChangeVotes}/${q}`, x0 + w / 2, y + h / 2 + 12);
+    fg.restore();
   }
 
   // Quorum rule and the current verdict.
