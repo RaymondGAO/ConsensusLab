@@ -126,7 +126,7 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
                 Safe Stall · <span className="callout-num">{faultyCount}</span> faulty (&gt; f = {sim.f})
               </div>
               <div>
-                Only {sim.n - faultyCount} honest replicas ({sim.quorum} needed) · Safety held.
+                {sim.n - faultyCount} honest ({sim.quorum} needed) · Safety held.
               </div>
               <div>Use ↺ Restore to resume consensus.</div>
             </div>
