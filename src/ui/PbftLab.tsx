@@ -51,7 +51,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "02 · Replicas & Messages",
     title: "All-to-All Message Flow",
     accent: "cyan",
-    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to inspect its SHA-256 hash (on-chain data is immutable).",
+    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to pin and inspect its SHA-256 hash (on-chain data is immutable).",
   },
   {
     id: "scenarios",
@@ -332,7 +332,11 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               n="02"
               title="Replicas & Messages"
               id="pbft-chain-title"
-              meta={`${sim.n} replicas · tolerates ${sim.f} · leader R${sim.engine.primaryOf(view)}`}
+              meta={
+                <>
+                  <NumberPopIn value={sim.n} /> replicas · tolerates <NumberPopIn value={sim.f} />
+                </>
+              }
               metaAlign="left"
             />
             <PbftCanvas sim={sim} active={active} onMutate={refresh} getReplicaRectRef={getReplicaRectRef} />
@@ -413,7 +417,6 @@ function PbftLegend() {
       <li>
         <span className="sw pbft-watch" /> Watched replica
       </li>
-      <li className="muted">Click a replica to watch · Click a block to inspect</li>
     </ul>
   );
 }

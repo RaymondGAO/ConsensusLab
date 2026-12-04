@@ -45,7 +45,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "chain",
     section: "02 · Chain",
     title: "Live Blockchain & Miners",
-    body: "Public chain in the center, competing forks below, and Miner 3's secret branch in red above. Swipe or drag horizontally to browse history, and click any block to inspect its SHA-256 hash (on-chain data is immutable).",
+    body: "Public chain in the center, competing forks below, and Miner 3's secret branch in red above. Swipe or drag horizontally to browse history, and click any block to pin and inspect its SHA-256 hash (on-chain data is immutable).",
   },
   {
     id: "attack",

@@ -74,15 +74,26 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
           }
         >
           {st.stage === "payment-pending" ? (
-            <>In the waiting room. Watch for a block framed with corner brackets.</>
+            <>
+              In the waiting room.
+              <br />
+              Watch for a block framed with corner brackets.
+            </>
           ) : st.stage === "payment-confirmed" ? (
             <div className="step-callout">
-              Confirmed in <span className="callout-num">#{String(st.paymentHeight).padStart(3, "0")}</span> (
-              <span className="callout-num"><NumberPopIn value={st.confirmations} mode="char" /></span> confirmation
-              {st.confirmations === 1 ? "" : "s"}). {victimLabel} thinks they&apos;ve been paid.
+              <div>
+                Confirmed in <span className="callout-num">#{String(st.paymentHeight).padStart(3, "0")}</span> (
+                <span className="callout-num"><NumberPopIn value={st.confirmations} mode="char" /></span> confirmation
+                {st.confirmations === 1 ? "" : "s"}).
+              </div>
+              <div>{victimLabel} thinks they&apos;ve been paid.</div>
             </div>
           ) : (
-            <>A normal payment onto the public chain. {victimLabel}&apos;s balance goes up.</>
+            <>
+              A normal payment onto the public chain.
+              <br />
+              {victimLabel}&apos;s balance goes up.
+            </>
           )}
         </Step>
 
@@ -122,7 +133,8 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
         >
           {st.stage === "succeeded" ? (
             <div className="step-callout tone-red">
-              Done. Every node adopted the longer secret chain. {victimLabel}&apos;s payment is gone.
+              <div>Done. Every node adopted the longer secret chain.</div>
+              <div>{victimLabel}&apos;s payment is gone.</div>
             </div>
           ) : (
             <>
@@ -201,11 +213,25 @@ function RaceMeter({ st, attacker }: { st: Extract<AttackStatus, { stage: "racin
         </span>
       </div>
       <p className="race-note">
-        {gap < 0
-          ? `${attacker} is ${-gap} behind. Catching up is probabilistic; higher hashpower improves its chances.`
-          : gap === 0
-            ? "Tied. Not enough: the secret chain must be strictly longer."
-            : `${attacker} is ${gap} ahead. Reveals at #${String(st.releaseAt).padStart(3, "0")}.`}
+        {gap < 0 ? (
+          <>
+            {attacker} is {-gap} behind.
+            <br />
+            Higher hashpower improves catch-up odds.
+          </>
+        ) : gap === 0 ? (
+          <>
+            Tied.
+            <br />
+            Secret chain must be strictly longer.
+          </>
+        ) : (
+          <>
+            {attacker} is {gap} ahead.
+            <br />
+            Reveals at #{String(st.releaseAt).padStart(3, "0")}.
+          </>
+        )}
       </p>
     </div>
   );

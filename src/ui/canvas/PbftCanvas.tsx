@@ -435,7 +435,6 @@ function PbftBlockCard({
           );
         })}
       </div>
-      {!pinned && <p className="muted small">Click to pin</p>}
     </div>
   );
 }

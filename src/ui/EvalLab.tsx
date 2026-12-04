@@ -804,9 +804,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
             ) : (
               <div className="eval-standby-box mono">
                 <span>
-                  {running
-                    ? "Computing cross-protocol comparison…"
-                    : "Standby · Click Run All in 01 Controls or Run Compare above."}
+                  {running ? "Computing cross-protocol comparison…" : "Standby"}
                 </span>
               </div>
             )}

@@ -52,9 +52,17 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
       <ol className="steps">
         <Step n={1} current={step} title="Reach finality" action={<span className="pos-step-readout mono"><NumberPopIn value={`E${finalized}`} /></span>}>
           {finalized < 1 ? (
-            <>Press Play. Wait until an epoch is marked FINAL on the timeline.</>
+            <>
+              Press Play.
+              <br />
+              Wait until an epoch is marked FINAL.
+            </>
           ) : (
-            <>Epoch {finalized} is final. The network is healthy.</>
+            <>
+              Epoch {finalized} is final.
+              <br />
+              The network is healthy.
+            </>
           )}
         </Step>
         <Step
@@ -79,33 +87,45 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
             </TermButton>
           }
         >
-          Slashing is <strong>{slashingOn ? "on" : "off"}</strong>.{" "}
-          {slashingOn ? "Cheating should cost Validator 3 half its stake." : "Cheating should cost nothing. Try it, then compare with slashing on."}
+          Slashing is <strong>{slashingOn ? "on" : "off"}</strong>.
+          <br />
+          {slashingOn ? "Cheating costs Validator 3 half its stake." : "Cheating costs nothing. Compare with slashing on."}
         </Step>
         <Step n={3} current={step} title="Result" action={null}>
           {!dv ? (
             <>Both signed votes reach the other validators, who compare them.</>
           ) : cheater.slashed ? (
             <div className="step-callout tone-red">
-              Caught. Validator 3&apos;s stake fell from {cheater.initialStake} to{" "}
-              <span className="callout-num"><NumberPopIn value={cheater.stake} /></span> and it is ejected. Finality continues: now at{" "}
-              <span className="callout-num">E<NumberPopIn value={finalized} /></span>.
+              <div>Caught. Validator 3 ejected.</div>
+              <div>
+                Stake burned: {cheater.initialStake} → <span className="callout-num"><NumberPopIn value={cheater.stake} /></span>.
+              </div>
+              <div>
+                Finality continues at <span className="callout-num">E<NumberPopIn value={finalized} /></span>.
+              </div>
             </div>
           ) : dv.slashingOn ? (
-            <div className="step-callout">Votes are traveling. Validators compare them within a slot.</div>
+            <div className="step-callout">
+              <div>Votes are traveling.</div>
+              <div>Validators compare them within a slot.</div>
+            </div>
           ) : (
             <div className="step-callout">
-              Detected, but slashing is off: Validator 3 keeps all <span className="callout-num">{cheater.stake}</span> coins. Nothing stops it from doing this again.{" "}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  sim.reset();
-                  refresh();
-                }}
-              >
-                Reset and try with slashing on
-              </button>
+              <div>
+                Detected, but slashing is off: keeps all <span className="callout-num">{cheater.stake}</span> coins.
+              </div>
+              <div>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    sim.reset();
+                    refresh();
+                  }}
+                >
+                  Reset and try with slashing on
+                </button>
+              </div>
             </div>
           )}
         </Step>
@@ -170,21 +190,29 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
           {split ? (
             groupACanFinalize || groupBCanFinalize ? (
               <div className="step-callout">
-                V0+V1 hold {groupAPct}% and V2+V3 hold {groupBPct}% (Validator 3 was slashed earlier), so one side still reaches 2/3.{" "}
-                <button type="button" className="link" onClick={act(() => sim.reset())}>
-                  Reset
-                </button>{" "}
-                to test a 60% / 40% Safe Stall. Reconnects in <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                <div>V0+V1 hold {groupAPct}% and V2+V3 hold {groupBPct}% (V3 slashed earlier).</div>
+                <div>
+                  <button type="button" className="link" onClick={act(() => sim.reset())}>
+                    Reset
+                  </button>{" "}
+                  for 60% / 40% stall · Reconnects in <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                </div>
               </div>
             ) : (
               <div className="step-callout tone-red">
-                Split {groupAPct}% / {groupBPct}% — neither reaches 2/3. Safe Stall at{" "}
-                <span className="callout-num">E{sim.finalizedAtSplit ?? finalized}</span>. Reconnects in{" "}
-                <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                <div>Split {groupAPct}% / {groupBPct}% — below 2/3 quorum.</div>
+                <div>
+                  Safe Stall at <span className="callout-num">E{sim.finalizedAtSplit ?? finalized}</span> · Reconnects in{" "}
+                  <span className="callout-num"><NumberPopIn value={left ?? 0} /></span> slot{left === 1 ? "" : "s"}.
+                </div>
               </div>
             )
           ) : (
-            <>Cuts the network in two for {SPLIT_SLOTS} slots. Each half keeps building its own branch. Keep Play running.</>
+            <>
+              Splits the network in two for {SPLIT_SLOTS} slots.
+              <br />
+              Keep Play running.
+            </>
           )}
         </Step>
         <Step
@@ -203,9 +231,13 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
             <>After reconnecting, every validator sees both branches and must pick one.</>
           ) : (
             <div className={`step-callout ${sim.unpunished > 0 && noPenalty ? "tone-red" : "tone-green"}`}>
-              Finality paused at E{sim.finalizedAtSplit} and is now <span className="callout-num">E<NumberPopIn value={finalized} /></span>. With no penalty, validators cast{" "}
-              <span className="callout-num"><NumberPopIn value={sim.unpunished} /></span> free double vote{sim.unpunished === 1 ? "" : "s"}.{" "}
-              {noPenalty ? "Turn slashing back on to restore penalties." : "Slashing is back on."}
+              <div>
+                Finality resumed: E{sim.finalizedAtSplit} → <span className="callout-num">E<NumberPopIn value={finalized} /></span>.
+              </div>
+              <div>
+                <span className="callout-num"><NumberPopIn value={sim.unpunished} /></span> free double vote{sim.unpunished === 1 ? "" : "s"} cast.
+              </div>
+              <div>{noPenalty ? "Turn slashing back on to restore penalties." : "Slashing is back on."}</div>
             </div>
           )}
         </Step>

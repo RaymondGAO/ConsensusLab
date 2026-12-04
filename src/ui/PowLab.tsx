@@ -371,7 +371,6 @@ function Legend() {
       <li>
         <span className="sw brackets" /> Payment
       </li>
-      <li className="muted">Click any block to inspect</li>
     </ul>
   );
 }

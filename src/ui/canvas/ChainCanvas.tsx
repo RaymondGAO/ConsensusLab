@@ -575,8 +575,6 @@ function BlockCard(props: {
           );
         })}
       </div>
-
-      {!props.pinned && <p className="muted small">Click to pin</p>}
     </div>
   );
 }

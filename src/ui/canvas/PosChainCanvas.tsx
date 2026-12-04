@@ -422,7 +422,6 @@ function PosBlockCard({
           );
         })}
       </div>
-      {!pinned && <p className="muted small">Click to pin</p>}
     </div>
   );
 }

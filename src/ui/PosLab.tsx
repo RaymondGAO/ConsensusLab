@@ -54,7 +54,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "02 · Chain",
     title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to pin and inspect its SHA-256 hash (on-chain data is immutable), and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
@@ -406,7 +406,6 @@ function PosLegend({ scenario }: { scenario: ScenarioId }) {
       <li className="red">
         <span className="sw dashed-red" /> Slashed proposer
       </li>
-      <li className="muted">Click any block to inspect</li>
     </ul>
   );
 }

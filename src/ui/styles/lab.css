@@ -386,6 +386,9 @@
   color: var(--ink);
 }
 .step-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   margin-top: 2px;
   padding: 10px 12px;
   background: var(--surface-2);

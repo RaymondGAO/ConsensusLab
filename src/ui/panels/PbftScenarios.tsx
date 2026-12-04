@@ -70,7 +70,19 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
     <>
       <ol className="steps">
         <Step n={1} current={step} title="Watch a block finish" action={<span className="pos-step-readout mono">#{String(blocks).padStart(3, "0")}</span>}>
-          {blocks < 2 ? <>Press Play. Watch one proposal and two voting phases.</> : <>Blocks are finalizing. Leader is R{leader}.</>}
+          {blocks < 2 ? (
+            <>
+              Press Play.
+              <br />
+              Watch one proposal and two voting phases.
+            </>
+          ) : (
+            <>
+              Blocks are finalizing.
+              <br />
+              Leader is R{leader}.
+            </>
+          )}
         </Step>
         <Step n={2} current={step} title={`Break leader R${leader}`} action={null}>
           <div className="pbft-fault-grid">
@@ -101,17 +113,29 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
           }
         >
           {!run ? (
-            <>If no valid block arrives in time, the others vote to replace the leader. This is a view change.</>
+            <>
+              If no valid block arrives in time, others replace the leader.
+              <br />
+              This is a view change.
+            </>
           ) : run.recoveredAt === null ? (
             <div className="step-callout tone-cyan">
-              R{run.replica} is <strong>{FAULT_WORD[run.kind]}</strong>. Waiting for timeout…{" "}
-              <span className="callout-num">{secs(Math.max(0, sim.simNow - run.at))}</span>
+              <div>
+                R{run.replica} is <strong>{FAULT_WORD[run.kind]}</strong>.
+              </div>
+              <div>
+                Waiting for timeout… <span className="callout-num">{secs(Math.max(0, sim.simNow - run.at))}</span>
+              </div>
             </div>
           ) : (
             <div className="step-callout tone-green">
-              View changed to leader R{run.newLeader} after <span className="callout-num">{secs(run.recoveredAt - run.at)}</span>.{" "}
-              {Math.max(0, blocks - run.blocks)} new block{blocks - run.blocks === 1 ? "" : "s"} since.{" "}
-              {sim.engine.hasSafetyViolation() ? "Safety violated!" : "Safety held."}
+              <div>
+                View changed to R{run.newLeader} in <span className="callout-num">{secs(run.recoveredAt - run.at)}</span>.
+              </div>
+              <div>
+                {Math.max(0, blocks - run.blocks)} new block{blocks - run.blocks === 1 ? "" : "s"} since ·{" "}
+                {sim.engine.hasSafetyViolation() ? "Safety violated!" : "Safety held."}
+              </div>
             </div>
           )}
         </Step>
@@ -153,15 +177,29 @@ function TraitorsScenario({ sim, refresh }: { sim: PbftSimController; refresh: (
         </Step>
         <Step n={2} current={step} title="Result" action={null}>
           {k === 0 ? (
-            <>Everyone is honest. Press Play, then add traitors one at a time.</>
+            <>
+              Everyone is honest.
+              <br />
+              Press Play, then add traitors one at a time.
+            </>
           ) : !over ? (
             <div className="step-callout tone-green">
-              Still working: <span className="callout-num">{since}</span> new block{since === 1 ? "" : "s"}. {honest} honest replicas ≥ {q} votes needed.
+              <div>
+                Still working: <span className="callout-num">{since}</span> new block{since === 1 ? "" : "s"}.
+              </div>
+              <div>
+                {honest} honest replicas ≥ {q} votes needed.
+              </div>
             </div>
           ) : (
             <div className="step-callout tone-red">
-              Safe Stall for <span className="callout-num">{secs(sim.stalledMs())}</span>: only {honest} honest replicas, {q} votes needed. Safety held.
-              {n === 4 ? " Switch Replicas to 7 in 01 Controls to raise the bound to 3." : ""}
+              <div>
+                Safe Stall · <span className="callout-num">{secs(sim.stalledMs())}</span>
+              </div>
+              <div>
+                Only {honest} honest replicas ({q} needed) · Safety held.
+              </div>
+              {n === 4 && <div>Try Replicas = 7 in 01 Controls.</div>}
             </div>
           )}
         </Step>
