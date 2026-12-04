@@ -218,8 +218,8 @@ function narratePos(
         : line("⚖️", "Slashing is OFF: double-voting now costs nothing.", "warn");
     case "scenario.nothing-at-stake":
       return d.enabled
-        ? line("🎲", "Nothing-at-stake behaviour is ON: with no penalty, validators vote for every competing branch just in case.", "warn")
-        : line("🎲", "Nothing-at-stake behaviour is OFF: each validator votes for one branch only.");
+        ? line("🎲", "Nothing-at-Stake behavior is ON: with no penalty, validators vote for every competing branch just in case.", "warn")
+        : line("🎲", "Nothing-at-Stake behavior is OFF: each validator votes for one branch only.");
     case "net.partition": {
       const groups = (d.groups as number[][] | undefined) ?? [];
       const text = groups.map((g) => g.map((id) => `V${id}`).join("+")).join(" | ");
@@ -274,7 +274,7 @@ function narratePbft(
     case "pbft.prepared":
       return line("☑", `${rep(d.node)} heard ${d.votes} matching PREPARE votes (${q} needed) and sent COMMIT.`);
     case "pbft.finalized":
-      return line("🔒", `Block ${blk(d.seq)} is FINAL after ${d.afterMs} ms: ${q} of ${n} replicas agreed in both voting rounds. It can never be undone.`, "good");
+      return line("🔒", `Block ${blk(d.seq)} is FINAL after ${d.afterMs} ms: ${q} of ${n} replicas agreed in both voting phases. It can never be undone.`, "good");
     case "pbft.rejected":
       return line("🛑", `${rep(d.node)} rejected a block from ${rep(d.from)}: ${String(d.reason ?? "invalid")}.`, "bad");
     case "pbft.view-change-start":

@@ -12,15 +12,15 @@ import { Step } from "./AttackGuide";
 export type PbftScenarioId = "leader" | "traitors";
 
 const SCENARIOS = [
-  { value: "leader" as const, label: "A · Bad leader", hint: "The leader misbehaves; the others replace it" },
+  { value: "leader" as const, label: "A · Bad leader", hint: "The leader misbehaves and the others replace it" },
   { value: "traitors" as const, label: "B · Traitors", hint: "How many traitors can the committee survive?", hintAlign: "right" as const },
 ];
 
-const FAULTS: Array<{ kind: LeaderFault; label: string; title: string }> = [
-  { kind: "crash", label: "⏻ Crash", title: "The leader goes offline" },
-  { kind: "silent", label: "… Silent", title: "Online, but never proposes or votes" },
-  { kind: "lie", label: "◆ Lie", title: "Sends a forged block whose fingerprint doesn't match" },
-  { kind: "equivocate", label: "◆ Two-faced", title: "Sends different blocks to different replicas" },
+const FAULTS: Array<{ kind: LeaderFault; label: string; title: string; tipAlign?: "left" | "center" | "right" }> = [
+  { kind: "crash", label: "⏻ Crash", title: "The leader goes offline", tipAlign: "left" },
+  { kind: "silent", label: "… Silent", title: "Online, but never proposes or votes", tipAlign: "right" },
+  { kind: "lie", label: "◆ Lie", title: "Sends a forged block whose hash does not match", tipAlign: "left" },
+  { kind: "equivocate", label: "◆ Two-faced", title: "Sends different blocks to different replicas", tipAlign: "right" },
 ];
 
 const FAULT_WORD: Record<LeaderFault, string> = {
@@ -41,7 +41,7 @@ interface Props {
 export function PbftScenarios({ sim, scenario, onScenario, onReplicas, refresh }: Props) {
   return (
     <>
-      <TermSelect label="Scenario" options={SCENARIOS} value={scenario} onChange={onScenario} tourId="scenario-pick" />
+      <TermSelect label="Scenario" options={SCENARIOS} value={scenario} onChange={onScenario} tourId="pbft-scenario-pick" />
       {scenario === "leader" ? (
         <BadLeaderScenario sim={sim} refresh={refresh} />
       ) : (
@@ -51,7 +51,7 @@ export function PbftScenarios({ sim, scenario, onScenario, onReplicas, refresh }
   );
 }
 
-const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
 function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: () => void }) {
   const run = sim.leaderFault;
@@ -81,6 +81,7 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
               <TermButton
                 key={f.kind}
                 variant={f.kind === "lie" || f.kind === "equivocate" ? "danger" : "default"}
+                tipAlign={f.tipAlign}
                 onClick={() => fault(f.kind)}
                 disabled={step < 2}
                 title={f.title}
@@ -124,7 +125,7 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
   const n = sim.n;
   const f = sim.f;
   const q = sim.quorum;
-  const k = sim.faulty;
+  const k = Math.min(f + 1, sim.engine.faultyCount());
   const honest = n - k;
   const over = k > f;
   const since = Math.max(0, sim.blocks - sim.blocksAtFaulty);
@@ -132,7 +133,8 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
   const meter = Array.from({ length: f + 2 }, (_, i) => ({
     value: i,
     label: String(i),
-    hint: i <= f ? `${i} traitor${i === 1 ? "" : "s"}: within f = ${f}` : `f + 1 = ${i}: one too many`,
+    hint: i <= f ? `${i} traitor${i === 1 ? "" : "s"}: within f = ${f}` : `f + 1 = ${i}: exceeds fault bound`,
+    hintAlign: i === f + 1 ? ("right" as const) : i === 0 ? ("left" as const) : ("center" as const),
     danger: i > f,
   }));
 
@@ -172,7 +174,7 @@ function TraitorsScenario({ sim, refresh, onReplicas }: { sim: PbftSimController
             </span>
           ) : (
             <span className="red-text">
-              Stalled for {secs(sim.stalledMs())}: only {honest} honest replicas, {q} votes needed. Nothing wrong was written (safety held).
+              Safe Stall for {secs(sim.stalledMs())}: only {honest} honest replicas, {q} votes needed. Nothing wrong was written (safety held).
               {n === 4 ? " Now try N = 7: the boundary moves to 3." : ""}
             </span>
           )}

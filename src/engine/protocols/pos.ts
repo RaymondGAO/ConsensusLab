@@ -21,7 +21,14 @@ import { SimLog } from "../kernel/log";
 import { Metrics } from "../kernel/metrics";
 import { Network } from "../kernel/network";
 import { Rng } from "../kernel/rng";
-import type { Block, ByzantineStrategy, Tx } from "../kernel/types";
+import type {
+  Block,
+  BlockTamperReport,
+  ByzantineStrategy,
+  TamperTxDiff,
+  TamperTxEdit,
+  Tx,
+} from "../kernel/types";
 
 export interface PosValidator {
   id: number;
@@ -478,6 +485,103 @@ export class PosEngine {
     };
     mutator(copy.txs);
     return this.verifyBlock(copy);
+  }
+
+  /**
+   * Non-destructive tamper audit: apply one or more transaction amount edits on
+   * a copy of `blockId`, recompute Merkle root and SHA-256 block hash, run
+   * `verifyBlock()`, and list all descendant blocks invalidated by the broken
+   * parent hash link.
+   */
+  inspectTamper(blockId: string, edits: readonly TamperTxEdit[]): BlockTamperReport | null {
+    const node = this.tree.get(blockId);
+    if (!node || node.block.parent === null) return null;
+
+    const byIndex = new Map<number, number>();
+    for (const edit of edits) {
+      if (!Number.isInteger(edit.txIndex) || edit.txIndex < 0 || edit.txIndex >= node.block.txs.length) continue;
+      if (!Number.isFinite(edit.amount) || edit.amount < 0) continue;
+      const orig = node.block.txs[edit.txIndex];
+      if (edit.amount === orig.amount) {
+        byIndex.delete(edit.txIndex);
+      } else {
+        byIndex.set(edit.txIndex, edit.amount);
+      }
+    }
+    if (byIndex.size === 0) return null;
+
+    const copy: Block = {
+      ...node.block,
+      txs: node.block.txs.map((t) => ({ ...t })),
+      extra: { ...node.block.extra },
+    };
+    const diffs: TamperTxDiff[] = [];
+    for (const [txIndex, amount] of [...byIndex.entries()].sort((a, b) => a[0] - b[0])) {
+      const orig = node.block.txs[txIndex];
+      const tamperedTxId = sha256Hex(orig.from, orig.to, amount, orig.nonce);
+      copy.txs[txIndex] = { ...orig, amount, id: tamperedTxId };
+      diffs.push({
+        txIndex,
+        from: orig.from,
+        to: orig.to,
+        originalAmount: orig.amount,
+        tamperedAmount: amount,
+        originalTxId: orig.id,
+        tamperedTxId,
+      });
+    }
+
+    const originalMerkleRoot =
+      (node.block.extra.merkleRoot as string | undefined) ?? merkleRoot(node.block.txs.map((t) => t.id));
+    const tamperedMerkleRoot = merkleRoot(copy.txs.map((t) => t.id));
+    const slot = (copy.extra.slot as number) ?? 0;
+    const epoch = (copy.extra.epoch as number) ?? 0;
+    const proposerId = (copy.extra.proposerId as number) ?? -1;
+    const salt = (copy.extra.salt as number) ?? 0;
+    const recomputedHash = this.computeBlockHash(
+      copy.parent ?? "",
+      copy.txs,
+      slot,
+      epoch,
+      proposerId,
+      copy.time,
+      copy.height,
+      salt,
+    );
+    const verification = this.verifyBlock(copy);
+
+    const brokenDescendants: string[] = [];
+    const seen = new Set<string>([blockId]);
+    const queue = [...node.children];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      brokenDescendants.push(id);
+      const childNode = this.tree.get(id);
+      if (childNode) {
+        for (const nextId of childNode.children) {
+          if (!seen.has(nextId)) queue.push(nextId);
+        }
+      }
+    }
+
+    return {
+      blockId,
+      blockHeight: node.block.height,
+      edits: diffs,
+      originalMerkleRoot,
+      tamperedMerkleRoot,
+      originalHash: node.block.id,
+      recomputedHash,
+      verification,
+      brokenDescendants,
+    };
+  }
+
+  /** Record a tamper inspection action in the event log without mutating chain state. */
+  recordTamperEvent(kind: "tampered" | "restored", data: Record<string, unknown>): void {
+    this.log.event(kind === "tampered" ? "scenario.tamper" : "scenario.tamper-restored", data);
   }
 
   verifyBlock(block: Block): { error: string; valid: boolean } {

@@ -58,6 +58,12 @@
   right: 12px;
   z-index: 2;
 }
+.canvas-tamper-bar {
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  z-index: 2;
+}
 .canvas-latest-btn {
   min-height: 28px;
   padding: 3px 10px;

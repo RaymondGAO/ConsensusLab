@@ -60,7 +60,7 @@ export class ChainScene {
     packets: Packet[],
     realNow: number,
   ): void {
-    const tk = `${theme.ink}|${theme.paper}|${theme.card}|${theme.cardFinal}|${theme.green}|${theme.red}|${theme.shadow}`;
+    const tk = `${theme.ink}|${theme.paper}|${theme.card}|${theme.cardFinal}|${theme.green}|${theme.red}|${theme.cyan}|${theme.shadow}`;
     if (tk !== this.themeKey) {
       this.themeKey = tk;
       this.clearAll();

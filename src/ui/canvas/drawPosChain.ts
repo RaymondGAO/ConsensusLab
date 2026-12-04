@@ -9,8 +9,8 @@
  *   fg  — block text, JUSTIFIED / FINAL chips, checkpoint flags, card text.
  *
  * Without WebGL the same scene is painted in 2D (bodies, square cubes, votes).
- * Visual vocabulary matches drawChain.ts: ink rules, ink FINAL bodies with a
- * green border, dashed forks, red only for slashed validators.
+ * Visual vocabulary matches drawChain.ts: ink rules, light FINAL bodies with a
+ * green border, dashed forks, red for slashed validators or tampered blocks.
  */
 import { drawMark, type Theme } from "../colors";
 import { blockLook, drawBody2D, DISPLAY, MONO, type Ghost, type SceneBlock } from "./drawChain";
@@ -82,6 +82,11 @@ export function visibleSlots(width: number): number {
   return Math.max(3, Math.floor((width - PAD_X * 2) / POS_COL_W));
 }
 
+/** Maximum back-scroll offset (in slots) so slot 0 (Genesis) is always reachable and wide canvases do not over-scroll. */
+export function maxPosPanOffset(frame: PosFrame, width: number): number {
+  return Math.max(0, frame.currentSlot + 2 - visibleSlots(width));
+}
+
 /** First slot to show so the next (pending) slot sits at the right edge, minus a user offset. */
 export function targetFirstSlot(frame: PosFrame, width: number, offset: number): number {
   const n = visibleSlots(width);
@@ -141,7 +146,7 @@ export function drawPosChain(
     const x1 = colX(band.lastSlot, first) + POS_COL_W / 2;
     if (band.epoch % 2 === 0) {
       bg.fillStyle = theme.paper2;
-      bg.globalAlpha = 0.55;
+      bg.globalAlpha = 0.42;
       bg.fillRect(x0, 0, x1 - x0, POS_STRIP_TOP);
       bg.globalAlpha = 1;
     }
@@ -206,6 +211,10 @@ export function drawPosChain(
     ordered.forEach((b, i) => anim.bornAt.set(b.block.id, now + 120 + i * 55));
   }
   for (const b of frame.blocks) if (!anim.bornAt.has(b.block.id)) anim.bornAt.set(b.block.id, now);
+  if (anim.bornAt.size > 160) {
+    const keep = new Set(visible.map((b) => b.block.id));
+    for (const id of anim.bornAt.keys()) if (!keep.has(id)) anim.bornAt.delete(id);
+  }
 
   // ------------------------------------------------------------ parent links
   bg.lineWidth = 1.5;
@@ -240,9 +249,16 @@ export function drawPosChain(
       y: cy,
       w: POS_CARD.w,
       h: POS_CARD.h,
-      kind: b.status === "genesis" ? "genesis" : b.slashedProposer ? "private" : b.lane === 1 ? "competing" : "main",
+      kind:
+        b.status === "genesis"
+          ? "genesis"
+          : b.lane === 1
+            ? "competing"
+            : b.slashedProposer && b.status !== "finalized"
+              ? "private"
+              : "main",
       final: b.status === "finalized",
-      tamper: "none",
+      tamper: b.tamperState,
       payment: false,
       secretTx: false,
       selected: b.block.id === opts.hoverId,
@@ -252,9 +268,9 @@ export function drawPosChain(
     hits.push({ id: b.block.id, x: cx - POS_CARD.w / 2, y: cy - POS_CARD.h / 2, w: POS_CARD.w, h: POS_CARD.h });
     if (!opts.reduced && age < 0) continue;
 
-    // Text rides the same drop-in as the WebGL body.
+    // Text rides the same downward drop-in as the WebGL body (screen +y is down).
     const t = opts.reduced ? 1 : easeOut(age / 520, 4);
-    const dy = (1 - t) * 24;
+    const dy = -(1 - t) * 24;
     fg.save();
     fg.globalAlpha = Math.min(1, 0.15 + t);
     if (!L.gl) {
@@ -327,6 +343,11 @@ export function drawPosChain(
   fg.textAlign = "right";
   fg.textBaseline = "middle";
   const capW = fg.measureText(caption).width;
+  bg.save();
+  bg.fillStyle = theme.paper;
+  bg.globalAlpha = 0.88;
+  bg.fillRect(W - PAD_X - capW - 6, CAPTION_Y - 9, capW + 10, 18);
+  bg.restore();
   fg.fillStyle = hasFork ? theme.ink2 : theme.ink3;
   fg.fillText(caption, W - PAD_X, CAPTION_Y);
 
@@ -467,9 +488,16 @@ function drawValidatorCard(
     bg.shadowColor = theme.green;
     bg.shadowBlur = 12 * pulse;
   }
-  bg.fillStyle = lit ? theme.cardFinal : theme.card;
+  bg.fillStyle = theme.card;
   bg.fillRect(r.x, r.y, r.w, r.h);
   bg.restore();
+  if (lit) {
+    bg.save();
+    bg.fillStyle = theme.green;
+    bg.globalAlpha = (theme.dark ? 0.18 : 0.1) * pulse;
+    bg.fillRect(r.x, r.y, r.w, r.h);
+    bg.restore();
+  }
   if (v.slashed) {
     bg.save();
     bg.fillStyle = theme.red;
@@ -492,18 +520,13 @@ function drawValidatorCard(
   bg.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
   bg.setLineDash([]);
 
-  const ink = lit && !theme.dark ? theme.paper : theme.ink;
-  const sub = lit && !theme.dark ? theme.paper : theme.ink2;
+  const ink = theme.ink;
+  const sub = theme.ink2;
   const Lx = r.x + 12;
   const R = r.x + r.w - 12;
 
   // Header: mark, name, spinning cube (GL) on the right.
-  if (lit && !theme.dark) {
-    fg.fillStyle = theme.paper;
-    fg.fillRect(Lx, r.y + 12, 10, 10);
-  } else {
-    drawMark(fg, v.id, Lx + 5, r.y + 17, 10, theme);
-  }
+  drawMark(fg, v.id, Lx + 5, r.y + 17, 10, theme);
   const maxInitial = Math.max(1, ...frame.validators.map((x) => x.initialStake));
   const cubeSize = 14 + 14 * Math.sqrt(v.stake / maxInitial);
   // The spinning cube's corners sweep about 0.75 × its size from its centre (R - 12).
@@ -530,12 +553,13 @@ function drawValidatorCard(
     secret: v.slashed,
     offline: !v.online || v.slashed,
     flash: Math.max(lit ? flash : 0, slashPulse),
+    flashTone: v.slashed ? "red" : "green",
   });
   if (!L.gl) {
     bg.save();
     bg.translate(R - 12, r.y + 19);
     bg.rotate(!v.online || v.slashed || opts.reduced ? 0 : (now / 1000) * (0.6 + v.share * 6));
-    bg.strokeStyle = v.slashed ? theme.red : ink;
+    bg.strokeStyle = v.slashed ? theme.red : lit ? theme.green : ink;
     bg.lineWidth = 1.5;
     bg.strokeRect(-cubeSize / 4, -cubeSize / 4, cubeSize / 2, cubeSize / 2);
     bg.restore();
@@ -606,7 +630,7 @@ function drawValidatorCard(
   if (proposed && lit) {
     const b = frame.blocks.find((x) => x.block.id === proposed.blockId);
     const h = `#${String(b?.block.height ?? 0).padStart(3, "0")}`;
-    topColor = theme.dark ? theme.green : ink;
+    topColor = theme.green;
     top = [[`Proposed ${h} ✓`, strong], [`${h} ✓`, strong]];
     bottom = [["Others vote on it…", quiet], ["Others vote…", quiet], ["Voting…", quietSmall]];
   } else if (v.slashed) {
@@ -679,18 +703,29 @@ function drawPosBlockText(
 
   if (b.checkpoint) {
     ctx.fillStyle = theme.ink;
-    ctx.font = `600 13px ${MONO}`;
-    ctx.fillText("⚑ CHECKPOINT", x, y - 11);
+    ctx.font = `600 12.5px ${MONO}`;
+    ctx.textAlign = "center";
+    ctx.fillText("⚑ CHECKPOINT", x + w / 2, y - 11);
   }
-  const chip = b.status === "finalized" ? "FINAL" : b.status === "justified" ? "JUSTIFIED" : null;
+  const chip =
+    b.tamperState === "tampered"
+      ? "TAMPERED"
+      : b.tamperState === "broken"
+        ? "BROKEN"
+        : b.status === "finalized"
+          ? "FINAL"
+          : b.status === "justified"
+            ? "JUSTIFIED"
+            : null;
   if (chip) {
-    ctx.font = `600 13px ${MONO}`;
+    ctx.font = `600 12.5px ${MONO}`;
     const cw = ctx.measureText(chip).width + 10;
     const chx = x + w / 2 - cw / 2;
     const chy = y + h + 6;
-    ctx.fillStyle = b.status === "finalized" ? theme.green : theme.ink;
+    ctx.fillStyle =
+      b.tamperState !== "none" ? theme.red : b.status === "finalized" ? theme.green : theme.ink;
     ctx.fillRect(chx, chy, cw, 18);
-    ctx.fillStyle = theme.dark ? theme.paper : theme.card;
+    ctx.fillStyle = b.tamperState !== "none" ? "#ffffff" : theme.dark ? theme.paper : theme.card;
     ctx.textAlign = "center";
     ctx.fillText(chip, x + w / 2, chy + 9.5);
   }

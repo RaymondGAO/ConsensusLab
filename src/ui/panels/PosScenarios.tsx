@@ -28,7 +28,7 @@ interface Props {
 export function PosScenarios({ sim, scenario, onScenario, refresh }: Props) {
   return (
     <>
-      <TermSelect label="Scenario" options={SCENARIOS} value={scenario} onChange={onScenario} tourId="scenario-pick" />
+      <TermSelect label="Scenario" options={SCENARIOS} value={scenario} onChange={onScenario} tourId="pos-scenario-pick" />
       {scenario === "slash" ? <SlashingScenario sim={sim} refresh={refresh} /> : <NothingAtStakeScenario sim={sim} refresh={refresh} />}
     </>
   );
@@ -40,7 +40,7 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
   const cheater = engine.validators().find((v) => v.id === CHEATER_ID)!;
   const dv = sim.lastDoubleVote;
   const slashingOn = engine.isSlashingEnabled;
-  const step = finalized < 1 ? 1 : !dv ? 2 : 4;
+  const step = finalized < 1 ? 1 : !dv ? 2 : cheater.slashed || !dv.slashingOn ? 4 : 3;
 
   const doubleVote = () => {
     sim.doubleVote(CHEATER_ID);
@@ -53,7 +53,7 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
         Validator 3 signs two votes for two different checkpoints in the same epoch. Watch what the network does to its deposit.
       </p>
       <ol className="steps">
-        <Step n={1} current={step} title="Reach finality" action={<span className="pos-step-readout mono">E{finalized}</span>}>
+        <Step n={1} current={step} title="Reach finality" action={<span className="pos-step-readout mono"><NumberPopIn value={`E${finalized}`} /></span>}>
           {finalized < 1 ? (
             <>Press Play. Wait until an epoch is marked FINAL on the timeline.</>
           ) : (
@@ -65,7 +65,19 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
           current={step}
           title="Double-vote"
           action={
-            <TermButton variant="danger" onClick={doubleVote} disabled={step < 2 || cheater.slashed} title="Validator 3 votes for two conflicting checkpoints">
+            <TermButton
+              variant="danger"
+              tipAlign="right"
+              onClick={doubleVote}
+              disabled={step < 2 || cheater.slashed}
+              title={
+                step < 2
+                  ? "Wait until Epoch 1 is finalized first"
+                  : cheater.slashed
+                    ? "Validator 3 has already been slashed"
+                    : "Validator 3 votes for two conflicting checkpoints"
+              }
+            >
               ◆ Double-vote
             </TermButton>
           }
@@ -82,11 +94,12 @@ function SlashingScenario({ sim, refresh }: { sim: PosSimController; refresh: ()
               set. Finality continues without it: now at E<NumberPopIn value={finalized} />.
             </span>
           ) : dv.slashingOn ? (
-            <>Votes are travelling. Validators compare them within a slot.</>
+            <>Votes are traveling. Validators compare them within a slot.</>
           ) : (
             <>
               Detected, but slashing is off: Validator 3 keeps all {cheater.stake} coins. Nothing stops it from doing this again.{" "}
               <button
+                type="button"
                 className="link"
                 onClick={() => {
                   sim.reset();
@@ -109,7 +122,17 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
   const noPenalty = !engine.isSlashingEnabled && engine.isNothingAtStake;
   const split = sim.isSplit;
   const left = sim.slotsUntilHeal();
-  const step = sim.healedOnce ? 4 : split ? 2 : noPenalty ? 2 : 1;
+  const step = !noPenalty && !sim.healedOnce ? 1 : !sim.healedOnce ? 2 : noPenalty ? 3 : 4;
+  const vals = engine.validators();
+  const activeTotal = Math.max(1, engine.totalActiveStake());
+  const activeIn = (ids: number[]) =>
+    vals.filter((v) => !v.slashed && ids.includes(v.id)).reduce((s, v) => s + v.stake, 0);
+  const groupAStake = activeIn([0, 1]);
+  const groupBStake = activeIn([2, 3]);
+  const groupAPct = Math.round((groupAStake / activeTotal) * 100);
+  const groupBPct = Math.round((groupBStake / activeTotal) * 100);
+  const groupACanFinalize = groupAStake * 3 >= activeTotal * 2;
+  const groupBCanFinalize = groupBStake * 3 >= activeTotal * 2;
 
   const act = (f: () => void) => () => {
     f();
@@ -119,7 +142,7 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
   return (
     <>
       <p className="lede">
-        If cheating is free, validators back every branch just in case. Split the network and see why a 2/3 vote matters.
+        If cheating is free, validators back every branch just in case. Split the network and see why a 2/3 quorum matters.
       </p>
       <ol className="steps">
         <Step
@@ -139,22 +162,32 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
           current={step}
           title="Split the network"
           action={
-            split ? (
-              <TermButton variant="ghost" onClick={act(() => sim.heal())}>
-                Reconnect now
-              </TermButton>
-            ) : (
-              <TermButton onClick={act(() => sim.splitNetwork())} disabled={!noPenalty || sim.healedOnce}>
-                ✂ Split
-              </TermButton>
-            )
+            <TermButton
+              variant={split ? "ghost" : "default"}
+              morphWidth
+              onClick={act(() => (split ? sim.heal() : sim.splitNetwork()))}
+              disabled={!split && (!noPenalty || sim.healedOnce)}
+            >
+              {split ? "Reconnect now" : "✂ Split"}
+            </TermButton>
           }
         >
           {split ? (
-            <>
-              V0+V1 hold 60% of stake, V2+V3 hold 40%. Neither group reaches 2/3, so finality is <strong>frozen at E{sim.finalizedAtSplit ?? finalized}</strong>.
-              Reconnects in <NumberPopIn value={left ?? 0} /> slot{left === 1 ? "" : "s"}.
-            </>
+            groupACanFinalize || groupBCanFinalize ? (
+              <>
+                V0+V1 hold {groupAPct}% of active stake and V2+V3 hold {groupBPct}% (Validator 3 was slashed earlier), so one side still reaches 2/3.{" "}
+                <button type="button" className="link" onClick={act(() => sim.reset())}>
+                  Reset
+                </button>{" "}
+                to test a 60% / 40% Safe Stall. Reconnects in <NumberPopIn value={left ?? 0} /> slot{left === 1 ? "" : "s"}.
+              </>
+            ) : (
+              <>
+                V0+V1 hold {groupAPct}% of active stake and V2+V3 hold {groupBPct}%. Neither reaches 2/3, so finality enters a{" "}
+                <strong>Safe Stall at E{sim.finalizedAtSplit ?? finalized}</strong>. Reconnects in <NumberPopIn value={left ?? 0} /> slot
+                {left === 1 ? "" : "s"}.
+              </>
+            )
           ) : (
             <>Cuts the network in two for {SPLIT_SLOTS} slots. Each half keeps building its own branch. Keep Play running.</>
           )}
@@ -175,12 +208,12 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
             <>After reconnecting, every validator sees both branches and must pick one.</>
           ) : (
             <>
-              Finality was stuck at E{sim.finalizedAtSplit} while split; it is now E<NumberPopIn value={finalized} />. With no penalty, validators cast{" "}
+              Finality paused at E{sim.finalizedAtSplit} while split and is now E<NumberPopIn value={finalized} />. With no penalty, validators cast{" "}
               <strong className={sim.unpunished > 0 ? "red-text" : ""}>
                 <NumberPopIn value={sim.unpunished} /> free double vote{sim.unpunished === 1 ? "" : "s"}
               </strong>{" "}
               across both branches.{" "}
-              {noPenalty ? "Turn slashing back on: then each of those would burn half a deposit." : "Slashing is back on: voting for both sides would now be punished."}
+              {noPenalty ? "Turn slashing back on: each of those would burn half a deposit." : "Slashing is back on: voting for both sides is punished again."}
             </>
           )}
         </Step>

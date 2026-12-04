@@ -159,10 +159,20 @@ export function Wallets({ sim, victim, attacker }: { sim: SimController; victim:
 
 // ---------------------------------------------------------------- log
 
-export function StoryFeed({ sim, emptyText = "Press Play to start mining." }: { sim: LogSource; emptyText?: string }) {
+export function StoryFeed({
+  sim,
+  emptyText = "Press Play to start mining.",
+  tourId = "event-log",
+  titleId = "story-title",
+}: {
+  sim: LogSource;
+  emptyText?: string;
+  tourId?: string;
+  titleId?: string;
+}) {
   return (
-    <section className="panel term" aria-labelledby="story-title" data-tour="event-log">
-      <SectionHead n="06" title="Event Log" id="story-title" meta="Live narration" />
+    <section className="panel term" aria-labelledby={titleId} data-tour={tourId}>
+      <SectionHead n="06" title="Event Log" id={titleId} meta="Live narration" />
       <ol className="termlog" aria-live="polite">
         {sim.story.length === 0 && <li className="dim">{emptyText}</li>}
         {sim.story.slice(0, SHOWN_LOG).map((l, i) => (
@@ -178,16 +188,37 @@ export function StoryFeed({ sim, emptyText = "Press Play to start mining." }: { 
 
 // ------------------------------------------------------ developer view
 
-export function DevDrawer({ sim, finalityMetric = "pow.finality-ms" }: { sim: EngineSource; finalityMetric?: string }) {
+export function DevDrawer({
+  sim,
+  finalityMetric = "pow.finality-ms",
+  nodeId = 0,
+  nodeLabel,
+}: {
+  sim: EngineSource;
+  finalityMetric?: string;
+  nodeId?: number;
+  nodeLabel?: string;
+}) {
   return <CollapsibleDrawer title="Developer view — Raw metrics and event log">
-    {() => <DeveloperData sim={sim} finalityMetric={finalityMetric} />}
+    {() => <DeveloperData sim={sim} finalityMetric={finalityMetric} nodeId={nodeId} nodeLabel={nodeLabel} />}
   </CollapsibleDrawer>;
 }
 
-function DeveloperData({ sim, finalityMetric }: { sim: EngineSource; finalityMetric: string }) {
+function DeveloperData({
+  sim,
+  finalityMetric,
+  nodeId,
+  nodeLabel,
+}: {
+  sim: EngineSource;
+  finalityMetric: string;
+  nodeId: number;
+  nodeLabel?: string;
+}) {
   const engine = sim.engine;
   const snapshot = engine.metrics.snapshot();
   const finality = engine.metrics.statsOf(finalityMetric);
+  const label = nodeLabel ?? `node ${nodeId}`;
   const events = engine.log.events
     .slice(-40)
     .map((e) => `${e.t.toFixed(1)}ms [${e.type}] ${JSON.stringify(e.data ?? {})}`);
@@ -199,8 +230,8 @@ function DeveloperData({ sim, finalityMetric }: { sim: EngineSource; finalityMet
           <table className="mono">
             <tbody>
               <tr>
-                <td>Chain height (node 0)</td>
-                <td>{engine.headOf(0)?.height ?? 0}</td>
+                <td>Chain height ({label})</td>
+                <td>{engine.headOf(nodeId)?.height ?? 0}</td>
               </tr>
               {Object.entries(snapshot).map(([k, v]) => (
                 <tr key={k}>
@@ -210,7 +241,7 @@ function DeveloperData({ sim, finalityMetric }: { sim: EngineSource; finalityMet
               ))}
             </tbody>
           </table>
-          <h3>Finality (Node 0)</h3>
+          <h3>Finality</h3>
           <pre>{JSON.stringify(finality, null, 2)}</pre>
         </div>
         <div>

@@ -224,7 +224,12 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
       setDocRect(null);
       return null;
     }
-    const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+    const matches = document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`);
+    const el = Array.from(matches).find((node) => {
+      if (node.closest("[hidden]")) return false;
+      const box = node.getBoundingClientRect();
+      return box.width > 0 && box.height > 0;
+    });
     if (!el) {
       setDocRect(null);
       return null;

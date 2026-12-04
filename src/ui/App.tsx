@@ -104,8 +104,8 @@ export default function App() {
     };
   }, [gateOpen, route]);
 
-  // Prevent accidental Space page-scrolling across Portal, Eval, and preview routes
-  // (PoW and PoS labs handle Space directly as their Play/Pause shortcut).
+  // Prevent accidental Space page-scrolling on Portal and Eval routes
+  // (PoW, PoS, and PBFT labs handle Space directly as their Play/Pause shortcut).
   useEffect(() => {
     if (route === "pow" || route === "pos" || route === "pbft") return;
     const onKeyDown = (e: KeyboardEvent) => {

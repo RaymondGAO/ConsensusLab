@@ -46,6 +46,7 @@ export function useLayeredCanvas(height: number) {
       glCanvas.style.display = "none";
     }
     const fit = () => {
+      if (!wrap.clientWidth) return;
       const w = Math.max(320, wrap.clientWidth);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       widthRef.current = w;

@@ -16,7 +16,7 @@ import { LabHeader } from "./components/LabHeader";
 import { MagneticSlider } from "./components/MagneticSlider";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour, type TourStep } from "./components/OnboardingTour";
-import { SectionHead, TermButton, TermSelect, TermToggle } from "./components/Term";
+import { SectionHead, TermButton, TermSelect, TermTip, TermToggle } from "./components/Term";
 import type { RouteId } from "./navigation";
 import { PbftReplicas, PbftRounds } from "./panels/PbftPanels";
 import { PbftScenarios, type PbftScenarioId } from "./panels/PbftScenarios";
@@ -41,53 +41,54 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
   },
   {
     id: "controls",
-    target: "controls",
+    target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Play (or Space) runs time; Next block runs until one more page is final. Speed slows the messages down so you can follow them. Replicas switches between a committee of 4 and of 7.",
+    body: "Play (or Space) runs time, and ▸| Next block runs until one more page is final. Speed slows the messages down so you can follow them, and Replicas switches between a committee of 4 and 7.",
   },
   {
     id: "chain",
-    target: "chain",
+    target: "pbft-chain",
     section: "02 · Replicas & Messages",
     title: "Everyone Talks to Everyone",
-    body: "Each square is a message. Everyone talks to everyone, so the lab follows one replica, outlined with a dashed frame: the votes arriving there fly bold, the rest of the traffic is drawn faint. Big square: the leader's proposal. Small black: “I saw the same block” (PREPARE). Green: “I'm ready to write it” (COMMIT). Red: a traitor. Click any replica to watch it instead.",
+    accent: "cyan",
+    body: "Each square is a message. Because everyone talks to everyone, the lab follows one replica outlined in dashed cyan: votes arriving there fly bold while background traffic stays faint. Cyan square: leader's proposal (PRE-PREPARE). Small square: “I saw the same block” (PREPARE). Green: “ready to write” (COMMIT). Red: a traitor. Click an honest replica to watch it, drag or scroll the chain strip to browse history, and click any block to inspect or tamper.",
   },
   {
     id: "scenarios",
-    target: "scenarios",
+    target: "pbft-scenarios",
     section: "03 · Scenarios",
     title: "Two Things That Go Wrong",
     accent: "red",
-    body: "A: the leader crashes, goes silent, lies or tells different replicas different things, and gets replaced. B: add traitors one by one and find the exact point where the committee must stop.",
+    body: "A: the leader crashes, goes silent, lies, or equivocates and gets replaced via view change. B: add traitors one by one to find the exact N ≥ 3f + 1 point where the committee enters a Safe Stall.",
   },
   {
     id: "replicas",
-    target: "replicas",
+    target: "pbft-replicas",
     section: "04 · Replicas",
     title: "The Committee",
-    body: "One card per replica: leader or backup, what it is doing, and how many blocks it has written. The meters show this round's PREPARE and COMMIT votes against the 2f+1 line.",
+    body: "One card per replica: leader or backup, current phase, and committed count. Click any honest card to watch it. The meters track PREPARE and COMMIT votes against the 2f + 1 quorum line.",
   },
   {
     id: "rounds",
-    target: "rounds",
+    target: "pbft-rounds",
     section: "05 · Rounds",
     title: "One Round per Block",
     accent: "green",
-    body: "Each round ends with one final block and how long it took. If this list stops moving, the committee has stalled; it never writes two different blocks.",
+    body: "Each round ends with one final block and its finality time. If active honest replicas drop below 2f + 1, the committee enters a Safe Stall and never writes conflicting blocks.",
   },
   {
     id: "event-log",
-    target: "event-log",
+    target: "pbft-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Every proposal, final block, leader change and traitor in plain English. Developer View at the bottom shows the raw counters, including the total number of messages.",
+    body: "Every proposal, final block, leader change, tamper check, and traitor in plain English. Developer View at the bottom shows the raw counters, including total messages.",
   },
   {
     id: "ready",
     section: "Ready",
     title: "Run Scenario A",
-    accent: "green",
+    accent: "cyan",
     body: "Time starts paused. Quick sequence:",
     checklist: [
       "Click Play in 01 Controls.",
@@ -112,10 +113,19 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const [scenario, setScenario] = useState<PbftScenarioId>("leader");
   const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
+  const [suppressMiniBar, setSuppressMiniBar] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(1);
   const getReplicaRectRef = useRef<((id: number) => ScreenRect | null) | null>(null);
   const controlsRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLElement>(null);
+  const tourTimerRef = useRef<number | null>(null);
+
+  const cancelPendingTour = useCallback(() => {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+  }, []);
 
   const { sim, refresh } = useSimulation(() => new PbftSimController(makePbftConfig(4, true)), active);
 
@@ -124,16 +134,20 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   }, [sim, speedIdx]);
 
   useEffect(() => {
+    if (!active) cancelPendingTour();
     if ((!active || tourOpen) && sim.running) {
       sim.running = false;
       refresh();
     }
-  }, [active, tourOpen, sim, refresh]);
+  }, [active, tourOpen, sim, refresh, cancelPendingTour]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setTourOpen(true), 1050);
-    return () => window.clearTimeout(timer);
-  }, []);
+    tourTimerRef.current = window.setTimeout(() => {
+      tourTimerRef.current = null;
+      setTourOpen(true);
+    }, 1050);
+    return cancelPendingTour;
+  }, [cancelPendingTour]);
 
   useEffect(() => {
     if (!active) {
@@ -142,18 +156,26 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
     }
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setShowMiniBar(!entry.isIntersecting && window.scrollY > 40), { threshold: 0.05 });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        setShowMiniBar(!entry.isIntersecting && window.scrollY > 40);
+        if (entry.isIntersecting) setSuppressMiniBar(false);
+      },
+      { threshold: 0.05 },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [active]);
 
   const finishTour = useCallback(() => {
+    if (window.scrollY > 20) setSuppressMiniBar(true);
     setTourOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     refresh();
   }, [refresh]);
 
   const openTour = () => {
+    cancelPendingTour();
     sim.running = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTourOpen(true);
@@ -161,17 +183,20 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   };
 
   const togglePlay = useCallback(() => {
+    cancelPendingTour();
     const starting = !sim.running;
     sim.running = starting;
+    if (starting) setSuppressMiniBar(false);
     refresh();
     if (starting && stageRef.current) {
       const top = window.scrollY + stageRef.current.getBoundingClientRect().top;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.max(0, Math.min(maxScroll, top - 10)), behavior: "smooth" });
     }
-  }, [sim, refresh]);
+  }, [sim, refresh, cancelPendingTour]);
 
   const nextBlock = () => {
+    cancelPendingTour();
     sim.stepBlock();
     refresh();
   };
@@ -219,8 +244,8 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
       <MinerBurstLayer sim={sim} active={active} getMinerRectRef={getReplicaRectRef} />
 
       <div
-        className={`mini-bar ${showMiniBar && !tourOpen ? "visible" : ""}`}
-        {...(!(active && showMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})}
+        className={`mini-bar ${showMiniBar && !suppressMiniBar && !tourOpen ? "visible" : ""}`}
+        {...(!(active && showMiniBar && !suppressMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})}
         role="toolbar"
         aria-label="Quick simulation controls"
       >
@@ -244,7 +269,11 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         <LabHeader route="pbft" theme={theme} onNavigate={onNavigate} onToggleTheme={onToggleTheme} onTour={openTour}>
           <dl className="readout mono">
             <div>
-              <dt>View</dt>
+              <dt>
+                <TermTip tip="Leader term number (primary = view mod N)" align="left">
+                  View
+                </TermTip>
+              </dt>
               <dd>
                 <NumberPopIn value={view} />
               </dd>
@@ -256,15 +285,17 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               </dd>
             </div>
             <div>
-              <dt>Messages</dt>
-              <dd>
-                <NumberPopIn value={msgs.toLocaleString("en-US")} />
-              </dd>
+              <dt>
+                <TermTip tip="Total peer-to-peer protocol messages exchanged (scales as O(N²))" align="right">
+                  Messages
+                </TermTip>
+              </dt>
+              <dd>{msgs.toLocaleString("en-US")}</dd>
             </div>
           </dl>
         </LabHeader>
 
-        <section ref={controlsRef} className="panel controls" aria-labelledby="pbft-controls-title" data-tour="controls">
+        <section ref={controlsRef} className="panel controls" aria-labelledby="pbft-controls-title" data-tour="pbft-controls">
           <SectionHead n="01" title="Controls" id="pbft-controls-title" meta={<NumberPopIn value={sim.running ? "Running" : "Paused"} />} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation">
@@ -283,9 +314,11 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               <MagneticSlider label="Speed" stops={SPEED_STOPS} unit="×" valueIndex={speedIdx} onChange={setSpeedIdx} />
               <TermSelect
                 label="Replicas"
+                labelHint={"Committee Size (N = 3f + 1)\nTotal participating PBFT replicas"}
+                labelTipAlign="center"
                 options={[
-                  { value: 4, label: "4" },
-                  { value: 7, label: "7" },
+                  { value: 4, label: "4", hint: "Baseline · tolerates f = 1" },
+                  { value: 7, label: "7", hint: "Larger committee · tolerates f = 2, O(N²) traffic", hintAlign: "right" },
                 ]}
                 value={replicas}
                 onChange={(v) => setReplicas(v as 4 | 7)}
@@ -296,7 +329,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         </section>
 
         <main ref={stageRef} className="stage">
-          <section className="panel col-chain" aria-labelledby="pbft-chain-title" data-tour="chain">
+          <section className="panel col-chain" aria-labelledby="pbft-chain-title" data-tour="pbft-chain">
             <SectionHead
               n="02"
               title="Replicas & Messages"
@@ -304,23 +337,51 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               meta={`${sim.n} replicas · tolerates ${sim.f} · leader R${sim.engine.primaryOf(view)}`}
               metaAlign="left"
             />
-            <PbftCanvas sim={sim} active={active} getReplicaRectRef={getReplicaRectRef} />
+            <PbftCanvas sim={sim} active={active} onMutate={refresh} getReplicaRectRef={getReplicaRectRef} />
           </section>
-          <section className="panel col-side guide" aria-labelledby="pbft-guide-title" data-tour="scenarios">
-            <SectionHead n="03" title="Scenarios" id="pbft-guide-title" meta={scenario === "leader" ? "View change" : "N ≥ 3f + 1"} />
+          <section className="panel col-side guide" aria-labelledby="pbft-guide-title" data-tour="pbft-scenarios">
+            <SectionHead
+              n="03"
+              title="Scenarios"
+              id="pbft-guide-title"
+              meta={
+                scenario === "leader" ? (
+                  <TermTip tip="Leader rotation triggered when a faulty primary times out" align="right">
+                    View change
+                  </TermTip>
+                ) : (
+                  <TermTip
+                    tip={"Byzantine Fault Tolerance Bound\nTolerates up to f faulty replicas among N total"}
+                    align="right"
+                  >
+                    N ≥ 3f + 1
+                  </TermTip>
+                )
+              }
+            />
             <PbftScenarios sim={sim} scenario={scenario} onScenario={setScenario} onReplicas={setReplicas} refresh={refresh} />
           </section>
           <PbftLegend />
         </main>
 
-        <PbftReplicas sim={sim} />
+        <PbftReplicas sim={sim} refresh={refresh} />
 
         <section className="bottom">
           <PbftRounds sim={sim} />
-          <StoryFeed sim={sim} emptyText="Press Play to start the first round." />
+          <StoryFeed
+            sim={sim}
+            emptyText="Press Play to start the first round."
+            tourId="pbft-event-log"
+            titleId="pbft-story-title"
+          />
         </section>
 
-        <DevDrawer sim={sim} finalityMetric="pbft.finality-ms" />
+        <DevDrawer
+          sim={sim}
+          finalityMetric="pbft.finality-ms"
+          nodeId={sim.viewNode()}
+          nodeLabel={`R${sim.viewNode()}`}
+        />
 
         <footer className="colophon">
           <span>ConsensusLab</span>
@@ -337,7 +398,7 @@ function PbftLegend() {
   return (
     <ul className="legend" aria-label="How to read the messages">
       <li>
-        <span className="sw pbft-ink lg" /> Leader's proposal
+        <span className="sw pbft-cyan lg" /> Leader&apos;s proposal
       </li>
       <li>
         <span className="sw pbft-ink" /> PREPARE vote
@@ -346,7 +407,7 @@ function PbftLegend() {
         <span className="sw pbft-green" /> COMMIT vote
       </li>
       <li className="red">
-        <span className="sw pbft-red" /> Traitor's message
+        <span className="sw pbft-red" /> Traitor / Tampered
       </li>
       <li>
         <span className="sw pbft-faint" /> Other traffic
@@ -354,7 +415,7 @@ function PbftLegend() {
       <li>
         <span className="sw pbft-watch" /> Watched replica
       </li>
-      <li className="muted">Click a replica to watch it, a block to inspect it</li>
+      <li className="muted">Click a replica to watch, or a block to inspect / tamper</li>
     </ul>
   );
 }

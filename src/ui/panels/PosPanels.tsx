@@ -3,7 +3,7 @@
  */
 import { minerMark } from "../colors";
 import { NumberPopIn } from "../components/NumberPopIn";
-import { SectionHead } from "../components/Term";
+import { SectionHead, TermTip } from "../components/Term";
 import { epochLabel } from "../canvas/posFrame";
 import type { PosSimController } from "../sim/posController";
 
@@ -31,7 +31,7 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
   const reached = Boolean(pending?.justified) || share >= SUPERMAJORITY;
 
   return (
-    <section className="panel wallets-panel pos-validators" aria-labelledby="validators-title" data-tour="validators">
+    <section className="panel wallets-panel pos-validators" aria-labelledby="validators-title" data-tour="pos-validators">
       <SectionHead n="04" title="Validators & Stake" id="validators-title" meta={<>Active stake <NumberPopIn value={totalActive} /></>} />
       <ul className="wallets pos-val-grid">
         {vals.map((v) => {
@@ -45,7 +45,7 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
                   <span className={`mk m${v.id}`}>{minerMark(v.id)}</span>
                   Validator {v.id}
                 </span>
-                <em className={`tag ${v.slashed ? "red" : ""}`}>{v.slashed ? "◆ Slashed" : online ? "Active" : "Offline"}</em>
+                <em className={`tag ${v.slashed ? "red" : ""}`}>{v.slashed ? "Slashed" : online ? "Active" : "Offline"}</em>
               </div>
               <div className="pos-stake-bar" role="img" aria-label={`Stake ${v.stake} of ${v.initialStake}${burned > 0 ? `, ${burned} burned` : ""}`}>
                 <span className="pos-stake-fill" style={{ width: `${(v.stake / maxInitial) * 100}%` }} />
@@ -67,9 +67,13 @@ export function PosValidators({ sim }: { sim: PosSimController }) {
           );
         })}
       </ul>
-      <div className="pos-vote-meter" data-tour="vote-meter">
+      <div className="pos-vote-meter">
         <span className="pos-vote-label">
-          {pending ? <>Votes for epoch {pending.epoch} checkpoint</> : "Votes for the next checkpoint"}
+          <TermTip tip="Minimum ≥ 2/3 active stake required to justify and finalize checkpoints" align="left" up>
+            Quorum
+          </TermTip>
+          {" · "}
+          {pending ? <>epoch {pending.epoch} checkpoint</> : "next checkpoint"}
         </span>
         <div className="pos-vote-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="Stake that voted for the pending checkpoint">
           <span className={`pos-vote-fill ${reached ? "reached" : ""}`} style={{ width: `${Math.min(100, share * 100)}%` }} />
@@ -91,8 +95,16 @@ export function PosCheckpoints({ sim }: { sim: PosSimController }) {
   const finalized = engine.finalizedCheckpoint(0).epoch;
   const rows = [...cps].reverse().slice(0, 6);
   const split = sim.isSplit;
+  const activeTotal = Math.max(1, engine.totalActiveStake());
+  const node0Group = engine.network.partitions.find((g) => g.includes(0)) ?? [];
+  const node0Stake = engine
+    .validators()
+    .filter((v) => !v.slashed && node0Group.includes(v.id))
+    .reduce((s, v) => s + v.stake, 0);
+  const splitBlocksQuorum = split && node0Stake * 3 < activeTotal * 2;
+
   return (
-    <section className="panel mempool pos-checkpoints" aria-labelledby="checkpoints-title" data-tour="checkpoints">
+    <section className="panel mempool pos-checkpoints" aria-labelledby="checkpoints-title" data-tour="pos-checkpoints">
       <SectionHead
         n="05"
         title="Checkpoints"
@@ -102,21 +114,35 @@ export function PosCheckpoints({ sim }: { sim: PosSimController }) {
       <ul className="txlist">
         {rows.length === 0 && <li className="tx more">No epochs yet. Press Play.</li>}
         {rows.map((c) => {
-          const stalled = split && c.blockId && !c.justified;
-          const label = stalled ? "Stalled" : epochLabel(c);
+          const stalled = splitBlocksQuorum && c.blockId && !c.justified;
           const tone = c.finalized ? "final" : c.justified ? "justified" : stalled ? "stalled" : "";
           return (
             <li key={c.epoch} className={`tx pos-cp ${tone}`}>
               <span className="mono">
                 E{c.epoch} · {c.height === null ? "—" : `#${String(c.height).padStart(3, "0")}`}
               </span>
-              <strong className="pos-cp-status">{label}</strong>
+              <strong className="pos-cp-status">
+                {stalled ? (
+                  <TermTip tip="Finality pauses safely rather than finalizing conflicting branches" align="right" up>
+                    Safe Stall
+                  </TermTip>
+                ) : (
+                  epochLabel(c)
+                )}
+              </strong>
             </li>
           );
         })}
       </ul>
       <p className="pos-cp-note">
-        Justified = 2/3 of stake voted for it. Finalized = the next epoch was justified too.
+        <TermTip tip="Checkpoint backed by ≥ 2/3 of active stake in a single epoch" align="left" up>
+          Justified
+        </TermTip>{" "}
+        = 2/3 stake voted ·{" "}
+        <TermTip tip="Irreversible once the next consecutive epoch is also justified" align="left" up>
+          Finalized
+        </TermTip>{" "}
+        = next epoch justified too.
       </p>
     </section>
   );

@@ -14,12 +14,15 @@ type TermButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   morphWidth?: boolean;
   /** Semantic operation feedback state (fixed-Hue green for success, red for error). */
   feedback?: TermButtonFeedback;
+  /** Horizontal alignment for custom fast tooltip (`title`). */
+  tipAlign?: "center" | "left" | "right";
 };
 
 export function TermButton({
   variant = "default",
   morphWidth = false,
   feedback = "idle",
+  tipAlign = "center",
   className = "",
   style,
   title,
@@ -89,8 +92,9 @@ export function TermButton({
   );
 
   if (!title) return button;
+  const alignCls = tipAlign === "left" ? "t-tip-left" : tipAlign === "right" ? "t-tip-right" : "";
   return (
-    <span className="t-tip-wrap" data-tip={title}>
+    <span className={`t-tip-wrap ${alignCls}`.trim()} data-tip={title}>
       {button}
     </span>
   );
@@ -99,10 +103,18 @@ export function TermButton({
 /** macOS-style sliding switch. */
 export function TermToggle(props: {
   label: string;
+  labelHint?: string;
+  labelTipAlign?: "center" | "left" | "right";
   checked: boolean;
   onChange: (v: boolean) => void;
   tourId?: string;
 }) {
+  const alignCls =
+    props.labelTipAlign === "left"
+      ? "t-tip-left"
+      : props.labelTipAlign === "right"
+        ? "t-tip-right"
+        : "";
   return (
     <label className="ttoggle" data-tour={props.tourId}>
       <input
@@ -114,7 +126,16 @@ export function TermToggle(props: {
       <span className={`tswitch ${props.checked ? "on" : ""}`} aria-hidden>
         <span className="tswitch-knob" />
       </span>
-      <span className="ttoggle-label">{props.label}</span>
+      <span
+        className={
+          props.labelHint
+            ? `ttoggle-label t-tip-host t-tip-label ${alignCls}`.trim()
+            : "ttoggle-label"
+        }
+        data-tip={props.labelHint}
+      >
+        {props.label}
+      </span>
     </label>
   );
 }
@@ -216,6 +237,33 @@ export function TermSelect<T extends string | number>(props: {
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Dashed-underline glossary term with fast hover/focus glass tooltip. */
+export function TermTip({
+  tip,
+  align = "left",
+  up = false,
+  className = "",
+  children,
+}: {
+  tip: string;
+  align?: "left" | "center" | "right";
+  up?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const alignCls = align === "left" ? "t-tip-left" : align === "right" ? "t-tip-right" : "";
+  const dirCls = up ? "t-tip-up" : "";
+  return (
+    <span
+      className={`t-tip-host t-tip-label ${alignCls} ${dirCls} ${className}`.replace(/\s+/g, " ").trim()}
+      data-tip={tip}
+      tabIndex={0}
+    >
+      {children}
+    </span>
   );
 }
 

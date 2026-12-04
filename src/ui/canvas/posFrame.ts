@@ -4,6 +4,7 @@
  */
 import type { Block } from "../../engine/kernel/types";
 import type { PosCheckpointStatus, PosEngine } from "../../engine/protocols/pos";
+import type { TamperStore } from "../sim/tamper";
 
 export type PosBlockStatus = "genesis" | "proposed" | "justified" | "finalized";
 
@@ -19,6 +20,7 @@ export interface PosSceneBlock {
   checkpoint: boolean;
   /** Proposer has since been slashed. */
   slashedProposer: boolean;
+  tamperState: "none" | "tampered" | "broken";
   parentSlot: number | null;
   parentLane: 0 | 1;
 }
@@ -55,7 +57,7 @@ export interface PosFrame {
   checkpoints: PosCheckpointStatus[];
 }
 
-export function buildPosFrame(engine: PosEngine): PosFrame {
+export function buildPosFrame(engine: PosEngine, tamper?: TamperStore): PosFrame {
   const currentSlot = engine.slot;
   const epochSlots = engine.slotsPerEpoch;
   const mainChain = engine.chainOf(0);
@@ -88,6 +90,7 @@ export function buildPosFrame(engine: PosEngine): PosFrame {
       status,
       checkpoint: Boolean(cp) && lane === 0,
       slashedProposer: slashed.has(proposer),
+      tamperState: tamper ? tamper.stateOf(b.id) : "none",
       parentSlot: b.parent ? (slotOf.get(b.parent) ?? null) : null,
       parentLane: b.parent && !onMain.has(b.parent) ? 1 : 0,
     });

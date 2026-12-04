@@ -23,7 +23,14 @@ import { SimLog } from "../kernel/log";
 import { Metrics } from "../kernel/metrics";
 import { Network } from "../kernel/network";
 import { Rng } from "../kernel/rng";
-import type { Block, ByzantineStrategy, Tx } from "../kernel/types";
+import type {
+  Block,
+  BlockTamperReport,
+  ByzantineStrategy,
+  TamperTxDiff,
+  TamperTxEdit,
+  Tx,
+} from "../kernel/types";
 
 export interface PbftReplica {
   id: number;
@@ -407,6 +414,124 @@ export class PbftEngine {
     };
     mutator(copy.txs);
     return this.verifyBlock(copy);
+  }
+
+  /**
+   * Non-destructive tamper audit: apply transaction amount edits (or inject a
+   * forged payment on an empty block) on a copy of `blockId`, recompute Merkle
+   * root and SHA-256 hash, run `verifyBlock()`, and list broken descendants.
+   */
+  inspectTamper(blockId: string, edits: readonly TamperTxEdit[]): BlockTamperReport | null {
+    const blocks = this.allBlocks();
+    const target = blocks.find((b) => b.id === blockId);
+    if (!target || target.parent === null) return null;
+
+    const copy: Block = {
+      ...target,
+      txs: target.txs.map((t) => ({ ...t })),
+      extra: { ...target.extra },
+    };
+    const diffs: TamperTxDiff[] = [];
+
+    if (target.txs.length === 0) {
+      const edit = edits.find((e) => e.txIndex === 0 && Number.isFinite(e.amount) && e.amount > 0);
+      if (!edit) return null;
+      const tamperedTxId = sha256Hex("forged", "attacker", edit.amount, 0);
+      copy.txs.push({ id: tamperedTxId, from: "forged", to: "attacker", amount: edit.amount, nonce: 0 });
+      diffs.push({
+        txIndex: 0,
+        from: "forged",
+        to: "attacker",
+        originalAmount: 0,
+        tamperedAmount: edit.amount,
+        originalTxId: "",
+        tamperedTxId,
+      });
+    } else {
+      const byIndex = new Map<number, number>();
+      for (const edit of edits) {
+        if (!Number.isInteger(edit.txIndex) || edit.txIndex < 0 || edit.txIndex >= target.txs.length) continue;
+        if (!Number.isFinite(edit.amount) || edit.amount < 0) continue;
+        const orig = target.txs[edit.txIndex];
+        if (edit.amount === orig.amount) {
+          byIndex.delete(edit.txIndex);
+        } else {
+          byIndex.set(edit.txIndex, edit.amount);
+        }
+      }
+      if (byIndex.size === 0) return null;
+
+      for (const [txIndex, amount] of [...byIndex.entries()].sort((a, b) => a[0] - b[0])) {
+        const orig = target.txs[txIndex];
+        const tamperedTxId = sha256Hex(orig.from, orig.to, amount, orig.nonce);
+        copy.txs[txIndex] = { ...orig, amount, id: tamperedTxId };
+        diffs.push({
+          txIndex,
+          from: orig.from,
+          to: orig.to,
+          originalAmount: orig.amount,
+          tamperedAmount: amount,
+          originalTxId: orig.id,
+          tamperedTxId,
+        });
+      }
+    }
+
+    const originalMerkleRoot =
+      (target.extra.merkleRoot as string | undefined) ?? merkleRoot(target.txs.map((t) => t.id));
+    const tamperedMerkleRoot = merkleRoot(copy.txs.map((t) => t.id));
+    const view = (copy.extra.view as number) ?? 0;
+    const seq = (copy.extra.seq as number) ?? 0;
+    const primaryId = (copy.extra.primaryId as number) ?? -1;
+    const salt = (copy.extra.salt as number) ?? 0;
+    const recomputedHash = this.computeBlockHash(
+      copy.parent ?? "",
+      copy.txs,
+      view,
+      seq,
+      primaryId,
+      copy.time,
+      copy.height,
+      salt,
+    );
+    const verification = this.verifyBlock(copy);
+
+    const childrenOf = new Map<string, string[]>();
+    for (const b of blocks) {
+      if (!b.parent) continue;
+      const list = childrenOf.get(b.parent) ?? [];
+      list.push(b.id);
+      childrenOf.set(b.parent, list);
+    }
+    const brokenDescendants: string[] = [];
+    const seen = new Set<string>([blockId]);
+    const queue = [...(childrenOf.get(blockId) ?? [])];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      brokenDescendants.push(id);
+      for (const nextId of childrenOf.get(id) ?? []) {
+        if (!seen.has(nextId)) queue.push(nextId);
+      }
+    }
+
+    return {
+      blockId,
+      blockHeight: target.height,
+      edits: diffs,
+      originalMerkleRoot,
+      tamperedMerkleRoot,
+      originalHash: target.id,
+      recomputedHash,
+      verification,
+      brokenDescendants,
+    };
+  }
+
+  /** Record a tamper inspection action in the event log without mutating chain state. */
+  recordTamperEvent(kind: "tampered" | "restored", data: Record<string, unknown>): void {
+    this.log.event(kind === "tampered" ? "scenario.tamper" : "scenario.tamper-restored", data);
   }
 
   verifyBlock(block: Block): { error: string; valid: boolean } {

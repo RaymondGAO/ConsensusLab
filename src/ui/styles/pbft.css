@@ -1,7 +1,7 @@
 /* --------------------------------------------------------- PBFT lab
- * Same palette as PoW/PoS: ink for structure, Honest Green only for COMMIT,
- * finality and a reached quorum, Signal Red only for faulty replicas.
- * Cyan-Teal (the PBFT module accent) appears only on the tour's welcome step.
+ * Same palette as PoW/PoS: ink for structure, Cyan-Teal for PBFT module focus
+ * (active scenario step, watched replica, leader proposals), Honest Green for
+ * COMMIT / finality / reached quorum, Signal Red for faulty or tampered state.
  */
 
 .pbft-canvas-wrap {
@@ -10,6 +10,18 @@
 .pbft-canvas {
   display: block;
   user-select: none;
+}
+.pbft-latest-wrap {
+  position: absolute;
+  top: 382px;
+  right: 12px;
+  z-index: 2;
+}
+.pbft-tamper-bar {
+  position: absolute;
+  top: 382px;
+  left: 12px;
+  z-index: 2;
 }
 .good-text {
   color: var(--green);
@@ -34,7 +46,7 @@
   padding: 0 8px;
 }
 .pbft-app .step.active .step-mark {
-  color: var(--ink);
+  color: var(--cyan);
 }
 .pbft-app .guide .step-text .tselect {
   margin: 4px 0 6px;
@@ -70,13 +82,27 @@
   border-color: var(--ink);
   color: var(--paper);
 }
+.pbft-rep-grid li.is-watchable {
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+.pbft-rep-grid li.is-watchable:hover {
+  border-color: var(--cyan);
+}
+.pbft-rep-grid li.is-watchable:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
 .pbft-rep-grid li.watched {
-  outline: 1.5px dashed var(--ink);
+  outline: 1.5px dashed var(--cyan);
   outline-offset: 3px;
 }
 .pbft-watched {
-  font: 500 var(--text-meta) var(--mono);
-  color: var(--ink-2);
+  font: 600 var(--text-meta) var(--mono);
+  color: var(--cyan);
+}
+.pbft-rep-grid.n7 .pbft-watched {
+  display: none;
 }
 .pbft-rep-grid .amount small {
   font: 500 var(--text-meta) var(--sans);
@@ -95,6 +121,9 @@
   margin-top: 26px;
   padding-top: 0;
 }
+.pbft-quorum .pos-vote-line span {
+  white-space: nowrap;
+}
 .pbft-quorum .pos-vote-label {
   min-width: 68px;
 }
@@ -110,12 +139,11 @@
 
 /* 05 Rounds */
 .pbft-round.vc .pos-cp-status {
-  color: var(--ink);
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
+  color: var(--cyan);
 }
 
 /* Legend swatches: message squares */
+.sw.pbft-cyan,
 .sw.pbft-ink,
 .sw.pbft-green,
 .sw.pbft-red,
@@ -123,12 +151,15 @@
   width: 8px;
   height: 8px;
 }
-.sw.pbft-ink {
-  background: var(--ink);
+.sw.pbft-cyan {
+  background: var(--cyan);
 }
-.sw.pbft-ink.lg {
+.sw.pbft-cyan.lg {
   width: 11px;
   height: 11px;
+}
+.sw.pbft-ink {
+  background: var(--ink);
 }
 .sw.pbft-faint {
   width: 5px;
@@ -138,7 +169,7 @@
 .sw.pbft-watch {
   width: 14px;
   height: 14px;
-  border: 1.5px dashed var(--ink);
+  border: 1.5px dashed var(--cyan);
 }
 .sw.pbft-green {
   background: var(--green);
@@ -147,7 +178,7 @@
   background: var(--red);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1120px) {
   .pbft-rep-grid.n7 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

@@ -3,7 +3,7 @@
  *
  *   [ Header: ConsensusLab · Module Switcher · Slot / Epoch / Final · Tour · Theme ]
  *   [ 01 Controls (single compact toolbar)                                        ]
- *   [ 02 Slots & Checkpoints (2D canvas) ] [ 03 Scenarios                         ]
+ *   [ 02 Slots & Checkpoints (3-layer 2D + Three.js) ] [ 03 Scenarios             ]
  *   [ 04 Validators & Stake (full-width strip + 2/3 vote meter)                   ]
  *   [ 05 Checkpoints (narrow) ] [ 06 Event Log (wide)                             ]
  *   [ Developer View (collapsible)                                                ]
@@ -17,7 +17,7 @@ import { LabHeader } from "./components/LabHeader";
 import { MagneticSlider } from "./components/MagneticSlider";
 import { NumberPopIn } from "./components/NumberPopIn";
 import { OnboardingTour, type TourStep } from "./components/OnboardingTour";
-import { SectionHead, TermButton, TermToggle } from "./components/Term";
+import { SectionHead, TermButton, TermTip, TermToggle } from "./components/Term";
 import type { RouteId } from "./navigation";
 import { PosCheckpoints, PosValidators } from "./panels/PosPanels";
 import { CHEATER_ID, PosScenarios, type ScenarioId } from "./panels/PosScenarios";
@@ -43,48 +43,48 @@ export const POS_TOUR_STEPS: TourStep[] = [
   },
   {
     id: "controls",
-    target: "controls",
+    target: "pos-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Play (or Space) runs time; Next advances one slot, one chance to add a block. Slashing decides whether cheaters lose their deposit.",
+    body: "Play (or Space) runs time, and ▸| Next slot advances one slot at a time. Slashing decides whether cheaters lose half their deposit.",
   },
   {
     id: "chain",
-    target: "chain",
+    target: "pos-chain",
     section: "02 · Slots & Checkpoints",
     title: "One Column Per Slot",
     accent: "green",
-    body: "Each column is a slot; four slots make an epoch. The first block of each epoch is a checkpoint (⚑). It turns JUSTIFIED at 2/3 of stake, then FINAL when the next epoch is justified. Click a block to inspect it; drag to scroll back.",
+    body: "Each column is a slot and four slots make an epoch. The first block of each epoch is a checkpoint (⚑). It turns JUSTIFIED at 2/3 stake, then FINAL when the next epoch is justified. Click any block to inspect or tamper, and drag or scroll horizontally to browse history.",
   },
   {
     id: "scenarios",
-    target: "scenarios",
+    target: "pos-scenarios",
     section: "03 · Scenarios",
     title: "Two Ways to Cheat",
     accent: "red",
-    body: "A: Validator 3 votes twice and is slashed. B: with no penalty, a split network shows why votes need 2/3 and why free double votes are a problem.",
+    body: "A: Validator 3 double-votes and is slashed. B: with no penalty, a network split shows why finality requires 2/3 active stake and why Nothing-at-Stake voting is dangerous.",
   },
   {
     id: "validators",
-    target: "validators",
+    target: "pos-validators",
     section: "04 · Validators & Stake",
     title: "Deposits Are Votes",
-    body: "More stake means more turns proposing and more weight when voting. The meter shows how much stake has voted for the pending checkpoint against the 2/3 line.",
+    body: "More stake means more turns proposing and more weight when voting. The meter shows how much stake has voted for the pending checkpoint against the 2/3 quorum line.",
   },
   {
     id: "checkpoints",
-    target: "checkpoints",
+    target: "pos-checkpoints",
     section: "05 · Checkpoints",
     title: "The Finality Pipeline",
     accent: "green",
-    body: "Each epoch's checkpoint moves from Voting to Justified to Finalized. If this list stops moving, finality has stalled.",
+    body: "Each epoch's checkpoint moves from Voting to Justified to Finalized. If active stake drops below 2/3, finality enters a Safe Stall.",
   },
   {
     id: "event-log",
-    target: "event-log",
+    target: "pos-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Every proposal, vote milestone, split and slashing in plain English. Developer View at the bottom shows the raw counters.",
+    body: "Every proposal, vote milestone, split, tamper check, and slashing in plain English. Developer View at the bottom shows the raw counters.",
   },
   {
     id: "ready",
@@ -114,10 +114,19 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const [scenario, setScenario] = useState<ScenarioId>("slash");
   const [tourOpen, setTourOpen] = useState(false);
   const [showMiniBar, setShowMiniBar] = useState(false);
+  const [suppressMiniBar, setSuppressMiniBar] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(1);
   const getValidatorRectRef = useRef<((id: number) => ScreenRect | null) | null>(null);
   const controlsRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLElement>(null);
+  const tourTimerRef = useRef<number | null>(null);
+
+  const cancelPendingTour = useCallback(() => {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+  }, []);
 
   const { sim, refresh } = useSimulation(() => new PosSimController(makePosConfig(true)), active);
   const slotsPerSec = SPEED_STOPS[speedIdx].value;
@@ -127,16 +136,20 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   }, [sim, slotsPerSec]);
 
   useEffect(() => {
+    if (!active) cancelPendingTour();
     if ((!active || tourOpen) && sim.running) {
       sim.running = false;
       refresh();
     }
-  }, [active, tourOpen, sim, refresh]);
+  }, [active, tourOpen, sim, refresh, cancelPendingTour]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setTourOpen(true), 1050);
-    return () => window.clearTimeout(timer);
-  }, []);
+    tourTimerRef.current = window.setTimeout(() => {
+      tourTimerRef.current = null;
+      setTourOpen(true);
+    }, 1050);
+    return cancelPendingTour;
+  }, [cancelPendingTour]);
 
   useEffect(() => {
     if (!active) {
@@ -145,18 +158,26 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
     }
     const el = controlsRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setShowMiniBar(!entry.isIntersecting && window.scrollY > 40), { threshold: 0.05 });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        setShowMiniBar(!entry.isIntersecting && window.scrollY > 40);
+        if (entry.isIntersecting) setSuppressMiniBar(false);
+      },
+      { threshold: 0.05 },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [active]);
 
   const finishTour = useCallback(() => {
+    if (window.scrollY > 20) setSuppressMiniBar(true);
     setTourOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     refresh();
   }, [refresh]);
 
   const openTour = () => {
+    cancelPendingTour();
     sim.running = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTourOpen(true);
@@ -164,17 +185,20 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   };
 
   const togglePlay = useCallback(() => {
+    cancelPendingTour();
     const starting = !sim.running;
     sim.running = starting;
+    if (starting) setSuppressMiniBar(false);
     refresh();
     if (starting && stageRef.current) {
       const top = window.scrollY + stageRef.current.getBoundingClientRect().top;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.max(0, Math.min(maxScroll, top - 10)), behavior: "smooth" });
     }
-  }, [sim, refresh]);
+  }, [sim, refresh, cancelPendingTour]);
 
   const nextSlot = () => {
+    cancelPendingTour();
     sim.stepSlot();
     refresh();
   };
@@ -215,8 +239,8 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
       <MinerBurstLayer sim={sim} active={active} getMinerRectRef={getValidatorRectRef} />
 
       <div
-        className={`mini-bar ${showMiniBar && !tourOpen ? "visible" : ""}`}
-        {...(!(active && showMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})}
+        className={`mini-bar ${showMiniBar && !suppressMiniBar && !tourOpen ? "visible" : ""}`}
+        {...(!(active && showMiniBar && !suppressMiniBar && !tourOpen) ? { inert: "", "aria-hidden": true } : {})}
         role="toolbar"
         aria-label="Quick simulation controls"
       >
@@ -252,7 +276,14 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               </dd>
             </div>
             <div>
-              <dt>Finalized</dt>
+              <dt>
+                <TermTip
+                  tip="Epoch finalized by two consecutive 2/3 stake supermajorities"
+                  align="right"
+                >
+                  Finalized
+                </TermTip>
+              </dt>
               <dd className="pos-final-readout">
                 <NumberPopIn value={`E${finalized}`} />
               </dd>
@@ -260,14 +291,14 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
           </dl>
         </LabHeader>
 
-        <section ref={controlsRef} className="panel controls" aria-labelledby="pos-controls-title" data-tour="controls">
+        <section ref={controlsRef} className="panel controls" aria-labelledby="pos-controls-title" data-tour="pos-controls">
           <SectionHead n="01" title="Controls" id="pos-controls-title" meta={<NumberPopIn value={sim.running ? "Running" : "Paused"} />} />
           <div className="controls-bar">
             <div className="control-group" role="toolbar" aria-label="Simulation">
               <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
-              <TermButton onClick={nextSlot} title="Run one slot: one proposer, one round of votes">
+              <TermButton onClick={nextSlot} title="Run one slot: one proposer and one round of votes">
                 ▸| Next slot
               </TermButton>
               <TermButton variant="ghost" onClick={reset}>
@@ -279,6 +310,8 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               <MagneticSlider label="Speed" stops={SPEED_STOPS} unit="SLOT/S" valueIndex={speedIdx} onChange={setSpeedIdx} />
               <TermToggle
                 label="Slashing"
+                labelHint="Burns half the stake and ejects a validator caught equivocating"
+                labelTipAlign="center"
                 checked={slashingOn}
                 onChange={(on) => {
                   sim.setSlashing(on);
@@ -292,7 +325,7 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         </section>
 
         <main ref={stageRef} className="stage">
-          <section className="panel col-chain" aria-labelledby="pos-chain-title" data-tour="chain">
+          <section className="panel col-chain" aria-labelledby="pos-chain-title" data-tour="pos-chain">
             <SectionHead
               n="02"
               title="Slots & Checkpoints"
@@ -300,20 +333,40 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
               meta={`${sim.engine.slotsPerEpoch} slots / epoch · 4 validators${sim.isSplit ? " · Network split" : ""}`}
               metaAlign="left"
             />
-            <PosChainCanvas sim={sim} active={active} getValidatorRectRef={getValidatorRectRef} />
+            <PosChainCanvas sim={sim} active={active} onMutate={refresh} getValidatorRectRef={getValidatorRectRef} />
           </section>
-          <section className="panel col-side guide" aria-labelledby="pos-guide-title" data-tour="scenarios">
-            <SectionHead n="03" title="Scenarios" id="pos-guide-title" meta={scenario === "slash" ? "Equivocation" : "Nothing at stake"} />
+          <section className="panel col-side guide" aria-labelledby="pos-guide-title" data-tour="pos-scenarios">
+            <SectionHead
+              n="03"
+              title="Scenarios"
+              id="pos-guide-title"
+              meta={
+                scenario === "slash" ? (
+                  <TermTip tip="Double-signing conflicting blocks or votes in the same slot or epoch" align="right">
+                    Equivocation
+                  </TermTip>
+                ) : (
+                  <TermTip tip="Without slashing, validators can vote on multiple forks at zero cost" align="right">
+                    Nothing-at-Stake
+                  </TermTip>
+                )
+              }
+            />
             <PosScenarios sim={sim} scenario={scenario} onScenario={setScenario} refresh={refresh} />
           </section>
-          <PosLegend />
+          <PosLegend scenario={scenario} />
         </main>
 
         <PosValidators sim={sim} />
 
         <section className="bottom">
           <PosCheckpoints sim={sim} />
-          <StoryFeed sim={sim} emptyText="Press Play to start the first slot." />
+          <StoryFeed
+            sim={sim}
+            emptyText="Press Play to start the first slot."
+            tourId="pos-event-log"
+            titleId="pos-story-title"
+          />
         </section>
 
         <DevDrawer sim={sim} finalityMetric="pos.finality-ms" />
@@ -329,13 +382,13 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   );
 }
 
-function PosLegend() {
+function PosLegend({ scenario }: { scenario: ScenarioId }) {
   return (
     <ul className="legend" aria-label="How to read the timeline">
       {[0, 1, 2, 3].map((id) => (
-        <li key={id} className={id === CHEATER_ID ? "red" : ""}>
+        <li key={id} className={id === CHEATER_ID && scenario === "slash" ? "red" : ""}>
           <span className={`mk m${id}`}>{minerMark(id)}</span> V{id}
-          {id === CHEATER_ID ? " Scenario A cheater" : ""}
+          {id === CHEATER_ID && scenario === "slash" ? " Scenario A cheater" : ""}
         </li>
       ))}
       <li>⚑ Checkpoint</li>
@@ -346,12 +399,15 @@ function PosLegend() {
         <span className="sw solid" /> Finalized
       </li>
       <li>
-        <span className="sw hollow" /> Missed slot / fork
+        <span className="sw fork" /> Fork
+      </li>
+      <li>
+        <span className="sw hollow" /> Missed slot
       </li>
       <li className="red">
-        <span className="sw dashed-red" /> Slashed proposer
+        <span className="sw dashed-red" /> Slashed / Tampered
       </li>
-      <li className="muted">Click any block to inspect it</li>
+      <li className="muted">Click any block to inspect or tamper</li>
     </ul>
   );
 }

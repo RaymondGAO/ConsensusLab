@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { maxPosPanOffset, targetFirstSlot } from "../src/ui/canvas/drawPosChain";
 import { buildPosFrame, epochLabel } from "../src/ui/canvas/posFrame";
 import { narrate } from "../src/ui/narrate";
 import { makePosConfig, PosSimController, SPLIT_SLOTS } from "../src/ui/sim/posController";
@@ -124,5 +125,57 @@ describe("PoS narration", () => {
   it("describes the network split and heal", () => {
     assert.match(narrate({ t: 1, type: "net.partition", data: { groups: [[0, 1], [2, 3]] } }, ctx)!.text, /V0\+V1 \| V2\+V3/);
     assert.match(narrate({ t: 2, type: "net.heal", data: {} }, ctx)!.text, /reconnected/);
+  });
+
+  it("does not swallow node 0 fork narration when another node sees the fork first", () => {
+    const sim = new PosSimController(makePosConfig(false));
+    const before = sim.story.length;
+    sim.engine.log.event("pos.fork-observed", { node: 2, height: 99 });
+    assert.equal(sim.story.length, before, "non-0 node fork event should stay silent");
+    sim.engine.log.event("pos.fork-observed", { node: 0, height: 99 });
+    assert.equal(sim.story.length, before + 1, "node 0 fork event must still be narrated");
+    assert.match(sim.story[0].text, /block.*#99.*forked|Two different blocks #99/);
+  });
+});
+
+describe("PoS lab — pan clamping & tamper overlay", () => {
+  it("clamps pan offset cleanly on wide and narrow canvases down to Genesis (slot 0)", () => {
+    const sim = new PosSimController(makePosConfig(false));
+    const early = buildPosFrame(sim.engine);
+    assert.equal(maxPosPanOffset(early, 1000), 0, "wide canvas with few slots should not pan");
+
+    for (let i = 0; i < 10; i++) sim.stepSlot();
+    const later = buildPosFrame(sim.engine);
+    const maxNarrow = maxPosPanOffset(later, 340);
+    assert.ok(maxNarrow > 0);
+    assert.equal(targetFirstSlot(later, 340, maxNarrow), 0, "narrow canvas must reach Genesis slot 0");
+  });
+
+  it("tamper pauses playback, cascades broken descendants without mutating engine, and restores cleanly", () => {
+    const sim = new PosSimController(makePosConfig(true));
+    for (let i = 0; i < 4; i++) sim.stepSlot();
+    const chain = sim.engine.chainOf(0);
+    assert.ok(chain.length >= 4);
+    const target = chain[1];
+    const origAmount = target.txs[0].amount;
+
+    sim.running = true;
+    const report = sim.applyTamper(target.id, 0, origAmount + 77);
+    assert.ok(report);
+    assert.equal(sim.running, false, "tampering pauses playback");
+    assert.equal(report.verification.valid, false);
+    assert.notEqual(report.recomputedHash, report.originalHash);
+    assert.notEqual(report.tamperedMerkleRoot, report.originalMerkleRoot);
+    assert.ok(report.brokenDescendants.length >= 2);
+    assert.equal(sim.engine.verifyBlock(target).valid, true, "engine block stays unmutated");
+
+    const frame = buildPosFrame(sim.engine, sim.tamper);
+    assert.equal(frame.blocks.find((b) => b.block.id === target.id)?.tamperState, "tampered");
+    assert.equal(frame.blocks.find((b) => b.block.id === chain[2].id)?.tamperState, "broken");
+
+    sim.restoreBlock(target.id);
+    assert.equal(sim.tamper.hasTampers, false);
+    const restored = buildPosFrame(sim.engine, sim.tamper);
+    assert.equal(restored.blocks.find((b) => b.block.id === target.id)?.tamperState, "none");
   });
 });

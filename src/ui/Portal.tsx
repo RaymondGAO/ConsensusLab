@@ -55,27 +55,29 @@ const PROTOCOLS: ModuleCard[] = [
     id: "pos",
     n: "02",
     title: "Proof of Stake",
-    badge: "Preview",
+    badge: "Live",
+    live: true,
     accent: "green",
     specs: [
       { k: "Finality", v: "Economic (2 epochs)" },
       { k: "Tolerance", v: "< 33% offline / Byzantine" },
       { k: "Key Attack", v: "Nothing-at-Stake" },
     ],
-    cta: "Preview PoS Module →",
+    cta: "Enter PoS Lab →",
   },
   {
     id: "pbft",
     n: "03",
     title: "PBFT",
-    badge: "Preview",
+    badge: "Live",
+    live: true,
     accent: "cyan",
     specs: [
       { k: "Finality", v: "Final on commit" },
       { k: "Tolerance", v: "N ≥ 3f + 1 replicas" },
       { k: "Complexity", v: "O(N²) messages / block" },
     ],
-    cta: "Preview PBFT Module →",
+    cta: "Enter PBFT Lab →",
   },
 ];
 
@@ -122,7 +124,7 @@ export function Portal({
             type="button"
             className="portal-wordmark"
             onClick={() => onHoverMode("idle")}
-            title="ConsensusLab Portal"
+            aria-label="ConsensusLab Portal"
           >
             Consensus<span className="wm-dot" aria-hidden />Lab
           </button>

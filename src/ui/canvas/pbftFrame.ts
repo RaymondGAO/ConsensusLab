@@ -5,6 +5,7 @@
  */
 import type { Block, ByzantineStrategy } from "../../engine/kernel/types";
 import type { PbftEngine, PbftPhase, PbftRoundStatus } from "../../engine/protocols/pbft";
+import type { TamperStore } from "../sim/tamper";
 
 export interface PbftNodeView {
   id: number;
@@ -29,9 +30,11 @@ export interface PbftFrame {
   /** Committed chain of the view node, genesis first. */
   chain: Block[];
   faultyCount: number;
+  /** Per-block tamper inspection status ("tampered" | "broken") keyed by block id. */
+  tamperState: Partial<Record<string, "tampered" | "broken">>;
 }
 
-export function buildPbftFrame(engine: PbftEngine, viewNode: number): PbftFrame {
+export function buildPbftFrame(engine: PbftEngine, viewNode: number, tamper?: TamperStore): PbftFrame {
   const snaps = engine.replicaSnapshots();
   const view = engine.currentView();
   const nodes: PbftNodeView[] = snaps.map((s) => ({
@@ -44,6 +47,14 @@ export function buildPbftFrame(engine: PbftEngine, viewNode: number): PbftFrame 
     view: s.view,
     committed: s.committedCount,
   }));
+  const chain = engine.chainOf(viewNode);
+  const tamperState: Partial<Record<string, "tampered" | "broken">> = {};
+  if (tamper) {
+    for (const b of chain) {
+      const st = tamper.stateOf(b.id);
+      if (st !== "none") tamperState[b.id] = st;
+    }
+  }
   return {
     n: engine.nodeCount,
     f: engine.maxFaults,
@@ -53,8 +64,9 @@ export function buildPbftFrame(engine: PbftEngine, viewNode: number): PbftFrame 
     viewNode,
     nodes,
     round: engine.roundStatus(viewNode),
-    chain: engine.chainOf(viewNode),
+    chain,
     faultyCount: engine.faultyCount(),
+    tamperState,
   };
 }
 

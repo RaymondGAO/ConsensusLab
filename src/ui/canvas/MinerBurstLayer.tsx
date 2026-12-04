@@ -208,6 +208,7 @@ export function MinerBurstLayer({
       off();
       mo.disconnect();
       window.removeEventListener("resize", resize);
+      ctx.clearRect(0, 0, vw, vh);
     };
   }, [sim, active, getMinerRectRef]);
 

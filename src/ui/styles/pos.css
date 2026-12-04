@@ -90,7 +90,7 @@
   align-items: center;
   gap: 14px;
   margin-top: 12px;
-  padding-top: 10px;
+  padding-top: 22px;
   border-top: 1px solid var(--border);
 }
 .pos-vote-label {
@@ -149,9 +149,7 @@
   color: var(--green);
 }
 .pos-cp.stalled .pos-cp-status {
-  color: var(--ink);
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
+  color: var(--red);
 }
 .pos-cp-note {
   margin: 10px 0 0;
@@ -160,9 +158,13 @@
   line-height: 1.45;
 }
 
-/* Legend swatch: justified = thick ink rule */
+/* Legend swatches: justified = thick ink rule, fork = filled dashed */
 .sw.thick {
   border: 3px solid var(--ink);
+}
+.sw.fork {
+  background: var(--surface-solid);
+  border: 1.5px dashed var(--ink-2);
 }
 
 @media (max-width: 720px) {
