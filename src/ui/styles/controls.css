@@ -112,6 +112,65 @@
 .t-tip-host:focus-visible {
   z-index: 120;
 }
+/* Lift any header, panel, grid section, or card containing an active tooltip above sibling stacking contexts
+   created by `.panel { backdrop-filter: blur(8px) }` (stays safely under `.mini-bar` z-index: 50 and modals).
+   Note: never nest `:has()` inside `:has()` (invalid per CSS Selectors 4) — use `:focus-within`. */
+.masthead:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within,
+    .eval-tooltip-trigger:hover,
+    .eval-tooltip-trigger:focus-visible
+  ),
+.panel:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ),
+.stage:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ),
+.bottom:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ),
+.eval-app > div:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ) {
+  position: relative;
+  z-index: 40;
+}
+.step:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ),
+.eval-chart-card:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ),
+.eval-kpi-card:has(
+    .t-tip-host:hover,
+    .t-tip-host:focus-visible,
+    .t-tip-wrap:hover,
+    .t-tip-wrap:focus-within
+  ) {
+  position: relative;
+  z-index: 20;
+}
 .t-tip-wrap::after,
 .t-tip-host::after {
   content: attr(data-tip);

@@ -3,7 +3,11 @@
  */
 
 .pos-canvas-wrap {
-  min-height: 498px;
+  min-height: 396px;
+}
+.pos-canvas-wrap .canvas-latest-wrap,
+.pos-canvas-wrap .canvas-tamper-bar {
+  top: 42px;
 }
 .pos-canvas {
   display: block;
@@ -44,8 +48,20 @@
 }
 
 /* 04 Validators & Stake */
+.pos-validators {
+  margin-top: 8px;
+  padding: 9px 15px 10px;
+}
+.pos-validators .shead {
+  padding-bottom: 6px;
+  margin-bottom: 7px;
+}
 .pos-val-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pos-val-grid li {
+  padding: 7px 11px;
+  gap: 4px;
 }
 .pos-val-grid li.slashed {
   background: var(--red-soft);
@@ -89,8 +105,8 @@
   grid-template-columns: auto minmax(0, 1fr) 56px;
   align-items: center;
   gap: 14px;
-  margin-top: 12px;
-  padding-top: 22px;
+  margin-top: 8px;
+  padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 .pos-vote-label {

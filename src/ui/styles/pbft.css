@@ -5,7 +5,7 @@
  */
 
 .pbft-canvas-wrap {
-  min-height: 500px;
+  min-height: 420px;
 }
 .pbft-canvas {
   display: block;
@@ -13,13 +13,13 @@
 }
 .pbft-latest-wrap {
   position: absolute;
-  top: 382px;
+  top: 318px;
   right: 12px;
   z-index: 2;
 }
 .pbft-tamper-bar {
   position: absolute;
-  top: 382px;
+  top: 318px;
   left: 12px;
   z-index: 2;
 }
@@ -28,6 +28,12 @@
 }
 
 /* 03 Scenarios */
+.pbft-app .guide .lede {
+  margin-bottom: 6px;
+}
+.pbft-app .guide .step {
+  padding: 8px 0;
+}
 .pbft-app .guide .tselect {
   display: flex;
   flex-direction: column;
@@ -68,11 +74,23 @@
 }
 
 /* 04 Replicas */
+.pbft-replicas {
+  margin-top: 8px;
+  padding: 9px 15px 10px;
+}
+.pbft-replicas .shead {
+  padding-bottom: 6px;
+  margin-bottom: 7px;
+}
 .pbft-rep-grid.n4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .pbft-rep-grid.n7 {
   grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.pbft-rep-grid li {
+  padding: 8px 11px;
+  gap: 4px;
 }
 .pbft-rep-grid li.attacker {
   background: var(--red-soft);
@@ -116,10 +134,20 @@
   color: var(--red);
   font-weight: 600;
 }
-.pbft-quorum .pbft-quorum-row + .pbft-quorum-row {
-  border-top: 0;
-  margin-top: 26px;
+.pbft-quorum {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.pbft-quorum-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+.pbft-quorum .pbft-quorum-row {
+  margin-top: 0;
   padding-top: 0;
+  border-top: 0;
 }
 .pbft-quorum .pos-vote-line span {
   white-space: nowrap;
@@ -129,7 +157,7 @@
 }
 .pbft-quorum-note {
   display: block;
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: var(--text-meta);
   color: var(--ink-2);
 }
@@ -181,6 +209,13 @@
 @media (max-width: 1120px) {
   .pbft-rep-grid.n7 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .pbft-quorum-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 }
 

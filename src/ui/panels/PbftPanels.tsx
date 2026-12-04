@@ -90,23 +90,24 @@ export function PbftReplicas({ sim, refresh }: { sim: PbftSimController; refresh
         })}
       </ul>
       <div className="pbft-quorum">
-        <QuorumRow
-          label="PREPARE"
-          tip="Phase 2: all-to-all echo confirming replicas received the same leader proposal"
-          votes={round?.prepares ?? 0}
-          n={n}
-          q={q}
-        />
-        <QuorumRow
-          label="COMMIT"
-          tip="Phase 3: all-to-all confirmation locking the block permanently at 2f + 1 votes"
-          votes={round?.commits ?? 0}
-          n={n}
-          q={q}
-        />
+        <div className="pbft-quorum-grid">
+          <QuorumRow
+            label="PREPARE"
+            tip="Phase 2: all-to-all echo confirming replicas received the same leader proposal"
+            votes={round?.prepares ?? 0}
+            n={n}
+            q={q}
+          />
+          <QuorumRow
+            label="COMMIT"
+            tip="Phase 3: all-to-all confirmation locking the block permanently at 2f + 1 votes"
+            votes={round?.commits ?? 0}
+            n={n}
+            q={q}
+          />
+        </div>
         <span className="pbft-quorum-note">
-          Votes Replica {watched} has counted for round #{String(round?.seq ?? 0).padStart(3, "0")}. It needs {q} matching votes (2f + 1) in each phase. Click any
-          honest replica above or on the canvas to watch it.
+          Replica {watched} votes for round #{String(round?.seq ?? 0).padStart(3, "0")} ({q} matching votes / 2f + 1 per phase) · click any honest replica to watch.
         </span>
       </div>
     </section>

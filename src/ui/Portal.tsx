@@ -59,7 +59,7 @@ const PROTOCOLS: ModuleCard[] = [
     live: true,
     accent: "green",
     specs: [
-      { k: "Finality", v: "Economic (2 epochs)" },
+      { k: "Finality", v: "Checkpoint (2 epochs)" },
       { k: "Tolerance", v: "< 33% offline / Byzantine" },
       { k: "Key Attack", v: "Nothing-at-Stake" },
     ],

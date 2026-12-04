@@ -22,13 +22,13 @@ import { blockLook, drawBody2D, DISPLAY, MONO, type Ghost, type SceneBlock } fro
 import type { MinerCube, Packet } from "./drawMiners";
 import { quorumSentence, strategyWord, type PbftFrame } from "./pbftFrame";
 
-export const PBFT_H = 500;
+export const PBFT_H = 420;
 export const PBFT_CARD = { w: 76, h: 68 };
 export const PBFT_COL_W = 96;
-export const PBFT_CHAIN_TOP = 356;
+export const PBFT_CHAIN_TOP = 294;
 const PAD_X = 14;
-const CHAIN_Y = 438;
-const RING_CY = 180;
+const CHAIN_Y = 362;
+const RING_CY = 152;
 const WIDE = 620;
 const FLASH_MS = 1300;
 
@@ -92,9 +92,9 @@ export function targetFirstPbftIndex(frame: PbftFrame, width: number, offset: nu
 export function ringLayout(n: number, W: number): { cx: number; cy: number; r: number; node: number; centers: Array<{ x: number; y: number }> } {
   const left = W >= WIDE ? Math.max(296, W * 0.47) : W;
   const cx = left / 2 + 4;
-  const maxR = Math.max(82, left * 0.5 - 56);
-  const r = Math.min(n <= 4 ? 110 : 118, maxR);
-  const node = n <= 4 ? (left < 340 ? 54 : 62) : left < 340 ? 46 : 52;
+  const maxR = Math.max(76, left * 0.5 - 52);
+  const r = Math.min(n <= 4 ? 88 : 96, maxR);
+  const node = n <= 4 ? (left < 340 ? 48 : 54) : left < 340 ? 42 : 46;
   const centers = Array.from({ length: n }, (_, i) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return { x: cx + r * Math.cos(a), y: RING_CY + r * Math.sin(a) };
@@ -256,17 +256,17 @@ function drawRing(
 
     // Name + status under the node; LEADER chip above it (clear of neighboring labels).
     fg.textAlign = "center";
-    fg.font = `700 14px ${DISPLAY}`;
+    fg.font = `700 13.5px ${DISPLAY}`;
     fg.fillStyle = n.faulty ? theme.red : n.id === frame.viewNode ? theme.cyan : theme.ink;
     const word = strategyWord(n);
-    const below = n.id === frame.viewNode ? 19 : 14;
+    const below = n.id === frame.viewNode ? 17 : 13;
     fg.fillText(n.faulty ? `R${n.id} · ${word}` : n.id === frame.viewNode ? `R${n.id} · watched` : `R${n.id}`, c.x, r.y + r.h + below);
     if (n.isPrimary) {
       fg.font = `600 12.5px ${MONO}`;
       const label = "LEADER";
       const cw = fg.measureText(label).width + 10;
       fg.fillStyle = n.faulty ? theme.red : theme.ink;
-      const chipY = r.y - (n.id === frame.viewNode ? 28 : 21);
+      const chipY = r.y - (n.id === frame.viewNode ? 26 : 20);
       fg.fillRect(c.x - cw / 2, chipY, cw, 16);
       fg.fillStyle = theme.dark ? theme.paper : theme.card;
       fg.fillText(label, c.x, chipY + 8.5);
@@ -354,11 +354,11 @@ function drawLadder(
   fg.textAlign = "left";
   fg.font = `600 13.5px ${MONO}`;
   fg.fillStyle = theme.ink;
-  fg.fillText(`ROUND #${String(round?.seq ?? 0).padStart(3, "0")} · AS R${frame.viewNode} SEES IT`, x0, 18);
+  fg.fillText(`ROUND #${String(round?.seq ?? 0).padStart(3, "0")} · AS R${frame.viewNode} SEES IT`, x0, 16);
   fg.textAlign = "right";
   fg.font = `500 13px ${MONO}`;
   fg.fillStyle = theme.ink2;
-  fg.fillText(`View ${round?.view ?? 0}`, x1, 18);
+  fg.fillText(`View ${round?.view ?? 0}`, x1, 16);
 
   const lastFinal = [...opts.fx].reverse().find((f): f is Extract<PbftFx, { kind: "finalized" }> => f.kind === "finalized" && opts.now - f.realT < 1600);
   const inVc = Boolean(round?.inViewChange);
@@ -376,9 +376,9 @@ function drawLadder(
       sub: lastFinal ? `Block #${String(lastFinal.seq).padStart(3, "0")} final ✓` : `Needs ${q} commits · no undo`,
     },
   ];
-  const top = 36;
-  const rh = 56;
-  const gap = 8;
+  const top = 30;
+  const rh = 48;
+  const gap = 6;
   rows.forEach((row, i) => {
     const y = top + i * (rh + gap);
     const activeRow = i === step || (i === 3 && Boolean(lastFinal));
@@ -403,10 +403,10 @@ function drawLadder(
     fg.textAlign = "left";
     fg.font = `700 14px ${DISPLAY}`;
     fg.fillStyle = theme.ink;
-    fg.fillText(done ? `${row.title} ✓` : row.title, x0 + 12, y + 18);
+    fg.fillText(done ? `${row.title} ✓` : row.title, x0 + 12, y + 15);
     fg.font = `500 13px ${MONO}`;
     fg.fillStyle = isFinalLit ? theme.green : theme.ink2;
-    fg.fillText(row.sub, x0 + 12, y + 39, w - (row.votes !== undefined ? 120 : 24));
+    fg.fillText(row.sub, x0 + 12, y + 34, w - (row.votes !== undefined ? 120 : 24));
 
     if (row.votes !== undefined) {
       // One cell per replica; the quorum line sits after cell q. Cells are ink
@@ -420,24 +420,24 @@ function drawLadder(
         const cx = cx0 + c * (cw + cg);
         if (c < row.votes) {
           fg.fillStyle = reached ? theme.green : theme.ink;
-          fg.fillRect(cx, y + 12, cw, 13);
+          fg.fillRect(cx, y + 10, cw, 12);
         } else {
           fg.strokeStyle = theme.ink3;
           fg.lineWidth = 1;
-          fg.strokeRect(cx + 0.5, y + 12.5, cw - 1, 12);
+          fg.strokeRect(cx + 0.5, y + 10.5, cw - 1, 11);
         }
       }
       const qx = cx0 + q * (cw + cg) - cg / 2;
       fg.strokeStyle = theme.ink;
       fg.lineWidth = 2;
       fg.beginPath();
-      fg.moveTo(qx, y + 8);
-      fg.lineTo(qx, y + 29);
+      fg.moveTo(qx, y + 6);
+      fg.lineTo(qx, y + 25);
       fg.stroke();
       fg.textAlign = "right";
       fg.font = `600 13px ${MONO}`;
       fg.fillStyle = reached ? theme.green : theme.ink2;
-      fg.fillText(`${Math.min(row.votes, frame.n)}/${q}`, x1 - 12, y + 40);
+      fg.fillText(`${Math.min(row.votes, frame.n)}/${q}`, x1 - 12, y + 35);
     }
     fg.globalAlpha = 1;
   });
@@ -461,7 +461,7 @@ function drawLadder(
   }
 
   // Quorum rule and the current verdict.
-  const fy = top + 4 * (rh + gap) + 6;
+  const fy = top + 4 * (rh + gap) + 12;
   fg.textAlign = "left";
   fg.font = `500 13px ${MONO}`;
   fg.fillStyle = theme.ink2;
@@ -476,7 +476,7 @@ function drawLadder(
         ? `Faulty now: ${frame.faultyCount} > f → no quorum, Safe Stall`
         : `Faulty now: ${frame.faultyCount} ≤ f → still works`,
     x0,
-    fy + 20,
+    fy + 19,
     w,
   );
 }
@@ -503,11 +503,11 @@ function drawChainStrip(
   fg.textAlign = "left";
   fg.font = `600 13.5px ${MONO}`;
   fg.fillStyle = theme.ink;
-  fg.fillText("■ Committed chain", 12, PBFT_CHAIN_TOP + 18);
+  fg.fillText("■ Committed chain", 12, PBFT_CHAIN_TOP + 16);
   fg.font = `500 13px ${MONO}`;
   fg.fillStyle = theme.ink2;
   fg.textAlign = "right";
-  fg.fillText(W > 560 ? "final the moment it is written · no forks" : "final at once", W - PAD_X, PBFT_CHAIN_TOP + 18);
+  fg.fillText(W > 560 ? "final the moment it is written · no forks" : "final at once", W - PAD_X, PBFT_CHAIN_TOP + 16);
 
   const cols = pbftVisibleCols(W) + 2;
   const first = cam.first;

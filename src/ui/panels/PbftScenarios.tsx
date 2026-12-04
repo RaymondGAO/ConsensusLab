@@ -73,7 +73,7 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
       <p className="lede">The leader proposes every block. What happens when the leader misbehaves?</p>
       <ol className="steps">
         <Step n={1} current={step} title="Watch a block finish" action={<span className="pos-step-readout mono">#{String(blocks).padStart(3, "0")}</span>}>
-          {blocks < 2 ? <>Press Play. Watch the squares: one proposal, then two rounds of votes.</> : <>Blocks are finalizing. Leader is R{leader}.</>}
+          {blocks < 2 ? <>Press Play. Watch one proposal and two voting phases.</> : <>Blocks are finalizing. Leader is R{leader}.</>}
         </Step>
         <Step n={2} current={step} title={`Break leader R${leader}`} action={null}>
           <div className="pbft-fault-grid">

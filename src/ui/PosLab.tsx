@@ -30,7 +30,7 @@ const TX_RATE = POS_LAB_TX_RATE;
 const SPEED_STOPS = [
   { value: 0.5, label: "0.5" },
   { value: 1, label: "1.0" },
-  { value: 2, label: "2.0" },
+  { value: 1.5, label: "1.5" },
 ];
 
 export const POS_TOUR_STEPS: TourStep[] = [
@@ -39,64 +39,63 @@ export const POS_TOUR_STEPS: TourStep[] = [
     section: "Welcome",
     title: "Proof-of-Stake Lab",
     accent: "green",
-    body: "A blockchain is a shared notebook of payments. Here nobody races to write the next page. Four validators lock coins as a deposit, a lottery weighted by deposit picks who writes, and everyone votes. Once 2/3 of the stake agrees twice in a row, those pages can never be torn out.",
+    body: "Four validators lock stake as a deposit. A stake-weighted lottery picks each slot's proposer, and two consecutive 2/3 supermajorities finalize checkpoints irreversibly.",
   },
   {
     id: "controls",
     target: "pos-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Play (or Space) runs time, and ▸| Next slot advances one slot at a time. Slashing decides whether cheaters lose half their deposit.",
+    body: "Use ▶ Play (or Space) and ▸| Next slot to advance time. Adjust slot speed (0.5 / 1.0 / 1.5 SLOT/S), toggle Slashing penalties, or switch Background Trading.",
   },
   {
     id: "chain",
     target: "pos-chain",
-    section: "02 · Slots & Checkpoints",
-    title: "One Column Per Slot",
+    section: "02 · Chain",
+    title: "Slots & Checkpoints",
     accent: "green",
-    body: "Each column is a slot and four slots make an epoch. The first block of each epoch is a checkpoint (⚑). It turns JUSTIFIED at 2/3 stake, then FINAL when the next epoch is justified. Click any block to inspect or tamper, and drag or scroll horizontally to browse history.",
+    body: "Each column is one slot and four slots form an epoch. The first block (⚑) turns JUSTIFIED at 2/3 stake, then FINAL once the next epoch justifies. Click any block to inspect or tamper, and swipe or drag to browse history.",
   },
   {
     id: "scenarios",
     target: "pos-scenarios",
     section: "03 · Scenarios",
-    title: "Two Ways to Cheat",
+    title: "Slashing & Nothing-at-Stake",
     accent: "red",
-    body: "A: Validator 3 double-votes and is slashed. B: with no penalty, a network split shows why finality requires 2/3 active stake and why Nothing-at-Stake voting is dangerous.",
+    body: "A: Validator 3 double-votes and loses half its stake. B: turn off penalties and split the network to see Safe Stall below 2/3 stake and free double-voting.",
   },
   {
     id: "validators",
     target: "pos-validators",
     section: "04 · Validators & Stake",
-    title: "Deposits Are Votes",
-    body: "More stake means more turns proposing and more weight when voting. The meter shows how much stake has voted for the pending checkpoint against the 2/3 quorum line.",
+    title: "Stake-Weighted Voting",
+    body: "More stake grants more block proposals and voting weight. The quorum bar tracks active stake voting on the pending checkpoint against the 2/3 line.",
   },
   {
     id: "checkpoints",
     target: "pos-checkpoints",
     section: "05 · Checkpoints",
-    title: "The Finality Pipeline",
+    title: "Finality Pipeline",
     accent: "green",
-    body: "Each epoch's checkpoint moves from Voting to Justified to Finalized. If active stake drops below 2/3, finality enters a Safe Stall.",
+    body: "Tracks each epoch checkpoint from Voting to Justified to Finalized. When active stake drops below 2/3, finality enters a Safe Stall.",
   },
   {
     id: "event-log",
     target: "pos-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Every proposal, vote milestone, split, tamper check, and slashing in plain English. Developer View at the bottom shows the raw counters.",
+    body: "Logs proposals, checkpoints, splits, tamper checks, and slashings in plain English. Expand Developer View below for raw metrics.",
   },
   {
     id: "ready",
     section: "Ready",
     title: "Run Scenario A",
     accent: "green",
-    body: "Time starts paused. Quick sequence:",
+    body: "Simulation starts paused. Quick sequence:",
     checklist: [
-      "Click Play in 01 Controls.",
-      "Wait for an epoch to be marked FINAL.",
-      "In 03 Scenarios, click ◆ Double-vote.",
-      "Watch Validator 3's stake bar burn in 04.",
+      "Click ▶ Play in 01 Controls.",
+      "Wait until Epoch 1 is marked FINAL.",
+      "In 03 Scenarios, click ◆ Double-vote and watch Validator 3's stake burn.",
     ],
   },
 ];
@@ -328,7 +327,7 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
           <section className="panel col-chain" aria-labelledby="pos-chain-title" data-tour="pos-chain">
             <SectionHead
               n="02"
-              title="Slots & Checkpoints"
+              title="Chain"
               id="pos-chain-title"
               meta={`${sim.engine.slotsPerEpoch} slots / epoch · 4 validators${sim.isSplit ? " · Network split" : ""}`}
               metaAlign="left"

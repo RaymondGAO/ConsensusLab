@@ -24,11 +24,12 @@ import { DevDrawer, StoryFeed } from "./panels/SidePanels";
 import { makePbftConfig, PBFT_LAB_TX_RATE, PbftSimController } from "./sim/pbftController";
 import { useSimulation } from "./sim/useSimulation";
 
+/** Calibrated 1.0× virtual pace (~340ms message flight, ~2.7s/block) scaled linearly across 0.5 / 1.0 / 1.5. */
+const PBFT_BASE_SPEED = 0.44;
 const SPEED_STOPS = [
-  { value: 0.25, label: "0.25" },
   { value: 0.5, label: "0.5" },
   { value: 1, label: "1.0" },
-  { value: 2, label: "2.0" },
+  { value: 1.5, label: "1.5" },
 ];
 
 export const PBFT_TOUR_STEPS: TourStep[] = [
@@ -37,37 +38,37 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "Welcome",
     title: "PBFT Lab",
     accent: "cyan",
-    body: "A blockchain is a shared notebook of payments. Here a small, known committee of computers keeps it, like a board of directors. A leader proposes each page, everyone votes twice, and once enough members agree the page is final at once. It works even if some members are traitors, as long as there aren't too many.",
+    body: "A known committee of N replicas agrees in three phases (PRE-PREPARE, PREPARE, COMMIT). Once 2f + 1 replicas commit, the block is final immediately with zero forks.",
   },
   {
     id: "controls",
     target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Play (or Space) runs time, and ▸| Next block runs until one more page is final. Speed slows the messages down so you can follow them, and Replicas switches between a committee of 4 and 7.",
+    body: "Use ▶ Play (or Space) and ▸| Next block to step through rounds. Adjust playback speed (0.5 / 1.0 / 1.5×), or switch Replicas between N = 4 and N = 7.",
   },
   {
     id: "chain",
     target: "pbft-chain",
     section: "02 · Replicas & Messages",
-    title: "Everyone Talks to Everyone",
+    title: "All-to-All Message Flow",
     accent: "cyan",
-    body: "Each square is a message. Because everyone talks to everyone, the lab follows one replica outlined in dashed cyan: votes arriving there fly bold while background traffic stays faint. Cyan square: leader's proposal (PRE-PREPARE). Small square: “I saw the same block” (PREPARE). Green: “ready to write” (COMMIT). Red: a traitor. Click an honest replica to watch it, drag or scroll the chain strip to browse history, and click any block to inspect or tamper.",
+    body: "Traffic scales as O(N²), so one replica is highlighted in dashed cyan. Cyan = leader proposal, ink = PREPARE, green = COMMIT, red = faulty. Click an honest replica to watch it, swipe the chain to pan, or click any block to inspect or tamper.",
   },
   {
     id: "scenarios",
     target: "pbft-scenarios",
     section: "03 · Scenarios",
-    title: "Two Things That Go Wrong",
+    title: "Leader Faults & 3f + 1 Bound",
     accent: "red",
-    body: "A: the leader crashes, goes silent, lies, or equivocates and gets replaced via view change. B: add traitors one by one to find the exact N ≥ 3f + 1 point where the committee enters a Safe Stall.",
+    body: "A: crash, silence, or corrupt the leader to trigger a view change. B: add faulty replicas one by one until the committee hits f + 1 and enters a Safe Stall.",
   },
   {
     id: "replicas",
     target: "pbft-replicas",
     section: "04 · Replicas",
-    title: "The Committee",
-    body: "One card per replica: leader or backup, current phase, and committed count. Click any honest card to watch it. The meters track PREPARE and COMMIT votes against the 2f + 1 quorum line.",
+    title: "Committee & Quorum Meters",
+    body: "Shows each replica's role, phase, and committed count. Click any honest card to watch it, and track PREPARE and COMMIT votes against the 2f + 1 quorum line.",
   },
   {
     id: "rounds",
@@ -75,26 +76,25 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     section: "05 · Rounds",
     title: "One Round per Block",
     accent: "green",
-    body: "Each round ends with one final block and its finality time. If active honest replicas drop below 2f + 1, the committee enters a Safe Stall and never writes conflicting blocks.",
+    body: "Records each round's finality time and view changes (↻). Below 2f + 1 honest replicas, progress halts in a Safe Stall without ever forking.",
   },
   {
     id: "event-log",
     target: "pbft-event-log",
     section: "06 · Event Log",
     title: "Event Log",
-    body: "Every proposal, final block, leader change, tamper check, and traitor in plain English. Developer View at the bottom shows the raw counters, including total messages.",
+    body: "Logs proposals, commits, view changes, tamper checks, and faults in plain English. Expand Developer View below for raw message counters.",
   },
   {
     id: "ready",
     section: "Ready",
     title: "Run Scenario A",
     accent: "cyan",
-    body: "Time starts paused. Quick sequence:",
+    body: "Simulation starts paused. Quick sequence:",
     checklist: [
-      "Click Play in 01 Controls.",
-      "Watch one block turn final.",
-      "In 03 Scenarios, click ⏻ Crash.",
-      "Watch the others replace the leader.",
+      "Click ▶ Play in 01 Controls and watch one block finalize.",
+      "In 03 Scenarios, click ⏻ Crash to fault the leader.",
+      "Watch replicas rotate to a new leader via View Change without losing safety.",
     ],
   },
 ];
@@ -130,7 +130,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const { sim, refresh } = useSimulation(() => new PbftSimController(makePbftConfig(4, true)), active);
 
   useEffect(() => {
-    sim.speed = SPEED_STOPS[speedIdx].value;
+    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
   }, [sim, speedIdx]);
 
   useEffect(() => {
@@ -203,14 +203,14 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
 
   const reset = () => {
     sim.reset(makePbftConfig(replicas, txOn));
-    sim.speed = SPEED_STOPS[speedIdx].value;
+    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
     refresh();
   };
 
   const setReplicas = (n: 4 | 7) => {
     setReplicasState(n);
     sim.setReplicas(n, txOn);
-    sim.speed = SPEED_STOPS[speedIdx].value;
+    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
     refresh();
   };
 
@@ -415,7 +415,7 @@ function PbftLegend() {
       <li>
         <span className="sw pbft-watch" /> Watched replica
       </li>
-      <li className="muted">Click a replica to watch, or a block to inspect / tamper</li>
+      <li className="muted">Click a replica to watch · Click a block to inspect or tamper</li>
     </ul>
   );
 }

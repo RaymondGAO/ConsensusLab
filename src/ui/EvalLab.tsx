@@ -63,14 +63,14 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Run All & Seeds",
-    body: "Run All executes the shared comparison plus 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a fast check or 20 / 50 for report curves. Hover a seed count for runtime notes, or Scenarios above for the 20-case breakdown. CSV and ZIP exports sit in the bottom drawer.",
+    body: "▶ Run All executes the shared comparison plus all 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a quick check or 20 / 50 for report curves. CSV and ZIP exports live in the bottom drawer.",
   },
   {
     id: "eval-env",
     target: "eval-env",
     section: "02 · Environment",
     title: "Shared Network Parameters",
-    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click Run Compare to re-run only the comparison and see deltas vs Baseline. Hover any option for its preset note.",
+    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click ▶ Run Compare to measure deltas against Baseline.",
   },
   {
     id: "eval-compare",
@@ -85,7 +85,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     section: "03 · PoW Sweep",
     title: "51% Attack & Latency Forks",
     accent: "red",
-    body: "Double-spend success across 25%, 40%, 51%, and 67% attacker hashpower, paired with 10ms vs 120ms propagation delay to show fork amplification.",
+    body: "Double-spend success across 25%, 40%, 51%, and 67% attacker hashpower, paired with 10ms vs 120ms delay to show fork amplification.",
   },
   {
     id: "eval-pos",
@@ -93,7 +93,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     section: "04 · PoS Sweep",
     title: "1/3 Liveness Cliff & Slashing",
     accent: "green",
-    body: "Checks Casper-lite finality across the 33.3% offline bound (25% finalizes; 50% halts safely) and contrasts slashing burn against nothing-at-stake voting.",
+    body: "Tests Casper-lite finality across the 33.3% offline bound (25% finalizes, 50% enters a Safe Stall) and contrasts slashing burn against Nothing-at-Stake voting.",
   },
   {
     id: "eval-pbft",
@@ -101,7 +101,7 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     section: "05 · PBFT Sweep",
     title: "O(N²) Scaling & 3f + 1 Bound",
     accent: "cyan",
-    body: "Measured messages per block for N = 4, 7, 10, 13 against an O(N²) fit, plus view-change recovery up to f faults vs safe halting at f + 1.",
+    body: "Measured messages per block for N = 4, 7, 10, 13 against an O(N²) fit, plus view-change recovery up to f faults vs Safe Stall at f + 1.",
   },
   {
     id: "eval-ready",
@@ -109,9 +109,9 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     title: "Start Benchmarking",
     body: "Starts in standby. Quick sequence:",
     checklist: [
-      "Click Run All in 01 Controls to compute the comparison and all 20 scenarios.",
-      "In 02 Comparison, change Latency, Nodes, or Tx Rate and click Run Compare.",
-      "Switch to 20 Seeds for report curves; export CSVs or the full ZIP from the bottom drawer.",
+      "Click ▶ Run All in 01 Controls to compute the comparison and all 20 scenarios.",
+      "In 02 Comparison, change Latency, Nodes, or Tx Rate and click ▶ Run Compare.",
+      "Switch to 20 Seeds for report curves and export CSVs or the full ZIP below.",
     ],
   },
 ];
