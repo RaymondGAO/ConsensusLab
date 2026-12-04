@@ -16,8 +16,10 @@ export function LabHeader({ route, theme, onNavigate, onToggleTheme, onTour, chi
         <h1>Consensus<span className="wm-dot" aria-hidden />Lab</h1>
       </button>
     </div>
-    <div className="mast-meta">
+    <div className="mast-nav">
       <TermSelect label="Module" options={NAV_OPTIONS} value={route} onChange={onNavigate} />
+    </div>
+    <div className="mast-meta">
       {children}
       <div className="mast-actions">
         {onTour && <TermButton variant="ghost" onClick={onTour}>? Tour</TermButton>}

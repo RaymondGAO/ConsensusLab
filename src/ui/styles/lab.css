@@ -327,9 +327,9 @@
 }
 .step {
   display: grid;
-  grid-template-columns: 38px 1fr;
+  grid-template-columns: 40px 1fr;
   gap: 10px;
-  padding: 12px 0;
+  padding: 15px 0;
   transition: opacity 0.35s var(--ease);
 }
 .step.todo {
@@ -337,7 +337,7 @@
 }
 .step-num {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.2;
   display: flex;
   flex-direction: column;
@@ -349,7 +349,7 @@
   color: var(--ink);
 }
 .step-mark {
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .step.active .step-mark {
   color: var(--red);
@@ -369,17 +369,17 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 .step-title strong {
   font-family: var(--display);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .step-text {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 .step.active .step-text {
@@ -388,13 +388,13 @@
 .step-callout {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-top: 2px;
-  padding: 10px 12px;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 12px 14px;
   background: var(--surface-2);
   border: var(--rule-ctrl);
   border-left: 3px solid var(--ink);
-  font-size: 14.5px;
+  font-size: 15.5px;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -421,7 +421,7 @@
 }
 .step-callout .callout-num {
   font-family: var(--mono);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -429,10 +429,10 @@
 .race {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 15px;
+  gap: 7px;
+  font-size: 15.5px;
   font-weight: 600;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: var(--rule-ctrl);
@@ -440,16 +440,16 @@
 }
 .race-row {
   display: grid;
-  grid-template-columns: 62px 1fr auto;
+  grid-template-columns: 64px 1fr auto;
   gap: 8px;
   align-items: center;
 }
 .race-row > span:last-child {
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 700;
 }
 .race-cells {
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: 0.5px;
   line-height: 1;
   overflow: hidden;
@@ -461,9 +461,9 @@
 .race-note {
   margin: 4px 0 0;
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--ink);
 }
 

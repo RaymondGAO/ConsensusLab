@@ -9,7 +9,8 @@
 .shead-left, .shead h2 { min-width: 0; }
 .shead-meta { overflow-wrap: anywhere; }
 .run-status { color: var(--ink-2); font-size: var(--text-meta); }
-.portal-header, .masthead { min-height: 58px; align-items: flex-start; }
+.portal-header { min-height: 58px; align-items: flex-start; }
+.masthead { min-height: 58px; align-items: center; }
 .masthead .wordmark, .portal-wordmark { flex-shrink: 0; }
 .canvas-scroll { overflow: visible; max-width: 100%; }
 @media (max-width: 720px) {

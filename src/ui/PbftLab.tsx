@@ -43,7 +43,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next block to step through rounds. Adjust playback speed (0.25 / 0.5 / 1.0×), or switch Replicas between N = 4 and N = 7.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step through rounds. Adjust playback speed, change committee size, or toggle Background Trading.",
   },
   {
     id: "chain",
@@ -250,7 +250,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>
-        <TermButton onClick={nextBlock}>▸| Next block</TermButton>
+        <TermButton onClick={nextBlock}>▸| Next</TermButton>
         <TermButton variant="ghost" onClick={reset}>
           ↺ Reset
         </TermButton>
@@ -301,7 +301,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
               <TermButton onClick={nextBlock} title="Run until one more block is final">
-                ▸| Next block
+                ▸| Next
               </TermButton>
               <TermButton variant="ghost" onClick={reset}>
                 ↺ Reset

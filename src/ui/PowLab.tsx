@@ -224,8 +224,8 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         <LabHeader route={"pow"} theme={theme} onNavigate={onNavigate} onToggleTheme={onToggleTheme} onTour={openTour}>
 <dl className="readout mono">
               <div>
-                <dt>Protocol</dt>
-                <dd>PoW / SHA-256</dd>
+                <dt>Hash</dt>
+                <dd>SHA-256</dd>
               </div>
               <div>
                 <dt>Height</dt>

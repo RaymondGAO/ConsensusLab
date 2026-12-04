@@ -63,14 +63,14 @@ const EVAL_TOUR_STEPS: TourStep[] = [
     target: "eval-controls",
     section: "01 · Controls",
     title: "Run All & Seeds",
-    body: "▶ Run All executes the shared comparison plus all 20 scenarios (7 PoW, 6 PoS, 7 PBFT). Use 3 Seeds for a quick check or 20 / 50 for report curves. CSV and ZIP exports live in the bottom drawer.",
+    body: "▶ Run All executes the shared comparison plus all 20 scenarios. Choose fewer seeds for quick checks or more seeds for report-grade curves. CSV and ZIP exports live in the bottom drawer.",
   },
   {
     id: "eval-env",
     target: "eval-env",
     section: "02 · Environment",
     title: "Shared Network Parameters",
-    body: "Change Latency (15–120ms), Nodes (N = 4, 7, 10), or Tx Rate (5–25 tx/s), then click ▶ Run Compare to measure deltas against Baseline.",
+    body: "Adjust Latency, Nodes, or Tx Rate, then click ▶ Run Compare to measure deltas against Baseline.",
   },
   {
     id: "eval-compare",
@@ -503,31 +503,19 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
 
       <LabEntrance active={active} className="app eval-app">
         <LabHeader route={"eval"} theme={theme} onNavigate={onNavigate} onToggleTheme={onToggleTheme} onTour={openTour}>
-<dl className="readout mono">
-              <div>
-                <dt>Seeds</dt>
-                <dd className="eval-readout-seeds">
-                  <NumberPopIn value={String(seeds)} />
-                </dd>
-              </div>
-              <div className="eval-tooltip-trigger" tabIndex={0} aria-describedby="eval-scenarios-tip">
-                <dt>Scenarios</dt>
-                <dd className="eval-tooltip-val">20</dd>
-                <span id="eval-scenarios-tip" role="tooltip" className="eval-tooltip">
-                  <span className="eval-tooltip-title">20 Deterministic Scenarios</span>
-                  <span>PoW · 7 (51% curve + latency)</span>
-                  <span>PoS · 6 (1/3 cliff + slashing)</span>
-                  <span>PBFT · 7 (O(N²) + 3f+1 bound)</span>
-                </span>
-              </div>
-              <div>
-                <dt>Env</dt>
-                <dd>
-                  <NumberPopIn value={`${latencyMs}ms`} /> · N=<NumberPopIn value={nodeCount} mode="char" />
-                </dd>
-              </div>
-            </dl>
-</LabHeader>
+          <dl className="readout mono">
+            <div className="eval-tooltip-trigger" tabIndex={0} aria-describedby="eval-scenarios-tip">
+              <dt>Scenarios</dt>
+              <dd className="eval-tooltip-val">20</dd>
+              <span id="eval-scenarios-tip" role="tooltip" className="eval-tooltip">
+                <span className="eval-tooltip-title">20 Deterministic Scenarios</span>
+                <span>PoW · 7 (51% curve + latency)</span>
+                <span>PoS · 6 (1/3 cliff + slashing)</span>
+                <span>PBFT · 7 (O(N²) + 3f+1 bound)</span>
+              </span>
+            </div>
+          </dl>
+        </LabHeader>
 
         {/* 01 Benchmark Controls — symmetric 3-column grid row */}
         <section

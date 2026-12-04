@@ -46,7 +46,7 @@ export const POS_TOUR_STEPS: TourStep[] = [
     target: "pos-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next slot to advance time. Adjust slot speed (0.5 / 1.0 / 1.5 SLOT/S), toggle Slashing penalties, or switch Background Trading.",
+    body: "Use ▶ Play (or Space) and ▸| Next to step slot by slot. Adjust slot speed, toggle Slashing penalties, or switch Background Trading.",
   },
   {
     id: "chain",
@@ -246,7 +246,7 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
         <TermButton variant="primary" morphWidth onClick={togglePlay} title="Play / Pause (Space)">
           {sim.running ? "‖ Pause" : "▶ Play"}
         </TermButton>
-        <TermButton onClick={nextSlot}>▸| Next slot</TermButton>
+        <TermButton onClick={nextSlot}>▸| Next</TermButton>
         <TermButton variant="ghost" onClick={reset}>
           ↺ Reset
         </TermButton>
@@ -298,7 +298,7 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 {sim.running ? "‖ Pause" : "▶ Play"}
               </TermButton>
               <TermButton onClick={nextSlot} title="Run one slot: one proposer and one round of votes">
-                ▸| Next slot
+                ▸| Next
               </TermButton>
               <TermButton variant="ghost" onClick={reset}>
                 ↺ Reset
