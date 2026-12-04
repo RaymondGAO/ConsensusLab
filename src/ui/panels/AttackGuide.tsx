@@ -76,10 +76,11 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
           {st.stage === "payment-pending" ? (
             <>In the waiting room. Watch for a block framed with corner brackets.</>
           ) : st.stage === "payment-confirmed" ? (
-            <>
-              Confirmed in #{String(st.paymentHeight).padStart(3, "0")} (<NumberPopIn value={st.confirmations} mode="char" /> confirmation
+            <div className="step-callout">
+              Confirmed in <span className="callout-num">#{String(st.paymentHeight).padStart(3, "0")}</span> (
+              <span className="callout-num"><NumberPopIn value={st.confirmations} mode="char" /></span> confirmation
               {st.confirmations === 1 ? "" : "s"}). {victimLabel} thinks they&apos;ve been paid.
-            </>
+            </div>
           ) : (
             <>A normal payment onto the public chain. {victimLabel}&apos;s balance goes up.</>
           )}
@@ -120,9 +121,9 @@ export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx
           }
         >
           {st.stage === "succeeded" ? (
-            <span className="red-text">
+            <div className="step-callout tone-red">
               Done. Every node adopted the longer secret chain. {victimLabel}&apos;s payment is gone.
-            </span>
+            </div>
           ) : (
             <>
               {st.stage === "payment-confirmed" ? "Start the private branch first. It reveals automatically once it is 2 blocks ahead." : <>Nodes follow the <strong>longest</strong> chain, hidden or not. The private branch reveals 2 blocks ahead.</>}

@@ -107,7 +107,7 @@ export class PbftSimController extends SimLoop {
 
   constructor(public config: PbftConfig) {
     super();
-    this.speed = 0.44;
+    this.speed = 0.5;
     this.engine = new PbftEngine(config);
     this.attach();
     this.prime();

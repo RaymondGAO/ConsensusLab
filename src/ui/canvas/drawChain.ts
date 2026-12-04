@@ -12,8 +12,8 @@ import type { BlockKind, PlacedBlock } from "./layout";
 
 export const COL_W = 188;
 export const BIG = { w: 162, h: 116 };
-export const SMALL = { w: 132, h: 74 };
-export const MINER_STRIP_H = 164;
+export const SMALL = { w: 132, h: 68 };
+export const MINER_STRIP_H = 128;
 export const MAX_SIDE_LANES = 2;
 export const MIN_CAM_X = -70;
 export const SNAP_FOLLOW_PX = 24;
@@ -21,9 +21,9 @@ export const MONO = "'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, monospace"
 export const DISPLAY = "'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
 
 export function laneY(lane: number): number {
-  if (lane < 0) return 98;
-  if (lane === 0) return 238;
-  return 362 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 80;
+  if (lane < 0) return 96;
+  if (lane === 0) return 230;
+  return 346 + (Math.min(lane, MAX_SIDE_LANES) - 1) * 74;
 }
 
 export function cardSize(lane: number) {
@@ -293,7 +293,7 @@ export function drawChain(
     fg.fillStyle = theme.ink2;
     fg.font = `13.5px ${MONO}`;
     fg.textAlign = "right";
-    fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + 42);
+    fg.fillText("+ more forks off-canvas", W - 12, laneY(MAX_SIDE_LANES) + SMALL.h / 2 + 10);
   }
 }
 
@@ -337,10 +337,10 @@ function drawRuler(
 }
 
 function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f: Frame, theme: Theme, W: number) {
-  const secretTop = laneY(-1) - BIG.h / 2 - 16;
-  const secretBot = laneY(-1) + BIG.h / 2 + 12;
-  const pubTop = laneY(0) - BIG.h / 2 - 16;
-  const pubBot = laneY(0) + BIG.h / 2 + 14;
+  const secretTop = laneY(-1) - BIG.h / 2 - 14;
+  const pubTop = laneY(0) - BIG.h / 2 - 14;
+  const secretBot = pubTop;
+  const pubBot = laneY(0) + BIG.h / 2 + 12;
 
   // secret lane: red diagonal hatch while active
   if (f.hasSecretLane) {
@@ -378,7 +378,7 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
   };
   rule(pubTop, false, theme.ink);
   rule(pubBot, false, theme.ink);
-  rule(laneY(1) - SMALL.h / 2 - 14, true, theme.ink3);
+  rule(laneY(1) - SMALL.h / 2 - 12, true, theme.ink3);
 
   const label = (mark: string, text: string, y: number, color: string) => {
     fg.font = `600 13px ${MONO}`;
@@ -399,7 +399,7 @@ function drawLanes(bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, f
     f.hasSecretLane ? theme.red : theme.ink2,
   );
   label("■", "Public chain — agreed history", pubTop, theme.ink);
-  label("□", "Forks & orphans — lost the race", laneY(1) - SMALL.h / 2 - 14, theme.ink2);
+  label("□", "Forks & orphans — lost the race", laneY(1) - SMALL.h / 2 - 12, theme.ink2);
 }
 
 // ------------------------------------------------------------- ghosts
@@ -582,15 +582,15 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   if (minerId !== null) {
     if (look.text === theme.paper) {
       fg.fillStyle = theme.paper;
-      fg.fillRect(left, y + (small ? 13 : 18), 11, 11);
+      fg.fillRect(left, y + (small ? 11 : 18), 11, 11);
     } else {
-      drawMark(fg, minerId, left + 5.5, y + (small ? 18.5 : 23.5), 11, theme);
+      drawMark(fg, minerId, left + 5.5, y + (small ? 16.5 : 23.5), 11, theme);
     }
   }
   fg.fillStyle = look.text;
   fg.textAlign = "left";
   fg.font = `700 ${small ? 14.5 : 18}px ${DISPLAY}`;
-  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 17, y + (small ? 24 : 30));
+  fg.fillText(`#${String(b.height).padStart(3, "0")}`, left + 17, y + (small ? 22 : 30));
 
   // confirmation / state badge
   const conf = f.mainHeadHeight - b.height + 1;
@@ -609,7 +609,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   fg.font = `700 ${small ? 13 : sb.final ? 13.5 : 14.5}px ${MONO}`;
   fg.textAlign = "right";
   if (sb.final && p.kind === "main") fg.fillStyle = theme.green;
-  fg.fillText(badge, x + sb.w - 10, y + (small ? 24 : 30));
+  fg.fillText(badge, x + sb.w - 10, y + (small ? 22 : 30));
   fg.fillStyle = look.text;
   fg.textAlign = "left";
 
@@ -617,11 +617,11 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
   const zeros = Math.max(1, Math.floor(f.difficultyBits / 4));
   fg.font = `700 ${small ? 13.5 : 14.5}px ${MONO}`;
   const head = b.id.slice(0, zeros);
-  fg.fillText(head, left, y + (small ? 47 : 61));
+  fg.fillText(head, left, y + (small ? 43 : 61));
   const hw = fg.measureText(head).width;
   fg.font = `${small ? 13.5 : 14.5}px ${MONO}`;
   fg.globalAlpha = alpha * (look.text === theme.ink3 ? 1 : 0.78);
-  fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 47 : 61));
+  fg.fillText(`${b.id.slice(zeros, 6)}…${b.id.slice(-3)}`, left + hw, y + (small ? 43 : 61));
   fg.globalAlpha = alpha;
 
   const userTxs = b.txs.filter((t) => t.from !== "COINBASE").length;
@@ -630,7 +630,7 @@ function drawBlockText(fg: CanvasRenderingContext2D, p: PlacedBlock, sb: SceneBl
     if (sb.payment && st.stage !== "idle") {
       fg.font = `700 13.5px ${MONO}`;
       fg.fillStyle = theme.ink;
-      fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 66);
+      fg.fillText(`→ ${victimName}${p.kind === "orphan" ? " ✕" : ""}`, left, y + 61);
     }
     fg.restore();
     return;

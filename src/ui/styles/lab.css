@@ -320,15 +320,15 @@
   display: grid;
   grid-template-columns: 38px 1fr;
   gap: 10px;
-  padding: 9px 0;
+  padding: 12px 0;
   transition: opacity 0.35s var(--ease);
 }
 .step.todo {
   opacity: 1;
 }
 .step-num {
-  font-weight: 600;
-  font-size: var(--text-section);
+  font-weight: 700;
+  font-size: 16px;
   line-height: 1.2;
   display: flex;
   flex-direction: column;
@@ -340,7 +340,7 @@
   color: var(--ink);
 }
 .step-mark {
-  font-size: var(--text-meta);
+  font-size: 14px;
 }
 .step.active .step-mark {
   color: var(--red);
@@ -360,38 +360,86 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 .step-title strong {
-  font-size: var(--text-body);
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .step-text {
-  font-size: var(--text-meta);
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--ink-2);
 }
 .step.active .step-text {
   color: var(--ink);
 }
+.step-callout {
+  margin-top: 2px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: var(--rule-ctrl);
+  border-left: 3px solid var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.step-callout.tone-red {
+  background: var(--red-soft);
+  border-color: var(--red);
+  border-left-width: 3px;
+  color: var(--red);
+  font-weight: 600;
+}
+.step-callout.tone-green {
+  background: var(--green-soft);
+  border-color: var(--green);
+  border-left-width: 3px;
+  color: var(--green);
+  font-weight: 600;
+}
+.step-callout.tone-cyan {
+  background: var(--cyan-soft);
+  border-color: var(--cyan);
+  border-left-width: 3px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.step-callout .callout-num {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
 
 .race {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: var(--text-meta);
-  padding: 8px 10px;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
+  border: var(--rule-ctrl);
+  border-left: 3px solid var(--red);
 }
 .race-row {
   display: grid;
-  grid-template-columns: 52px 1fr auto;
+  grid-template-columns: 62px 1fr auto;
   gap: 8px;
   align-items: center;
 }
+.race-row > span:last-child {
+  font-size: 15.5px;
+  font-weight: 700;
+}
 .race-cells {
-  letter-spacing: -0.5px;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  line-height: 1;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -401,19 +449,21 @@
 .race-note {
   margin: 4px 0 0;
   font-family: var(--sans);
-  font-size: var(--text-meta);
-  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
 }
 
 /* --------------------------------------------------------- wallets (full-width strip) */
 
 .wallets-panel {
-  margin-top: 12px;
-  padding: 10px 16px 12px;
+  margin-top: 8px;
+  padding: 9px 15px 10px;
 }
 .wallets-panel .shead {
-  padding-bottom: 7px;
-  margin-bottom: 9px;
+  padding-bottom: 0;
+  margin-bottom: 8px;
 }
 .wallets {
   list-style: none;
@@ -426,8 +476,8 @@
 .wallets li {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 8px 11px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: var(--rule-ctrl);

@@ -59,12 +59,12 @@ function animationHash(): string {
 }
 
 export function minerCardRects(n: number, W: number, H: number) {
-  const top = H - MINER_STRIP_H + 30;
+  const top = H - MINER_STRIP_H + 23;
   const gap = 14;
   const w = Math.min(256, (W - 28 - gap * (n - 1)) / n);
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 124 }));
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 98 }));
 }
 
 export function drawMiners(
@@ -90,7 +90,7 @@ export function drawMiners(
   fg.font = `600 13.5px ${MONO}`;
   fg.textAlign = "left";
   fg.fillStyle = theme.ink;
-  fg.fillText(W > 520 ? "■ Miners — SHA-256" : "■ Miners", 12, stripTop + 20);
+  fg.fillText(W > 520 ? "■ Miners — SHA-256" : "■ Miners", 12, stripTop + 15);
 
   const rects = minerCardRects(f.miners.length, W, H);
   const rectOf = new Map(f.miners.map((m, i) => [m.id, rects[i]]));
@@ -103,7 +103,7 @@ export function drawMiners(
     const gx = Math.max(10, Math.min(W - 10, g.x));
     const gy = g.y + g.h / 2;
     const sx = r.x + r.w / 2;
-    const midY = stripTop - 14 - (m.id % 4) * 6;
+    const midY = stripTop - 5 - (m.id % 4) * 3;
     bg.strokeStyle = m.strategy === "withhold" ? theme.red : theme.ink;
     bg.globalAlpha = m.strategy === "withhold" ? 0.9 : 0.35;
     bg.lineWidth = 1;
@@ -185,17 +185,17 @@ export function drawMiners(
     const Lx = r.x + 12;
     const R = r.x + r.w - 12;
     // header
-    drawMark(fg, m.id, Lx + 5, r.y + 17, 10, theme);
+    drawMark(fg, m.id, Lx + 5, r.y + 15, 10, theme);
     fg.fillStyle = ink;
-    fg.font = `700 17px ${DISPLAY}`;
+    fg.font = `700 16px ${DISPLAY}`;
     fg.textAlign = "left";
-    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 23);
+    fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 20);
 
-    const cubeSize = 19;
+    const cubeSize = 16;
     anim.cubes.push({
       id: m.id,
       x: R - cubeSize / 2,
-      y: r.y + 17,
+      y: r.y + 15,
       size: cubeSize,
       share: m.share,
       secret,
@@ -204,19 +204,19 @@ export function drawMiners(
     });
     if (!L.gl) {
       bg.save();
-      bg.translate(R - cubeSize / 2, r.y + 17);
+      bg.translate(R - cubeSize / 2, r.y + 15);
       bg.rotate(offline ? 0 : (realNow / 1000) * (0.6 + m.share * 6));
       bg.strokeStyle = secret ? theme.red : ink;
       bg.lineWidth = 1.5;
-      bg.strokeRect(-7, -7, 14, 14);
+      bg.strokeRect(-6, -6, 12, 12);
       bg.restore();
     }
 
-    // role & hashpower percentage (14.5px+ for crisp readability after canvas scaling)
-    fg.font = `600 14.5px ${MONO}`;
+    // role & hashpower percentage
+    fg.font = `600 14px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
     const role = secret ? "◆ Hiding" : m.share > 0.5 ? "▲ Majority" : "Honest";
-    fg.fillText(role, Lx, r.y + 42);
+    fg.fillText(role, Lx, r.y + 38);
 
     // hashpower bar (20 cells = 100%): unified ink across honest miners 0-2, red for attacker/secret
     const cells = 20;
@@ -226,23 +226,23 @@ export function drawMiners(
       const cx = Lx + i * (cw + 2);
       if (i < filled) {
         fg.fillStyle = secret || m.id === 3 ? theme.red : foundHonest ? theme.green : ink;
-        fg.fillRect(cx, r.y + 51, cw, 8);
+        fg.fillRect(cx, r.y + 46, cw, 7);
       } else {
         fg.strokeStyle = sub;
         fg.lineWidth = 1;
-        fg.strokeRect(cx + 0.5, r.y + 51.5, cw - 1, 7);
+        fg.strokeRect(cx + 0.5, r.y + 46.5, cw - 1, 6);
       }
     }
-    fg.font = `600 14.5px ${MONO}`;
+    fg.font = `600 14px ${MONO}`;
     fg.fillStyle = sub;
     fg.textAlign = "right";
-    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 42);
+    fg.fillText(`${Math.round(m.share * 100)}%`, R, r.y + 38);
     fg.textAlign = "left";
 
     // target block height
-    fg.font = `600 14.5px ${MONO}`;
+    fg.font = `600 14px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 80);
+    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 70);
 
     // Keep the visual mining rhythm separate from the latest real engine attempt.
     let guess = anim.hash.get(m.id);
@@ -250,20 +250,22 @@ export function drawMiners(
       guess = { text: animationHash(), nextAt: realNow + 22 / Math.max(0.03, m.share) };
       anim.hash.set(m.id, guess);
     }
-    fg.font = `600 14.5px ${MONO}`;
+    fg.font = `600 13.5px ${MONO}`;
     if (found) {
       fg.fillStyle = foundAttacker ? theme.red : theme.green;
-      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 101);
-      fg.font = `500 13.5px ${MONO}`;
+      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 88);
+      fg.font = `500 12.5px ${MONO}`;
       fg.fillStyle = sub;
-      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 118);
+      fg.textAlign = "right";
+      fg.fillText(found.secret ? "Secret" : "Sent", R, r.y + 88);
+      fg.textAlign = "left";
     } else if (offline) {
       fg.fillStyle = sub;
-      fg.fillText("Offline", Lx, r.y + 100);
+      fg.fillText("Offline", Lx, r.y + 88);
     } else {
       const guessText = `${guess.text}…`;
       fg.fillStyle = ink;
-      fg.fillText(guessText, Lx, r.y + 100);
+      fg.fillText(guessText, Lx, r.y + 88);
       if (m.id === 0) {
         const gw = fg.measureText(guessText).width;
         fg.save();
@@ -271,16 +273,18 @@ export function drawMiners(
         fg.lineWidth = 1;
         fg.setLineDash([3, 2]);
         fg.beginPath();
-        fg.moveTo(Lx, r.y + 103.5);
-        fg.lineTo(Lx + gw, r.y + 103.5);
+        fg.moveTo(Lx, r.y + 91.5);
+        fg.lineTo(Lx + gw, r.y + 91.5);
         fg.stroke();
         fg.restore();
-        anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 85, w: gw + 6, h: 21 });
+        anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 74, w: gw + 6, h: 20 });
       }
 
-      fg.font = `500 13.5px ${MONO}`;
+      fg.font = `500 12.5px ${MONO}`;
       fg.fillStyle = sub;
-      fg.fillText(m.lastHash ? `Hash: ${m.lastHash.slice(0, 6)}…` : "Hash: —", Lx, r.y + 118);
+      fg.textAlign = "right";
+      fg.fillText(m.lastHash ? `${m.lastHash.slice(0, 6)}…` : "—", R, r.y + 88);
+      fg.textAlign = "left";
     }
   }
 

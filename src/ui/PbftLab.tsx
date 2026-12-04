@@ -24,12 +24,10 @@ import { DevDrawer, StoryFeed } from "./panels/SidePanels";
 import { makePbftConfig, PBFT_LAB_TX_RATE, PbftSimController } from "./sim/pbftController";
 import { useSimulation } from "./sim/useSimulation";
 
-/** Calibrated 1.0× virtual pace (~340ms message flight, ~2.7s/block) scaled linearly across 0.5 / 1.0 / 1.5. */
-const PBFT_BASE_SPEED = 0.44;
 const SPEED_STOPS = [
+  { value: 0.25, label: "0.25" },
   { value: 0.5, label: "0.5" },
   { value: 1, label: "1.0" },
-  { value: 1.5, label: "1.5" },
 ];
 
 export const PBFT_TOUR_STEPS: TourStep[] = [
@@ -45,7 +43,7 @@ export const PBFT_TOUR_STEPS: TourStep[] = [
     target: "pbft-controls",
     section: "01 · Controls",
     title: "Simulation Controls",
-    body: "Use ▶ Play (or Space) and ▸| Next block to step through rounds. Adjust playback speed (0.5 / 1.0 / 1.5×), or switch Replicas between N = 4 and N = 7.",
+    body: "Use ▶ Play (or Space) and ▸| Next block to step through rounds. Adjust playback speed (0.25 / 0.5 / 1.0×), or switch Replicas between N = 4 and N = 7.",
   },
   {
     id: "chain",
@@ -130,7 +128,7 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
   const { sim, refresh } = useSimulation(() => new PbftSimController(makePbftConfig(4, true)), active);
 
   useEffect(() => {
-    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
+    sim.speed = SPEED_STOPS[speedIdx].value;
   }, [sim, speedIdx]);
 
   useEffect(() => {
@@ -203,14 +201,14 @@ export function PbftLab({ theme, onToggleTheme, onNavigate, active }: Props) {
 
   const reset = () => {
     sim.reset(makePbftConfig(replicas, txOn));
-    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
+    sim.speed = SPEED_STOPS[speedIdx].value;
     refresh();
   };
 
   const setReplicas = (n: 4 | 7) => {
     setReplicasState(n);
     sim.setReplicas(n, txOn);
-    sim.speed = SPEED_STOPS[speedIdx].value * PBFT_BASE_SPEED;
+    sim.speed = SPEED_STOPS[speedIdx].value;
     refresh();
   };
 

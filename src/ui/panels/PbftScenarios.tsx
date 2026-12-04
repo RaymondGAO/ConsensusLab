@@ -103,14 +103,16 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
           {!run ? (
             <>If no valid block arrives in time, the others vote to replace the leader. This is a view change.</>
           ) : run.recoveredAt === null ? (
-            <>
-              R{run.replica} is <strong>{FAULT_WORD[run.kind]}</strong>. Replicas are waiting for the timeout… {secs(Math.max(0, sim.simNow - run.at))}
-            </>
+            <div className="step-callout tone-cyan">
+              R{run.replica} is <strong>{FAULT_WORD[run.kind]}</strong>. Waiting for timeout…{" "}
+              <span className="callout-num">{secs(Math.max(0, sim.simNow - run.at))}</span>
+            </div>
           ) : (
-            <span className="good-text">
-              View changed to leader R{run.newLeader} after {secs(run.recoveredAt - run.at)}. {Math.max(0, blocks - run.blocks)} new block
-              {blocks - run.blocks === 1 ? "" : "s"} since. {sim.engine.hasSafetyViolation() ? "Safety violated!" : "No conflicting blocks: safety held."}
-            </span>
+            <div className="step-callout tone-green">
+              View changed to leader R{run.newLeader} after <span className="callout-num">{secs(run.recoveredAt - run.at)}</span>.{" "}
+              {Math.max(0, blocks - run.blocks)} new block{blocks - run.blocks === 1 ? "" : "s"} since.{" "}
+              {sim.engine.hasSafetyViolation() ? "Safety violated!" : "Safety held."}
+            </div>
           )}
         </Step>
       </ol>
@@ -153,14 +155,14 @@ function TraitorsScenario({ sim, refresh }: { sim: PbftSimController; refresh: (
           {k === 0 ? (
             <>Everyone is honest. Press Play, then add traitors one at a time.</>
           ) : !over ? (
-            <span className="good-text">
-              Still working: {since} new block{since === 1 ? "" : "s"}. {honest} honest replicas ≥ {q} votes needed.
-            </span>
+            <div className="step-callout tone-green">
+              Still working: <span className="callout-num">{since}</span> new block{since === 1 ? "" : "s"}. {honest} honest replicas ≥ {q} votes needed.
+            </div>
           ) : (
-            <span className="red-text">
-              Safe Stall for {secs(sim.stalledMs())}: only {honest} honest replicas, {q} votes needed. Nothing wrong was written (safety held).
+            <div className="step-callout tone-red">
+              Safe Stall for <span className="callout-num">{secs(sim.stalledMs())}</span>: only {honest} honest replicas, {q} votes needed. Safety held.
               {n === 4 ? " Switch Replicas to 7 in 01 Controls to raise the bound to 3." : ""}
-            </span>
+            </div>
           )}
         </Step>
       </ol>

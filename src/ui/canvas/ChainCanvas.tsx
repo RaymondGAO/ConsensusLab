@@ -26,7 +26,7 @@ import { buildFrame, type Frame } from "./frame";
 import type { BlockKind } from "./layout";
 import type { ScreenRect } from "./MinerBurstLayer";
 
-const DESIGN_H = 640;
+const DESIGN_H = 598;
 
 interface Pick {
   id: string;
@@ -158,7 +158,7 @@ export function ChainCanvas({
       if (!cssW) return;
       // Fit 02 Chain + Legend + 04 Wallets cleanly from top edge to bottom edge in one viewport.
       const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
-      const s = window.innerWidth <= 720 ? 1 : Math.max(0.9, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
+      const s = window.innerWidth <= 720 ? 1 : Math.max(0.82, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       logicalWRef.current = cssW / s;
       const cssH = Math.round(DESIGN_H * s);
