@@ -26,7 +26,7 @@ import { buildFrame, type Frame } from "./frame";
 import type { BlockKind } from "./layout";
 import type { ScreenRect } from "./MinerBurstLayer";
 
-const DESIGN_H = 598;
+const DESIGN_H = 616;
 
 interface Pick {
   id: string;
@@ -156,9 +156,9 @@ export function ChainCanvas({
     const resize = () => {
       cssW = wrap.clientWidth;
       if (!cssW) return;
-      // Fit 02 Chain + Legend + 04 Wallets cleanly from top edge to bottom edge in one viewport.
-      const maxH = Math.max(390, Math.min(560, window.innerHeight - 282));
-      const s = window.innerWidth <= 720 ? 1 : Math.max(0.82, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
+      // Fit 02 Chain + Legend + 04 Wallets cleanly in a MacBook Air 13" full-screen viewport.
+      const maxH = Math.max(390, Math.min(572, window.innerHeight - 268));
+      const s = window.innerWidth <= 720 ? 1 : Math.max(0.84, Math.min(1.06, cssW / 920, maxH / DESIGN_H));
       scaleRef.current = s;
       logicalWRef.current = cssW / s;
       const cssH = Math.round(DESIGN_H * s);
@@ -550,7 +550,7 @@ function BlockCard(props: {
               ✓ Hash verified ({`${"0".repeat(zeros)}…`}) ·{" "}
               <TermTip
                 tip="On-chain data cannot be edited directly. Changing any transaction invalidates this block's SHA-256 hash and breaks every later block."
-                align="left"
+                align="center"
                 up
               >
                 Immutable

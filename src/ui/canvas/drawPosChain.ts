@@ -18,17 +18,17 @@ import type { MinerCube, Packet } from "./drawMiners";
 import { epochLabel, type PosFrame, type PosSceneBlock, type PosValidatorView } from "./posFrame";
 import type { PosFx } from "../sim/posController";
 
-export const POS_COL_W = 96;
-export const POS_CARD = { w: 76, h: 68 };
-export const POS_H = 396;
+export const POS_COL_W = 108;
+export const POS_CARD = { w: 88, h: 78 };
+export const POS_H = 470;
 const PAD_X = 14;
-const BAND_H = 24;
-const SLOT_ROW_Y = 36;
-const LANE_Y: Record<0 | 1, number> = { 0: 98, 1: 194 };
-export const POS_STRIP_TOP = 260;
-const CARD_H = 98;
+const BAND_H = 26;
+const SLOT_ROW_Y = 40;
+const LANE_Y: Record<0 | 1, number> = { 0: 112, 1: 224 };
+export const POS_STRIP_TOP = 324;
+const CARD_H = 106;
 /** Fork caption, just under the lane-1 cards and above the lottery pointer runs. */
-const CAPTION_Y = LANE_Y[1] + POS_CARD.h / 2 + 11;
+const CAPTION_Y = LANE_Y[1] + POS_CARD.h / 2 + 13;
 
 /** Votes leave validator cards this long after a proposal, and take this long to land. */
 const VOTE_DELAY_MS = 260;
@@ -98,7 +98,7 @@ export function validatorCardRects(n: number, W: number): CardRect[] {
   const w = Math.min(256, (W - 28 - gap * (n - 1)) / n);
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: POS_STRIP_TOP + 25, w, h: CARD_H }));
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: POS_STRIP_TOP + 27, w, h: CARD_H }));
 }
 
 /**
@@ -526,7 +526,7 @@ function drawValidatorCard(
   const R = r.x + r.w - 12;
 
   // Header: mark, name, spinning cube (GL) on the right.
-  drawMark(fg, v.id, Lx + 5, r.y + 16, 10, theme);
+  drawMark(fg, v.id, Lx + 5, r.y + 18, 10, theme);
   const maxInitial = Math.max(1, ...frame.validators.map((x) => x.initialStake));
   const cubeSize = 14 + 14 * Math.sqrt(v.stake / maxInitial);
   // The spinning cube's corners sweep about 0.75 × its size from its centre (R - 12).
@@ -541,13 +541,13 @@ function drawValidatorCard(
       [`V${v.id}`, `700 17px ${DISPLAY}`],
     ],
     Lx + 18,
-    r.y + 17,
+    r.y + 19,
     nameMax,
   );
   anim.cubes.push({
     id: v.id,
     x: R - 12,
-    y: r.y + 17,
+    y: r.y + 19,
     size: cubeSize,
     share: v.share,
     secret: v.slashed,
@@ -557,7 +557,7 @@ function drawValidatorCard(
   });
   if (!L.gl) {
     bg.save();
-    bg.translate(R - 12, r.y + 17);
+    bg.translate(R - 12, r.y + 19);
     bg.rotate(!v.online || v.slashed || opts.reduced ? 0 : (now / 1000) * (0.6 + v.share * 6));
     bg.strokeStyle = v.slashed ? theme.red : lit ? theme.green : ink;
     bg.lineWidth = 1.5;
@@ -571,7 +571,7 @@ function drawValidatorCard(
   fg.textAlign = "right";
   fg.fillStyle = sub;
   const shareText = v.slashed ? "out" : `${Math.round(v.share * 100)}%`;
-  fg.fillText(shareText, R, r.y + 39);
+  fg.fillText(shareText, R, r.y + 42);
   const shareW = fg.measureText(shareText).width + 10;
   fg.textAlign = "left";
   fg.fillStyle = v.slashed ? theme.red : ink;
@@ -587,7 +587,7 @@ function drawValidatorCard(
           [`${v.stake}`, `600 14.5px ${MONO}`],
         ],
     Lx,
-    r.y + 39,
+    r.y + 42,
     inner - shareW,
   );
 
@@ -601,20 +601,20 @@ function drawValidatorCard(
     const cx = Lx + i * (cw + 2);
     if (i < live) {
       fg.fillStyle = v.slashed ? theme.red : ink;
-      fg.fillRect(cx, r.y + 49, cw, 8);
+      fg.fillRect(cx, r.y + 52, cw, 9);
     } else if (i < live + burned) {
       fg.strokeStyle = theme.red;
       fg.lineWidth = 1.5;
       fg.beginPath();
-      fg.moveTo(cx, r.y + 57);
-      fg.lineTo(cx + cw, r.y + 49);
+      fg.moveTo(cx, r.y + 61);
+      fg.lineTo(cx + cw, r.y + 52);
       fg.stroke();
-      fg.strokeRect(cx + 0.5, r.y + 49.5, cw - 1, 7);
+      fg.strokeRect(cx + 0.5, r.y + 52.5, cw - 1, 8);
     } else {
       fg.strokeStyle = sub;
       fg.lineWidth = 1;
       fg.globalAlpha = 0.6;
-      fg.strokeRect(cx + 0.5, r.y + 49.5, cw - 1, 7);
+      fg.strokeRect(cx + 0.5, r.y + 52.5, cw - 1, 8);
       fg.globalAlpha = 1;
     }
   }
@@ -651,10 +651,10 @@ function drawValidatorCard(
   }
   fg.textAlign = "left";
   fg.fillStyle = topColor;
-  fitText(fg, top, Lx, r.y + 72, inner);
+  fitText(fg, top, Lx, r.y + 77, inner);
   if (bottom) {
     fg.fillStyle = sub;
-    fitText(fg, bottom, Lx, r.y + 87, inner);
+    fitText(fg, bottom, Lx, r.y + 94, inner);
   }
 }
 
@@ -689,23 +689,23 @@ function drawPosBlockText(
     return;
   }
 
-  drawMark(ctx, b.proposer, x + 13, y + 14, 10, final && b.proposer !== 3 ? { ...theme, miners: theme.miners.map(() => fg) } : theme);
+  drawMark(ctx, b.proposer, x + 14, y + 16, 11, final && b.proposer !== 3 ? { ...theme, miners: theme.miners.map(() => fg) } : theme);
   ctx.fillStyle = fg;
-  ctx.font = `500 13px ${MONO}`;
-  ctx.fillText(`V${b.proposer}`, x + 23, y + 15);
+  ctx.font = `500 13.5px ${MONO}`;
+  ctx.fillText(`V${b.proposer}`, x + 25, y + 17);
 
-  ctx.font = `700 16px ${DISPLAY}`;
-  ctx.fillText(`#${String(b.block.height).padStart(3, "0")}`, x + 8, y + 36);
+  ctx.font = `700 18px ${DISPLAY}`;
+  ctx.fillText(`#${String(b.block.height).padStart(3, "0")}`, x + 9, y + 41);
 
-  ctx.font = `400 13px ${MONO}`;
+  ctx.font = `400 13.5px ${MONO}`;
   ctx.fillStyle = final ? fg : theme.ink2;
-  ctx.fillText(b.block.id.slice(0, 7), x + 8, y + 55);
+  ctx.fillText(b.block.id.slice(0, 7), x + 9, y + 63);
 
   if (b.checkpoint) {
     ctx.fillStyle = theme.ink;
     ctx.font = `600 12.5px ${MONO}`;
     ctx.textAlign = "center";
-    ctx.fillText("⚑ CHECKPOINT", x + w / 2, y - 11);
+    ctx.fillText("⚑ CHECKPOINT", x + w / 2, y - 12);
   }
   const chip =
     b.status === "finalized"
@@ -725,9 +725,9 @@ function drawPosBlockText(
     ctx.fillText(chip, x + w / 2, chy + 9);
   }
   if (b.slashedProposer) {
-    ctx.font = `600 13px ${MONO}`;
+    ctx.font = `600 13.5px ${MONO}`;
     ctx.fillStyle = theme.red;
     ctx.textAlign = "right";
-    ctx.fillText("◆", x + w - 6, y + 15);
+    ctx.fillText("◆", x + w - 7, y + 17);
   }
 }

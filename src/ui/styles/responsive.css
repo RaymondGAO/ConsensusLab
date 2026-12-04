@@ -11,8 +11,9 @@
 .run-status { color: var(--ink-2); font-size: var(--text-meta); }
 .portal-header, .masthead { min-height: 58px; align-items: flex-start; }
 .masthead .wordmark, .portal-wordmark { flex-shrink: 0; }
-.canvas-scroll { overflow-x: auto; max-width: 100%; }
+.canvas-scroll { overflow: visible; max-width: 100%; }
 @media (max-width: 720px) {
+  .canvas-scroll { overflow-x: auto; }
   .shead { align-items: flex-start; flex-direction: column; gap: 8px; }
   .t-tip-wrap::after, .t-tip-host::after {
     position: fixed;

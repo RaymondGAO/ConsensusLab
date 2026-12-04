@@ -59,12 +59,12 @@ function animationHash(): string {
 }
 
 export function minerCardRects(n: number, W: number, H: number) {
-  const top = H - MINER_STRIP_H + 23;
+  const top = H - MINER_STRIP_H + 26;
   const gap = 14;
   const w = Math.min(256, (W - 28 - gap * (n - 1)) / n);
   const total = w * n + gap * (n - 1);
   const x0 = (W - total) / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 98 }));
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (w + gap), y: top, w, h: 112 }));
 }
 
 export function drawMiners(
@@ -90,7 +90,7 @@ export function drawMiners(
   fg.font = `600 13.5px ${MONO}`;
   fg.textAlign = "left";
   fg.fillStyle = theme.ink;
-  fg.fillText(W > 520 ? "■ Miners — SHA-256" : "■ Miners", 12, stripTop + 15);
+  fg.fillText(W > 520 ? "■ Miners — SHA-256" : "■ Miners", 12, stripTop + 17);
 
   const rects = minerCardRects(f.miners.length, W, H);
   const rectOf = new Map(f.miners.map((m, i) => [m.id, rects[i]]));
@@ -191,7 +191,7 @@ export function drawMiners(
     fg.textAlign = "left";
     fg.fillText(`Miner ${m.id}`, Lx + 18, r.y + 20);
 
-    const cubeSize = 16;
+    const cubeSize = 17;
     anim.cubes.push({
       id: m.id,
       x: R - cubeSize / 2,
@@ -208,7 +208,7 @@ export function drawMiners(
       bg.rotate(offline ? 0 : (realNow / 1000) * (0.6 + m.share * 6));
       bg.strokeStyle = secret ? theme.red : ink;
       bg.lineWidth = 1.5;
-      bg.strokeRect(-6, -6, 12, 12);
+      bg.strokeRect(-6.5, -6.5, 13, 13);
       bg.restore();
     }
 
@@ -242,7 +242,7 @@ export function drawMiners(
     // target block height
     fg.font = `600 14px ${MONO}`;
     fg.fillStyle = secret ? theme.red : ink;
-    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 70);
+    fg.fillText(`Mining #${String(m.buildingOnHeight + 1).padStart(3, "0")}${secret ? " · Secret" : ""}`, Lx, r.y + 71);
 
     // Keep the visual mining rhythm separate from the latest real engine attempt.
     let guess = anim.hash.get(m.id);
@@ -250,22 +250,20 @@ export function drawMiners(
       guess = { text: animationHash(), nextAt: realNow + 22 / Math.max(0.03, m.share) };
       anim.hash.set(m.id, guess);
     }
-    fg.font = `600 13.5px ${MONO}`;
+    fg.font = `600 14px ${MONO}`;
     if (found) {
       fg.fillStyle = foundAttacker ? theme.red : theme.green;
-      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 88);
-      fg.font = `500 12.5px ${MONO}`;
+      fg.fillText(`Found ${found.blockId.slice(0, 6)} ✓`, Lx, r.y + 89);
+      fg.font = `500 13px ${MONO}`;
       fg.fillStyle = sub;
-      fg.textAlign = "right";
-      fg.fillText(found.secret ? "Secret" : "Sent", R, r.y + 88);
-      fg.textAlign = "left";
+      fg.fillText(found.secret ? "Kept secret" : "Broadcasting…", Lx, r.y + 105);
     } else if (offline) {
       fg.fillStyle = sub;
-      fg.fillText("Offline", Lx, r.y + 88);
+      fg.fillText("Offline", Lx, r.y + 89);
     } else {
       const guessText = `${guess.text}…`;
       fg.fillStyle = ink;
-      fg.fillText(guessText, Lx, r.y + 88);
+      fg.fillText(guessText, Lx, r.y + 89);
       if (m.id === 0) {
         const gw = fg.measureText(guessText).width;
         fg.save();
@@ -273,18 +271,16 @@ export function drawMiners(
         fg.lineWidth = 1;
         fg.setLineDash([3, 2]);
         fg.beginPath();
-        fg.moveTo(Lx, r.y + 91.5);
-        fg.lineTo(Lx + gw, r.y + 91.5);
+        fg.moveTo(Lx, r.y + 92.5);
+        fg.lineTo(Lx + gw, r.y + 92.5);
         fg.stroke();
         fg.restore();
-        anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 74, w: gw + 6, h: 20 });
+        anim.hashTips.push({ id: m.id, x: Lx - 2, y: r.y + 75, w: gw + 6, h: 20 });
       }
 
-      fg.font = `500 12.5px ${MONO}`;
+      fg.font = `500 13px ${MONO}`;
       fg.fillStyle = sub;
-      fg.textAlign = "right";
-      fg.fillText(m.lastHash ? `${m.lastHash.slice(0, 6)}…` : "—", R, r.y + 88);
-      fg.textAlign = "left";
+      fg.fillText(m.lastHash ? `Hash: ${m.lastHash.slice(0, 6)}…` : "Hash: —", Lx, r.y + 105);
     }
   }
 

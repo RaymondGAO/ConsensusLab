@@ -22,13 +22,13 @@ import { blockLook, drawBody2D, DISPLAY, MONO, type Ghost, type SceneBlock } fro
 import type { MinerCube, Packet } from "./drawMiners";
 import { quorumSentence, strategyWord, type PbftFrame } from "./pbftFrame";
 
-export const PBFT_H = 420;
-export const PBFT_CARD = { w: 76, h: 68 };
-export const PBFT_COL_W = 96;
-export const PBFT_CHAIN_TOP = 294;
+export const PBFT_H = 476;
+export const PBFT_CARD = { w: 88, h: 78 };
+export const PBFT_COL_W = 108;
+export const PBFT_CHAIN_TOP = 336;
 const PAD_X = 14;
-const CHAIN_Y = 362;
-const RING_CY = 152;
+const CHAIN_Y = 412;
+const RING_CY = 172;
 const WIDE = 620;
 const FLASH_MS = 1300;
 
@@ -92,9 +92,9 @@ export function targetFirstPbftIndex(frame: PbftFrame, width: number, offset: nu
 export function ringLayout(n: number, W: number): { cx: number; cy: number; r: number; node: number; centers: Array<{ x: number; y: number }> } {
   const left = W >= WIDE ? Math.max(296, W * 0.47) : W;
   const cx = left / 2 + 4;
-  const maxR = Math.max(76, left * 0.5 - 52);
-  const r = Math.min(n <= 4 ? 88 : 96, maxR);
-  const node = n <= 4 ? (left < 340 ? 48 : 54) : left < 340 ? 42 : 46;
+  const maxR = Math.max(80, left * 0.5 - 52);
+  const r = Math.min(n <= 4 ? 102 : 110, maxR);
+  const node = n <= 4 ? (left < 340 ? 50 : 58) : left < 340 ? 44 : 50;
   const centers = Array.from({ length: n }, (_, i) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return { x: cx + r * Math.cos(a), y: RING_CY + r * Math.sin(a) };
@@ -373,9 +373,9 @@ function drawLadder(
       sub: lastFinal ? `Block #${String(lastFinal.seq).padStart(3, "0")} final ✓` : `Needs ${q} commits · no undo`,
     },
   ];
-  const top = 30;
-  const rh = 48;
-  const gap = 6;
+  const top = 34;
+  const rh = 54;
+  const gap = 8;
   rows.forEach((row, i) => {
     const y = top + i * (rh + gap);
     const activeRow = i === step || (i === 3 && Boolean(lastFinal));
@@ -398,12 +398,12 @@ function drawLadder(
 
     fg.globalAlpha = inVc ? 0.45 : 1;
     fg.textAlign = "left";
-    fg.font = `700 14px ${DISPLAY}`;
+    fg.font = `700 14.5px ${DISPLAY}`;
     fg.fillStyle = theme.ink;
-    fg.fillText(done ? `${row.title} ✓` : row.title, x0 + 12, y + 15);
-    fg.font = `500 13px ${MONO}`;
+    fg.fillText(done ? `${row.title} ✓` : row.title, x0 + 12, y + 18);
+    fg.font = `500 13.5px ${MONO}`;
     fg.fillStyle = isFinalLit ? theme.green : theme.ink2;
-    fg.fillText(row.sub, x0 + 12, y + 34, w - (row.votes !== undefined ? 120 : 24));
+    fg.fillText(row.sub, x0 + 12, y + 39, w - (row.votes !== undefined ? 120 : 24));
 
     if (row.votes !== undefined) {
       // One cell per replica; the quorum line sits after cell q. Cells are ink
@@ -417,24 +417,24 @@ function drawLadder(
         const cx = cx0 + c * (cw + cg);
         if (c < row.votes) {
           fg.fillStyle = reached ? theme.green : theme.ink;
-          fg.fillRect(cx, y + 10, cw, 12);
+          fg.fillRect(cx, y + 11, cw, 13);
         } else {
           fg.strokeStyle = theme.ink3;
           fg.lineWidth = 1;
-          fg.strokeRect(cx + 0.5, y + 10.5, cw - 1, 11);
+          fg.strokeRect(cx + 0.5, y + 11.5, cw - 1, 12);
         }
       }
       const qx = cx0 + q * (cw + cg) - cg / 2;
       fg.strokeStyle = theme.ink;
       fg.lineWidth = 2;
       fg.beginPath();
-      fg.moveTo(qx, y + 6);
-      fg.lineTo(qx, y + 25);
+      fg.moveTo(qx, y + 7);
+      fg.lineTo(qx, y + 27);
       fg.stroke();
       fg.textAlign = "right";
-      fg.font = `600 13px ${MONO}`;
+      fg.font = `600 13.5px ${MONO}`;
       fg.fillStyle = reached ? theme.green : theme.ink2;
-      fg.fillText(`${Math.min(row.votes, frame.n)}/${q}`, x1 - 12, y + 35);
+      fg.fillText(`${Math.min(row.votes, frame.n)}/${q}`, x1 - 12, y + 39);
     }
     fg.globalAlpha = 1;
   });
@@ -458,13 +458,13 @@ function drawLadder(
   }
 
   // Quorum rule and the current verdict.
-  const fy = top + 4 * (rh + gap) + 12;
+  const fy = top + 4 * (rh + gap) + 14;
   fg.textAlign = "left";
-  fg.font = `500 13px ${MONO}`;
+  fg.font = `500 13.5px ${MONO}`;
   fg.fillStyle = theme.ink2;
   fg.fillText(`N = ${frame.n} · f = ${frame.f} · ${quorumSentence(frame.n, frame.f, q)}`, x0, fy, w);
   const over = frame.faultyCount > frame.f;
-  fg.font = `600 13px ${MONO}`;
+  fg.font = `600 13.5px ${MONO}`;
   fg.fillStyle = frame.faultyCount === 0 ? theme.ink2 : over ? theme.red : theme.green;
   fg.fillText(
     frame.faultyCount === 0
@@ -473,7 +473,7 @@ function drawLadder(
         ? `Faulty now: ${frame.faultyCount} > f → no quorum, Safe Stall`
         : `Faulty now: ${frame.faultyCount} ≤ f → still works`,
     x0,
-    fy + 19,
+    fy + 20,
     w,
   );
 }
@@ -574,16 +574,16 @@ function drawChainStrip(
     fg.textAlign = "left";
     fg.fillStyle = ink;
     if (b.parent === null) {
-      fg.font = `600 13px ${MONO}`;
+      fg.font = `600 13.5px ${MONO}`;
       fg.textAlign = "center";
       fg.fillText("GENESIS", cx, y + PBFT_CARD.h / 2);
     } else {
-      fg.font = `500 13px ${MONO}`;
-      fg.fillText(`R${Number(b.extra.primaryId ?? 0)} · v${Number(b.extra.view ?? 0)}`, x + 8, y + 15, PBFT_CARD.w - 16);
-      fg.font = `700 16px ${DISPLAY}`;
-      fg.fillText(`#${String(b.height).padStart(3, "0")}`, x + 8, y + 36);
-      fg.font = `400 13px ${MONO}`;
-      fg.fillText(b.id.slice(0, 7), x + 8, y + 55);
+      fg.font = `500 13.5px ${MONO}`;
+      fg.fillText(`R${Number(b.extra.primaryId ?? 0)} · v${Number(b.extra.view ?? 0)}`, x + 9, y + 17, PBFT_CARD.w - 18);
+      fg.font = `700 18px ${DISPLAY}`;
+      fg.fillText(`#${String(b.height).padStart(3, "0")}`, x + 9, y + 41);
+      fg.font = `400 13.5px ${MONO}`;
+      fg.fillText(b.id.slice(0, 7), x + 9, y + 63);
     }
     fg.restore();
   }

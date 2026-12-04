@@ -13,7 +13,7 @@ import type { BlockKind, PlacedBlock } from "./layout";
 export const COL_W = 188;
 export const BIG = { w: 162, h: 116 };
 export const SMALL = { w: 132, h: 68 };
-export const MINER_STRIP_H = 128;
+export const MINER_STRIP_H = 146;
 export const MAX_SIDE_LANES = 2;
 export const MIN_CAM_X = -70;
 export const SNAP_FOLLOW_PX = 24;

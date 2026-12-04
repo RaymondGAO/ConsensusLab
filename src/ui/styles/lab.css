@@ -47,6 +47,9 @@
   overscroll-behavior-x: none;
   touch-action: pan-y;
 }
+.canvas-wrap:has(.block-card .t-tip-host:hover, .block-card .t-tip-host:focus-visible) {
+  overflow: visible;
+}
 .canvas-wrap .layer {
   position: absolute;
   inset: 0;
@@ -157,8 +160,7 @@
 .block-card {
   position: absolute;
   max-width: calc(100% - 16px);
-  max-height: calc(100% - 16px);
-  overflow-y: auto;
+  overflow: visible;
   background: var(--surface-solid);
   border: var(--rule);
   border-radius: var(--radius);
@@ -168,6 +170,13 @@
   pointer-events: none;
   z-index: 3;
   animation: blockCardIn 0.22s var(--ease) both;
+}
+.block-card:has(.t-tip-host:hover, .t-tip-host:focus-visible) {
+  z-index: 30;
+}
+.block-card .t-tip-host::after {
+  max-width: min(296px, calc(100vw - 48px));
+  background: var(--surface-solid);
 }
 @keyframes blockCardIn {
   from {
@@ -245,7 +254,7 @@
   color: var(--red);
 }
 .tx-list {
-  max-height: 168px;
+  max-height: 128px;
   overflow-y: auto;
   overflow-x: hidden;
   border-top: 1px solid var(--border);

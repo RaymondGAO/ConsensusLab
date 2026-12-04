@@ -353,10 +353,10 @@ function PbftBlockCard({
   }, [block.id, pinned, sim.revision]);
 
   const cardW = Math.min(340, Math.max(260, width - 16));
-  const blockLeft = x - 76;
+  const blockLeft = x - 88;
   const preferred = x + 10 + cardW <= width - 8 ? x + 10 : blockLeft - cardW - 10;
   const left = Math.max(8, Math.min(width - cardW - 8, preferred));
-  const top = Math.max(8, Math.min(PBFT_H - cardH - 8, y - cardH + 68));
+  const top = Math.max(8, Math.min(PBFT_H - cardH - 8, y - cardH + 78));
 
   const valid = sim.engine.verifyBlock(block);
   const root = typeof block.extra.merkleRoot === "string" ? block.extra.merkleRoot : undefined;
@@ -411,7 +411,7 @@ function PbftBlockCard({
               ✓ Hash verified ·{" "}
               <TermTip
                 tip="On-chain data cannot be edited directly. Changing any transaction invalidates this block's SHA-256 hash and breaks every later block."
-                align="left"
+                align="center"
                 up
               >
                 Immutable

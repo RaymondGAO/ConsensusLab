@@ -5,7 +5,7 @@
  */
 
 .pbft-canvas-wrap {
-  min-height: 420px;
+  min-height: 476px;
 }
 .pbft-canvas {
   display: block;
@@ -13,7 +13,7 @@
 }
 .pbft-latest-wrap {
   position: absolute;
-  top: 318px;
+  top: 356px;
   right: 12px;
   z-index: 2;
 }
