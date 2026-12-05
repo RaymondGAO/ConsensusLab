@@ -2,6 +2,8 @@
 
 An interactive blockchain consensus simulator for **Proof of Work (PoW)**, **Proof of Stake (PoS)**, and **Practical Byzantine Fault Tolerance (PBFT)**, with an attack playground and cross-protocol evaluation.
 
+**Live Demo:** [raymondgao.github.io/ConsensusLab](https://raymondgao.github.io/ConsensusLab/)
+
 All three protocols run on one deterministic TypeScript engine — shared event clock, network delay/partition model, seeded RNG, and real SHA-256 hashing — so every experiment and benchmark replays identically.
 
 ## Features
