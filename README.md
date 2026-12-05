@@ -57,6 +57,10 @@ docs/
 - [Design System & UI Specification](docs/DESIGN.md)
 - [Related Work & Academic References](docs/REFERENCES.md)
 
+## AI Tool Declaration
+
+In accordance with academic integrity guidelines, generative AI tools (**Claude Code** and **Antigravity**) were used to assist with generating and refining code for the simulation kernel, consensus protocols, and UI animations, as well as documentation polish. All project ideas, planning, architecture, and interaction design were conceived and completed by the authors, and all AI-assisted outputs were manually reviewed and verified via `pnpm typecheck`, `pnpm test` (114 tests), and deterministic benchmark runs.
+
 ## License
 
 Released under the [MIT License](LICENSE).
