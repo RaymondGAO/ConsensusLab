@@ -107,20 +107,14 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
           current={step}
           title="Result"
           action={
-            run ? (
+            run || faultyCount > 0 ? (
               <TermButton variant="ghost" onClick={restore}>
                 ↺ Restore
               </TermButton>
             ) : null
           }
         >
-          {!run ? (
-            <>
-              If no valid block arrives in time, others replace the leader.
-              <br />
-              This is a view change.
-            </>
-          ) : over ? (
+          {over ? (
             <div className="step-callout tone-red">
               <div>
                 Safe Stall · <span className="callout-num">{faultyCount}</span> faulty (&gt; f = {sim.f})
@@ -130,6 +124,12 @@ function BadLeaderScenario({ sim, refresh }: { sim: PbftSimController; refresh: 
               </div>
               <div>Use ↺ Restore to resume consensus.</div>
             </div>
+          ) : !run ? (
+            <>
+              If no valid block arrives in time, others replace the leader.
+              <br />
+              This is a view change.
+            </>
           ) : run.recoveredAt === null ? (
             <div className="step-callout tone-cyan">
               <div>

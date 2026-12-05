@@ -174,6 +174,10 @@ export default function App() {
   }, [triggerFlightWindow]);
 
   const returnToGate = useCallback(() => {
+    if (exitTimerRef.current) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
     window.scrollTo({ top: 0, behavior: "auto" });
     setHoveredMode("idle");
     setGateCharge(0);
@@ -192,10 +196,14 @@ export default function App() {
     if (next === route) { setTransitioning(false); return; }
     setTransitioning(true);
     const loaded = next === "pow" ? loadPow() : next === "pos" ? loadPos() : next === "pbft" ? loadPbft() : next === "eval" ? loadEval() : Promise.resolve();
+    loaded.catch(() => {});
     routeTimer.current = window.setTimeout(() => {
       void loaded.then(() => {
         if (id !== navigationId.current) return;
-        if (next === "portal") setPortalGatherPending(true);
+        if (next === "portal") {
+          setHoveredMode("idle");
+          setPortalGatherPending(true);
+        }
         setVisited(prev => prev.includes(next) ? prev : [...prev, next]);
         setRoute(next);
         if (!fromHistory) window.history.pushState(null, "", next === "portal" ? "#" : `#${next}`);

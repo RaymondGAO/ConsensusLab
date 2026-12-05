@@ -222,4 +222,24 @@ describe("PbftEngine — N >= 3f + 1 bound, partitions & O(N^2) scaling", () => 
       `expected O(N^2) message growth: N=4 (${msgPerBlock4.toFixed(1)}) vs N=10 (${msgPerBlock10.toFixed(1)})`,
     );
   });
+
+  it("preserves safety for non-3f+1 committee size (N=6, f=1, quorum=5) under an even partition", () => {
+    const engine = new PbftEngine(config({ nodeCount: 6, dropRate: 0, txLambda: 0 }));
+    assert.equal(engine.quorumSize, 5);
+    engine.run(1500);
+    engine.network.partition([
+      [0, 1, 2],
+      [3, 4, 5],
+    ]);
+    engine.run(10000);
+    assert.equal(engine.hasSafetyViolation(), false, "3 vs 3 split on N=6 must never commit conflicting blocks");
+  });
+
+  it("preserves view-change safety under heavy packet drops (dropRate=0.15)", () => {
+    const engine = new PbftEngine(
+      config({ nodeCount: 4, seed: 1, dropRate: 0.15, latencyMs: 50, jitterMs: 25, txLambda: 0 }),
+    );
+    engine.run(25000);
+    assert.equal(engine.hasSafetyViolation(), false, "view-change must carry committed sequence safely under drops");
+  });
 });

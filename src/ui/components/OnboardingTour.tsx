@@ -424,10 +424,22 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     };
   }, [open, closing, docRect, placement.groupTop, placement.groupBottom, vp.scrollY, measureDoc]);
 
+  const closeTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const finishSmoothly = useCallback(() => {
     if (closing) return;
     setClosing(true);
-    window.setTimeout(() => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
       setClosing(false);
       onFinish();
     }, reduced ? 0 : 180);
@@ -454,8 +466,12 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopImmediatePropagation();
         finishSmoothly();
       } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+        if (e.repeat) return;
+        const target = e.target as HTMLElement | null;
+        if ((e.key === " " || e.key === "Enter") && target?.closest(".tour-skip")) return;
         e.preventDefault();
         advance();
       }
@@ -579,6 +595,7 @@ export function OnboardingTour({ open, onFinish, steps }: Props) {
                 <NumberPopIn value={idx + 1} mode="char" /> / {activeSteps.length}
               </span>
               <button
+                type="button"
                 className="tour-skip"
                 onClick={(e) => {
                   e.stopPropagation();

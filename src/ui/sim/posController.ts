@@ -72,6 +72,7 @@ export class PosSimController extends SimLoop {
 
   private unsub: (() => void) | null = null;
   private seenOnce = new Set<string>();
+  private nasRound = 0;
 
   constructor(public config: PosConfig) {
     super();
@@ -105,6 +106,7 @@ export class PosSimController extends SimLoop {
     this.healedOnce = false;
     this.doubleVote_ = null;
     this.seenOnce = new Set();
+    this.nasRound = 0;
     this.attach();
     this.primeSlots(3);
   }
@@ -176,6 +178,7 @@ export class PosSimController extends SimLoop {
 
   /** Scenario B step 1: switch slashing off, let validators back every branch, and start a fresh round. */
   allowNothingAtStake(): void {
+    this.nasRound++;
     this.healedOnce = false;
     this.unpunished = 0;
     this.finalizedAtSplit = null;
@@ -217,7 +220,10 @@ export class PosSimController extends SimLoop {
     const d = (e.data ?? {}) as Record<string, unknown>;
     let key: string | null = null;
     if (e.type === "pos.equivocation-unpunished") {
-      key = `unpunished:${d.validator}:${d.epoch ?? d.slot}`;
+      if (this.doubleVote_ && d.validator === this.doubleVote_.validator) {
+        this.doubleVote_ = { ...this.doubleVote_, slashingOn: false };
+      }
+      key = `unpunished:${this.nasRound}:${d.reason ?? "dv"}:${d.validator}:${d.epoch ?? d.slot}`;
       if (!this.seenOnce.has(key)) this.unpunished++;
     } else if (e.type === "pos.fork-observed") {
       // Only deduplicate node 0's observation so other nodes cannot swallow it.

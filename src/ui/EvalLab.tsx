@@ -226,6 +226,10 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
     latencyMs === COMPARE_BASELINE.latencyMs &&
     nodeCount === COMPARE_BASELINE.nodeCount &&
     txLambda === COMPARE_BASELINE.txLambda;
+  const appliedIsBaseline =
+    appliedCompareOpts.latencyMs === COMPARE_BASELINE.latencyMs &&
+    appliedCompareOpts.nodeCount === COMPARE_BASELINE.nodeCount &&
+    appliedCompareOpts.txLambda === COMPARE_BASELINE.txLambda;
   const suiteDirty = !running && seeds !== suiteRun?.seeds;
   const compareDirty =
     !running &&
@@ -288,10 +292,18 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
 
       let worker = workerRef.current;
       if (!worker) {
-        worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
-          type: "module",
-        });
-        workerRef.current = worker;
+        try {
+          worker = new Worker(new URL("./eval/benchWorker.ts", import.meta.url), {
+            type: "module",
+          });
+          workerRef.current = worker;
+        } catch {
+          setRunning(false);
+          setCompareUpdating(false);
+          setChipStatus("error");
+          setRunStatus("Worker unavailable · previous completed results retained");
+          return;
+        }
       }
       workerBusyRef.current = true;
 
@@ -334,12 +346,12 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
         }
       };
 
-      worker.onerror = () => {
+      const failWorker = () => {
         if (workerRef.current === worker) {
           worker.terminate();
           workerRef.current = null;
+          workerBusyRef.current = false;
         }
-        workerBusyRef.current = false;
         if (runIdRef.current === nextRunId) {
           setRunning(false);
           setCompareUpdating(false);
@@ -347,6 +359,8 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
           setRunStatus("Failed · previous completed results retained");
         }
       };
+      worker.onerror = failWorker;
+      worker.onmessageerror = failWorker;
 
       const req: BenchWorkerRequest = {
         runId: nextRunId,
@@ -738,9 +752,12 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                         protocol: r.protocol,
                         value: r.avgFinalityMs,
                         label: r.avgFinalityMs > 0 ? `${r.avgFinalityMs}ms` : "N/A",
-                        delta: !isBaseline && r.avgFinalityMs > 0
-                          ? formatDelta(r.avgFinalityMs, baselineMap.get(r.protocol)?.avgFinalityMs)
-                          : null,
+                        delta:
+                          !appliedIsBaseline &&
+                          r.avgFinalityMs > 0 &&
+                          (baselineMap.get(r.protocol)?.avgFinalityMs ?? 0) > 0
+                            ? formatDelta(r.avgFinalityMs, baselineMap.get(r.protocol)?.avgFinalityMs)
+                            : null,
                         accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
                       }))}
                     />
@@ -753,7 +770,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                         protocol: r.protocol,
                         value: r.avgMsgsPerBlock,
                         label: `${r.avgMsgsPerBlock.toFixed(1)}`,
-                        delta: !isBaseline
+                        delta: !appliedIsBaseline
                           ? formatDelta(r.avgMsgsPerBlock, baselineMap.get(r.protocol)?.avgMsgsPerBlock)
                           : null,
                         accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",
@@ -780,7 +797,7 @@ export function EvalLab({ active, theme, onToggleTheme, onNavigate }: Props) {
                         protocol: r.protocol,
                         value: r.avgForks,
                         label: `${r.avgForks.toFixed(1)}`,
-                        delta: !isBaseline
+                        delta: !appliedIsBaseline
                           ? formatDelta(r.avgForks, baselineMap.get(r.protocol)?.avgForks)
                           : null,
                         accent: r.protocol === "PoW" ? "red" : r.protocol === "PoS" ? "green" : "cyan",

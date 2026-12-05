@@ -139,7 +139,7 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
   const finalized = engine.finalizedCheckpoint(0).epoch;
   const noPenalty = !engine.isSlashingEnabled && engine.isNothingAtStake;
   const split = sim.isSplit;
-  const step = !noPenalty && !sim.healedOnce ? 1 : !sim.healedOnce ? 2 : noPenalty ? 3 : 4;
+  const step = split ? 2 : !noPenalty && !sim.healedOnce ? 1 : !sim.healedOnce ? 2 : noPenalty ? 3 : 4;
   const vals = engine.validators();
   const activeTotal = Math.max(1, engine.totalActiveStake());
   const activeIn = (ids: number[]) =>
@@ -183,7 +183,7 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
               title={
                 split
                   ? "Rejoin Group A and Group B to observe post-split voting"
-                  : "Partitions V0+V1 (60%) vs V2+V3 (40%) — neither reaches the 2/3 finality quorum"
+                  : `Partitions V0+V1 (${groupAPct}%) vs V2+V3 (${groupBPct}%) — ${groupACanFinalize || groupBCanFinalize ? "Group A still exceeds 2/3" : "neither reaches the 2/3 finality quorum"}`
               }
               onClick={act(() => (split ? sim.heal() : sim.splitNetwork()))}
               disabled={!split && (!noPenalty || sim.healedOnce)}
@@ -213,9 +213,11 @@ function NothingAtStakeScenario({ sim, refresh }: { sim: PosSimController; refre
             )
           ) : (
             <>
-              V0+V1 (60%) vs V2+V3 (40%).
+              V0+V1 ({groupAPct}%) vs V2+V3 ({groupBPct}%).
               <br />
-              Neither reaches 2/3, so forks grow.
+              {groupACanFinalize || groupBCanFinalize
+                ? "Group A holds ≥ 2/3, so it keeps finalizing."
+                : "Neither reaches 2/3, so forks grow."}
             </>
           )}
         </Step>

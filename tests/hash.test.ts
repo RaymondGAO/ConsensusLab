@@ -8,6 +8,11 @@ describe("hash helpers", () => {
     assert.match(h, /^[0-9a-f]{64}$/);
     assert.equal(h, sha256Hex("hello", 42));
     assert.notEqual(h, sha256Hex("hello", 43));
+    assert.notEqual(
+      sha256Hex("alice", "bob", 1, 23),
+      sha256Hex("alice", "bob", 12, 3),
+      "field delimiter prevents boundary collisions",
+    );
   });
 
   it("merkleRoot matches a hand computation for two leaves", () => {

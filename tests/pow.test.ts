@@ -152,6 +152,34 @@ describe("PowEngine — forks and partitions", () => {
     engine.network.heal();
     engine.run(engine.clock.time + 2000);
     assert.ok(engine.metrics.get("pow.reorgs") > 0);
+    assert.ok(engine.metrics.get("pow.orphans") > 0, "reorged blocks must increment pow.orphans");
+  });
+
+  it("isolates multi-node partitions so deliveries inside one group never leak to the other", () => {
+    const engine = new PowEngine(
+      config({
+        miners: [
+          { id: 0, hashrate: 1, address: "miner-0" },
+          { id: 1, hashrate: 1, address: "miner-1" },
+          { id: 2, hashrate: 1, address: "miner-2" },
+          { id: 3, hashrate: 1, address: "miner-3" },
+        ],
+        latencyMs: 5,
+        jitterMs: 0,
+      }),
+    );
+    engine.run(1000);
+    engine.network.partition([
+      [0, 1],
+      [2, 3],
+    ]);
+    engine.run(4000);
+    assert.notEqual(engine.headOf(0)!.id, engine.headOf(2)!.id, "partition groups must diverge");
+    assert.notEqual(engine.headOf(1)!.id, engine.headOf(3)!.id, "intra-group deliveries must not leak");
+    engine.network.heal();
+    engine.run(7000);
+    const heads = new Set([0, 1, 2, 3].map((id) => engine.headOf(id)!.id));
+    assert.equal(heads.size, 1, "all miners converge after partition heals");
   });
 });
 

@@ -328,6 +328,9 @@ export class PosEngine {
     const targetA = this.checkpointForEpoch(view.head, epoch) ?? view.head;
     const fakeTargetB = sha256Hex("equivocate-fork", validatorId, epoch, this.clock.time);
 
+    const noPenalty = !this.slashingEnabled;
+    if (noPenalty) this.noPenaltyVotes.add(`${validatorId}:${epoch}`);
+
     const voteA: PosAttestation = {
       validatorId,
       slot: Math.max(1, this.currentSlot),
@@ -336,7 +339,8 @@ export class PosEngine {
       sourceId: view.justified.blockId,
       targetEpoch: epoch,
       targetId: targetA,
-      malicious: true,
+      noPenalty,
+      malicious: !noPenalty,
     };
     const voteB: PosAttestation = {
       validatorId,
@@ -346,7 +350,8 @@ export class PosEngine {
       sourceId: view.justified.blockId,
       targetEpoch: epoch,
       targetId: fakeTargetB,
-      malicious: true,
+      noPenalty,
+      malicious: !noPenalty,
     };
 
     this.log.event("pos.equivocation-attempt", {
@@ -1028,27 +1033,28 @@ export class PosEngine {
     if (prevTarget && prevTarget !== att.targetId) {
       const wasNoPenalty = Boolean(att.noPenalty) || this.noPenaltyVotes.has(voteKey);
       const isHonest = (this.network.strategyOf(att.validatorId) ?? "honest") === "honest";
-      if (!(this.slashingEnabled && wasNoPenalty && isHonest && !att.malicious)) {
-        this.handleEquivocationDetected(att.validatorId, "double-vote", {
-          epoch: att.targetEpoch,
-          targetA: prevTarget,
-          targetB: att.targetId,
-          detectedBy: nodeId,
-        });
-        if (this.slashingEnabled) return;
+      if (this.slashingEnabled && wasNoPenalty && isHonest && !att.malicious) {
+        return;
       }
+      this.handleEquivocationDetected(att.validatorId, "double-vote", {
+        epoch: att.targetEpoch,
+        targetA: prevTarget,
+        targetB: att.targetId,
+        detectedBy: nodeId,
+      });
+      if (this.slashingEnabled) return;
     } else {
       view.seenTargetVotes.set(voteKey, att.targetId);
     }
 
-    // Update LMD-GHOST latest vote if block exists in tree.
-    if (this.tree.has(att.blockId)) {
+    // Update LMD-GHOST latest vote only if this validator has received the block.
+    if (view.knownBlocks.has(att.blockId)) {
       view.latestVotes.set(att.validatorId, att.blockId);
       this.updateForkChoice(nodeId);
     }
 
-    // Record FFG supermajority link vote if target block exists in tree and source is justified.
-    if (!this.tree.has(att.targetId)) return;
+    // Record FFG supermajority link vote only if target block is known locally and source is justified.
+    if (!view.knownBlocks.has(att.targetId)) return;
     if (att.targetEpoch <= att.sourceEpoch) return;
     const justifiedAtSource = view.justifiedByEpoch.get(att.sourceEpoch);
     if (!justifiedAtSource || !justifiedAtSource.has(att.sourceId)) return;
@@ -1151,6 +1157,9 @@ export class PosEngine {
     const st = this.validatorStates.get(offenderId);
     if (!st || st.slashed) return;
     if (!this.slashingEnabled) {
+      if (reason === "double-vote" && typeof details.epoch === "number") {
+        this.noPenaltyVotes.add(`${offenderId}:${details.epoch}`);
+      }
       this.metrics.inc("pos.equivocations-unpunished");
       this.log.event("pos.equivocation-unpunished", {
         validator: offenderId,

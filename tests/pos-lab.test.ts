@@ -39,6 +39,11 @@ describe("PoS lab — scenario A: equivocation → slashing", () => {
     assert.equal(v3.slashed, false);
     assert.equal(v3.stake, v3.initialStake);
     assert.ok(sim.story.some((l) => /lost nothing/.test(l.text)));
+
+    // Turning slashing back ON later in the same epoch must not retroactively slash V3's honest vote.
+    sim.setSlashing(true);
+    play(sim, 4000);
+    assert.equal(sim.engine.validators().find((v) => v.id === 3)!.slashed, false);
   });
 });
 

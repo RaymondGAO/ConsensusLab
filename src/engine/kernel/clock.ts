@@ -23,7 +23,7 @@ export class Clock {
 
   /** Schedule `run` to execute `delay` ms from now. */
   schedule(delay: number, run: () => void): void {
-    if (delay < 0) delay = 0;
+    if (!Number.isFinite(delay) || delay < 0) delay = 0;
     this.push({ t: this.time + delay, seq: this.seq++, run });
   }
 

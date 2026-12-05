@@ -8,7 +8,7 @@
 import { sha256 } from "js-sha256";
 
 export function sha256Hex(...parts: Array<string | number>): string {
-  return sha256(parts.join(""));
+  return sha256(parts.join("|"));
 }
 
 /**

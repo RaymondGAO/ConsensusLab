@@ -262,6 +262,7 @@ export function ColdIntro({ active, targetEl = null, onRevealStart, onComplete }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopImmediatePropagation();
         skipNow();
       }
     };

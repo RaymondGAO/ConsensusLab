@@ -651,7 +651,8 @@ export function PortalHeroScene({
       pointer.ty = 0;
     };
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerleave", onLeave);
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    window.addEventListener("blur", onLeave);
 
     const raycaster = new THREE.Raycaster();
     const ndcVec = new THREE.Vector2();
@@ -819,19 +820,28 @@ export function PortalHeroScene({
       renderer.render(scene, camera);
     };
 
+    let reducedResize: ResizeObserver | null = null;
+    let reducedTheme: MutationObserver | null = null;
     if (reduced) {
       renderFrame();
+      reducedResize = new ResizeObserver(() => renderFrame());
+      reducedResize.observe(host);
+      reducedTheme = new MutationObserver(() => renderFrame());
+      reducedTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     } else {
       renderer.setAnimationLoop(renderFrame);
     }
 
     return () => {
       renderer.setAnimationLoop(null);
+      reducedResize?.disconnect();
+      reducedTheme?.disconnect();
       timer.dispose();
       mo.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerleave", onLeave);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("blur", onLeave);
       geo.dispose();
       mat.dispose();
       edgeGeo.dispose();

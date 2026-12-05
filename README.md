@@ -20,7 +20,7 @@ Requires **Node.js 20+** and **pnpm**.
 pnpm install      # Install dependencies
 pnpm dev          # Start local web app (Vite)
 pnpm typecheck    # Strict TypeScript check
-pnpm test         # Run 110 automated tests (29 suites)
+pnpm test         # Run 114 automated tests (29 suites)
 pnpm build        # Build production bundle to dist/
 ```
 
@@ -44,7 +44,7 @@ src/engine/          Pure TypeScript engine (zero UI dependencies)
   benchmarks.ts      Shared cross-protocol comparison & 20 scenario sweeps
 src/ui/              React UI, 2D/Three.js canvas stack, SVG charts, Web Worker, tours
 scripts/bench.ts     Headless CLI benchmark runner
-tests/               110 automated unit, benchmark, layout & UI regression tests
+tests/               114 automated unit, benchmark, layout & UI regression tests
 docs/
   DESIGN.md          Design system tokens, canvas vocabulary & motion spec
   REFERENCES.md      Related work & academic bibliography
@@ -54,3 +54,7 @@ docs/
 
 - [Design System & UI Specification](docs/DESIGN.md)
 - [Related Work & Academic References](docs/REFERENCES.md)
+
+## License
+
+Released under the [MIT License](LICENSE).

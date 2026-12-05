@@ -214,7 +214,16 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        tag === "A" ||
+        tag === "SUMMARY" ||
+        target?.isContentEditable ||
+        Boolean(target?.closest("[role='button']"))
+      ) return;
       e.preventDefault();
       if (!e.repeat) togglePlay();
     };
@@ -313,8 +322,13 @@ export function PosLab({ theme, onToggleTheme, onNavigate, active }: Props) {
                 labelTipAlign="center"
                 checked={slashingOn}
                 onChange={(on) => {
-                  sim.setSlashing(on);
-                  if (on) sim.setNothingAtStake(false);
+                  if (on) {
+                    sim.restoreSlashing();
+                  } else if (scenario === "nas" && !sim.isSplit) {
+                    sim.allowNothingAtStake();
+                  } else {
+                    sim.setSlashing(false);
+                  }
                   refresh();
                 }}
               />

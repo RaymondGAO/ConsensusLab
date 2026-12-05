@@ -473,10 +473,10 @@ function drawLadder(
     fg.font = `700 15px ${DISPLAY}`;
     fg.fillStyle = theme.ink;
     const next = round.viewChangeTarget % frame.n;
-    fg.fillText(`VIEW CHANGE → leader R${next}`, x0 + w / 2, y + h / 2 - 12);
+    fg.fillText(`VIEW CHANGE → leader R${next}`, x0 + w / 2, y + h / 2 - 12, cw - 16);
     fg.font = `500 13px ${MONO}`;
     fg.fillStyle = theme.ink2;
-    fg.fillText(`Votes to replace the leader: ${round.viewChangeVotes}/${q}`, x0 + w / 2, y + h / 2 + 12);
+    fg.fillText(`Votes to replace the leader: ${round.viewChangeVotes}/${q}`, x0 + w / 2, y + h / 2 + 12, cw - 16);
     fg.restore();
   }
 

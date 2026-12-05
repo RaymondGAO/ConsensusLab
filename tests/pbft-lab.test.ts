@@ -82,6 +82,22 @@ describe("PBFT lab — scenario A: bad leader → view change", () => {
     play(sim4, 10000);
     assert.ok(sim4.blocks > settled, "restoreAll resumes consensus");
   });
+
+  it("N=4: two cumulative equivocating (Two-faced) leaders genuinely halt in Safe Stall", () => {
+    const sim = new PbftSimController(makePbftConfig(4, true));
+    play(sim, 2500);
+    sim.faultLeader("equivocate");
+    play(sim, 8000);
+    assert.equal(sim.engine.primaryOf(sim.engine.currentView()), 1);
+
+    sim.faultLeader("equivocate");
+    assert.equal(sim.engine.faultyCount(), 2);
+    play(sim, 1500);
+    const settled = sim.blocks;
+    play(sim, 10000);
+    assert.equal(sim.blocks, settled, "2 equivocating replicas on N=4 must stay halted in Safe Stall");
+    assert.equal(sim.engine.hasSafetyViolation(), false);
+  });
 });
 
 describe("PBFT lab — scenario B: the N ≥ 3f + 1 boundary", () => {

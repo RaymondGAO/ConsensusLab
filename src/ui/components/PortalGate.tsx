@@ -69,28 +69,36 @@ export function PortalGate({
   useEffect(() => {
     if (!open || !revealed) return;
     const onDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isControl = Boolean(target?.closest("button, a, input, select, textarea"));
       if (e.code === "Space") {
+        if (isControl && !target?.closest(".hold-btn")) return;
         // Always prevent Space (including OS key-repeat & during exit) from scrolling the page.
         e.preventDefault();
         if (!exiting && !e.repeat) {
           setSpaceHeld(true);
         }
-      } else if (!exiting && (e.key === "Escape" || e.key === "Enter")) {
+      } else if (!exiting && e.key === "Escape") {
+        e.preventDefault();
+        triggerEnter();
+      } else if (!exiting && e.key === "Enter" && !isControl) {
         e.preventDefault();
         triggerEnter();
       }
     };
     const onUp = (e: KeyboardEvent) => {
       if (e.code === "Space") {
-        e.preventDefault();
         setSpaceHeld(false);
       }
     };
+    const onBlur = () => setSpaceHeld(false);
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, [open, exiting, revealed, triggerEnter]);
 

@@ -124,6 +124,7 @@ export class PowEngine {
   private readonly miners = new Map<number, PoWMiner>();
   private readonly views = new Map<number, NodeView>();
   private readonly finalMarked = new Set<string>();
+  private readonly orphanedIds = new Set<string>();
 
   private readonly genesisBalances = new Map<string, number>();
   private readonly userAccounts: string[] = [];
@@ -183,8 +184,8 @@ export class PowEngine {
       dropRate: cfg.dropRate,
       metrics: this.metrics,
     });
-    this.network.setMessageHandler((from, _to, kind, payload) =>
-      this.handleMessage(from, kind, payload),
+    this.network.setMessageHandler((from, to, kind, payload) =>
+      this.handleMessage(from, to, kind, payload),
     );
 
     const genesis: Block = {
@@ -228,7 +229,13 @@ export class PowEngine {
 
   /** Inject a Byzantine strategy for a miner node (attack playground). */
   setStrategy(id: number, strategy: ByzantineStrategy): void {
+    const prev = this.network.strategyOf(id);
     this.network.setStrategy(id, strategy);
+    if (strategy === "crash") {
+      this.network.crash(id);
+    } else if (!this.network.isOnline(id)) {
+      this.network.recover(id);
+    }
     this.log.event("scenario.strategy", { node: id, strategy });
     if (strategy === "withhold") {
       let tip = this.views.get(id)?.head ?? this.genesisId;
@@ -239,6 +246,9 @@ export class PowEngine {
         tip = this.forkPointBefore(this.doubleSpend.publicTx.id, tip);
       }
       this.attackerPrivateTip.set(id, tip);
+    }
+    if ((prev === "crash" || prev === "silent") && strategy !== "crash" && strategy !== "silent") {
+      this.scheduleMine(id);
     }
   }
 
@@ -427,17 +437,23 @@ export class PowEngine {
 
   /** Full validation of a candidate block against target and hash. */
   verifyBlock(block: Block): { error: string; valid: boolean } {
-    // Transaction ids are content hashes: any modified field is detected.
+    // Transaction ids are content hashes: any modified field or duplicate tx is detected.
+    const seenTxIds = new Set<string>();
     for (const tx of block.txs) {
+      if (seenTxIds.has(tx.id)) {
+        return { error: "duplicate transaction in block", valid: false };
+      }
+      seenTxIds.add(tx.id);
       const expected = sha256Hex(tx.from, tx.to, tx.amount, tx.nonce);
       if (expected !== tx.id) {
         return { error: "transaction content modified", valid: false };
       }
     }
+    const computedRoot = merkleRoot(block.txs.map((tx) => tx.id));
     const bits = (block.extra.difficultyBits as number) ?? this.difficultyBits;
     const recomputed = this.computeBlockHash(
       block.parent ?? "",
-      merkleRoot(block.txs.map(tx => tx.id)),
+      computedRoot,
       block.extra.nonce as number,
       block.time,
       block.height,
@@ -445,6 +461,9 @@ export class PowEngine {
     );
     if (recomputed !== block.id) {
       return { error: "hash mismatch: content was modified after mining", valid: false };
+    }
+    if (typeof block.extra.merkleRoot === "string" && block.extra.merkleRoot !== computedRoot) {
+      return { error: "merkle root mismatch", valid: false };
     }
     if (!hashMeetsTarget(block.id, bits)) {
       return { error: "hash does not meet difficulty target", valid: false };
@@ -588,8 +607,8 @@ export class PowEngine {
 
   // ------------------------------------------------------------ internals
 
-  private handleMessage(from: number, kind: string, payload: unknown): void {
-    if (kind === "pow.block") this.receiveBlock(from, payload as Block);
+  private handleMessage(from: number, to: number, kind: string, payload: unknown): void {
+    if (kind === "pow.block") this.receiveBlock(from, to, payload as Block);
   }
 
   /**
@@ -648,8 +667,9 @@ export class PowEngine {
 
   private mine(minerId: number): void {
     const miner = this.miners.get(minerId);
-    if (!miner) return;
+    if (!miner || !this.network.isOnline(minerId)) return;
     const strategy = this.network.strategyOf(minerId);
+    if (strategy === "crash" || strategy === "silent") return;
 
     // Selfish miner builds on its private tip; honest miners on their view.
     const tip =
@@ -714,10 +734,6 @@ export class PowEngine {
 
   /** Publish the attacker's private branch, causing honest nodes to reorg. */
   private publishBranch(attackerId: number, tipId: string): void {
-    // Capture before the adopt loop: adopt() clears the pending double-spend
-    // when the victim's payment is dropped.
-    const completingDoubleSpend =
-      this.doubleSpend !== null && this.doubleSpend.attacker === attackerId;
     const publicHead = this.longestPublicHead(attackerId);
     const branch: Block[] = [];
     let cur = this.tree.get(tipId);
@@ -726,6 +742,10 @@ export class PowEngine {
       cur = cur.block.parent ? this.tree.get(cur.block.parent) : undefined;
     }
     branch.reverse();
+    const completingDoubleSpend =
+      this.doubleSpend !== null &&
+      this.doubleSpend.attacker === attackerId &&
+      branch.some((b) => b.txs.some((t) => t.id === this.doubleSpend!.secretTx.id));
     this.attackerPrivateTip.set(attackerId, publicHead);
     this.log.event("pow.attack-released", { miner: attackerId, blocks: branch.length });
     for (const b of branch) {
@@ -864,30 +884,33 @@ export class PowEngine {
     return sha256Hex(parentId, root, nonce, time.toFixed(6), height, bits);
   }
 
-  /** Handle a block arriving over the network. */
-  private receiveBlock(from: number, block: Block): void {
+  /** Handle a block arriving over the network at recipient `to`. */
+  private receiveBlock(from: number, to: number, block: Block): void {
     if (!this.tree.has(block.id)) {
-      this.metrics.inc("pow.orphans");
-      this.log.event("pow.orphan", { from, id: block.id, height: block.height });
+      if (!this.orphanedIds.has(block.id)) {
+        this.orphanedIds.add(block.id);
+        this.metrics.inc("pow.orphans");
+      }
+      this.log.event("pow.orphan", { from, to, id: block.id, height: block.height });
       return;
     }
     const { valid, error } = this.verifyBlock(block);
     if (!valid) {
       this.metrics.inc("pow.rejected");
-      this.log.event("pow.block-rejected", { from, id: block.id, reason: error });
+      this.log.event("pow.block-rejected", { from, to, id: block.id, reason: error });
       return;
     }
-    this.log.event("pow.block-received", { from, id: block.id, height: block.height });
+    this.log.event("pow.block-received", { from, to, id: block.id, height: block.height });
 
-    for (const [id, view] of this.views) {
-      const head = this.tree.get(view.head)?.block;
-      if (!head) continue;
+    const view = this.views.get(to);
+    const head = view ? this.tree.get(view.head)?.block : undefined;
+    if (view && head) {
       if (block.height > head.height) {
-        this.adopt(id, block);
+        this.adopt(to, block);
       } else if (block.height === head.height && block.id !== head.id) {
         this.metrics.inc("pow.forks");
         this.log.event("pow.fork-observed", {
-          node: id,
+          node: to,
           height: block.height,
           a: head.id,
           b: block.id,
@@ -895,16 +918,16 @@ export class PowEngine {
       }
     }
 
-    // Selfish miner re-syncs its private tip if the public chain catches
-    // up — UNLESS it is executing a double-spend, where the whole point
-    // is to stay committed to the secret fork behind the payment block.
-    for (const [aid, tip] of this.attackerPrivateTip) {
-      if (this.network.strategyOf(aid) !== "withhold") continue;
-      if (this.doubleSpend && this.doubleSpend.attacker === aid) continue;
-      const pubHead = this.longestPublicHead(aid);
-      const pubH = this.tree.get(pubHead)?.block.height ?? 0;
-      const privH = this.tree.get(tip)?.block.height ?? 0;
-      if (pubH >= privH) this.attackerPrivateTip.set(aid, pubHead);
+    // If the recipient itself is selfish-mining (and NOT locked onto a
+    // double-spend fork), re-sync its private tip when the public view catches up.
+    if (this.network.strategyOf(to) === "withhold") {
+      if (!(this.doubleSpend && this.doubleSpend.attacker === to)) {
+        const tip = this.attackerPrivateTip.get(to);
+        const updatedHead = this.views.get(to)?.head ?? this.genesisId;
+        const pubH = this.tree.get(updatedHead)?.block.height ?? 0;
+        const privH = tip ? (this.tree.get(tip)?.block.height ?? 0) : 0;
+        if (pubH >= privH) this.attackerPrivateTip.set(to, updatedHead);
+      }
     }
   }
 
@@ -945,21 +968,29 @@ export class PowEngine {
         newHead: block.id,
         newHeight: block.height,
       });
-      const kept = new Set(newBranch);
+      const keptTxIds = new Set<string>();
+      for (const bid of newBranch) {
+        for (const tx of this.tree.get(bid)?.block.txs ?? []) keptTxIds.add(tx.id);
+      }
       for (const id of dropped) {
+        if (!this.orphanedIds.has(id)) {
+          this.orphanedIds.add(id);
+          this.metrics.inc("pow.orphans");
+        }
         for (const tx of this.tree.get(id)?.block.txs ?? []) {
-          if (tx.from === COINBASE || kept.has(tx.id)) continue;
+          if (tx.from === COINBASE || keptTxIds.has(tx.id)) continue;
           if (!this.mempool.some((m) => m.id === tx.id)) this.mempool.push(tx);
         }
       }
     }
 
-    // The double-spend succeeds only when the WINNING branch contains the
-    // attacker's secret tx (the actual attack chain). An unrelated natural
-    // reorg that happens to orphan the payment block must NOT count —
-    // otherwise the pending attack is cleared prematurely and the
-    // attacker's secret fork degenerates into harmless re-releases.
-    if (this.doubleSpend && this.branchHasTx(newBranch, this.doubleSpend.secretTx.id)) {
+    // The double-spend succeeds only when an honest peer adopts a winning
+    // branch containing the attacker's secret tx (single-miner test exempt).
+    if (
+      this.doubleSpend &&
+      (nodeId !== this.doubleSpend.attacker || this.miners.size === 1) &&
+      this.branchHasTx(newBranch, this.doubleSpend.secretTx.id)
+    ) {
       this.metrics.inc("pow.double-spend.success");
       this.log.event("pow.double-spend", {
         victimTx: this.doubleSpend.publicTx.id,

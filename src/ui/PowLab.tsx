@@ -165,7 +165,16 @@ export function PowLab({ theme, onToggleTheme, onNavigate, active }: Props) {
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        tag === "A" ||
+        tag === "SUMMARY" ||
+        target?.isContentEditable ||
+        Boolean(target?.closest("[role='button']"))
+      ) return;
       if (document.querySelector(".reversal-overlay")) return;
       e.preventDefault();
       if (!e.repeat) togglePlay();

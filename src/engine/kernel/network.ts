@@ -130,7 +130,9 @@ export class Network {
   canReach(a: number, b: number): boolean {
     if (a === b) return this.isOnline(a);
     if (!this.isOnline(a) || !this.isOnline(b)) return false;
-    if (this.groupOf(a) !== this.groupOf(b)) return false;
+    const ga = this.groupOf(a);
+    const gb = this.groupOf(b);
+    if (ga === -1 || gb === -1 || ga !== gb) return false;
     const [x, y] = a < b ? [a, b] : [b, a];
     return !this.cutLinks.has(`${x}-${y}`);
   }
@@ -166,7 +168,7 @@ export class Network {
     if (!this.isOnline(from) || !this.isOnline(to)) return false;
     const gFrom = this.groupOf(from);
     const gTo = this.groupOf(to);
-    if (gFrom !== gTo) return false;
+    if (gFrom === -1 || gTo === -1 || gFrom !== gTo) return false;
     const [x, y] = from < to ? [from, to] : [to, from];
     if (this.cutLinks.has(`${x}-${y}`)) return false;
     if (this.rng.next() < this.opts.dropRate) return false;
@@ -181,8 +183,13 @@ export class Network {
   }
 
   private deliver(from: number, to: number, kind: string, payload: unknown): void {
-    // The node could have crashed between scheduling and delivery.
+    // Re-check recipient liveness, partition membership, and cut links at delivery time.
     if (!this.isOnline(to)) return;
+    const gFrom = this.groupOf(from);
+    const gTo = this.groupOf(to);
+    if (gFrom === -1 || gTo === -1 || gFrom !== gTo) return;
+    const [x, y] = from < to ? [from, to] : [to, from];
+    if (this.cutLinks.has(`${x}-${y}`)) return;
     this.messagesDelivered++;
     this.opts.metrics?.inc("net.delivered");
     this.onDeliver?.(from, to, kind, payload);

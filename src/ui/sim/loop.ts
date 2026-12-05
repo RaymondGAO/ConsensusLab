@@ -24,6 +24,7 @@ export abstract class SimLoop {
 
   private raf = 0;
   private lastReal = 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- keeps SimLoop subclasses assignable to SimLoop
   private frameSubs = new Set<(c: any) => void>();
 
   /** Advance the engine by `virtualMs` of simulated time. */
@@ -33,10 +34,17 @@ export abstract class SimLoop {
     if (this.raf) return;
     this.lastReal = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(100, now - this.lastReal);
+      const dt = Math.max(0, Math.min(100, now - this.lastReal));
       this.lastReal = now;
       this.raf = requestAnimationFrame(loop); // schedule first: an error below can't stop the loop
-      if (this.running) this.advance(dt * this.speed);
+      if (this.running) {
+        try {
+          this.advance(dt * this.speed);
+        } catch (err) {
+          console.error(err);
+          this.running = false;
+        }
+      }
       for (const f of this.frameSubs) {
         try {
           f(this);

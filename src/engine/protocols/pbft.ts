@@ -191,7 +191,8 @@ export class PbftEngine {
 
     this.nodeCount = specs.length;
     this.maxFaults = Math.floor((this.nodeCount - 1) / 3);
-    this.quorumSize = this.nodeCount < 4 ? this.nodeCount : 2 * this.maxFaults + 1;
+    // N - f guarantees quorum intersection >= f + 1 for all N >= 3f + 1 (equals 2f + 1 when N = 3f + 1).
+    this.quorumSize = this.nodeCount < 4 ? this.nodeCount : this.nodeCount - this.maxFaults;
 
     this.clock = new Clock();
     this.log = new SimLog(this.clock, cfg.verbose ?? false);
@@ -307,10 +308,10 @@ export class PbftEngine {
         const clusterView = this.currentView();
         if (clusterView > r.view && this.validViews.has(clusterView)) {
           r.view = clusterView;
-          r.viewChangeTarget = clusterView;
-          r.inViewChange = false;
-          r.phase = "idle";
         }
+        r.viewChangeTarget = r.view;
+        r.inViewChange = false;
+        r.phase = "idle";
         this.armViewChangeTimer(id, this.viewChangeTimeoutMs);
       }
     }
@@ -808,11 +809,16 @@ export class PbftEngine {
     }
 
     if (strategy === "equivocate") {
-      const voteA: VoteMsg = { view: msg.view, seq: msg.seq, blockId: msg.block.id };
+      // Broadcast two conflicting invalid digests so equivocating backups are discarded by honest quorums.
+      const voteA: VoteMsg = {
+        view: msg.view,
+        seq: msg.seq,
+        blockId: sha256Hex("equivocate-prepare-a", to, msg.seq),
+      };
       const voteB: VoteMsg = {
         view: msg.view,
         seq: msg.seq,
-        blockId: sha256Hex("equivocate-prepare", to, msg.seq),
+        blockId: sha256Hex("equivocate-prepare-b", to, msg.seq),
       };
       this.network.broadcast(to, "pbft.prepare", voteA);
       this.network.broadcast(to, "pbft.prepare", voteB);
@@ -854,11 +860,11 @@ export class PbftEngine {
         votes: voters.size,
       });
 
-      if (strategy === "lie") {
+      if (strategy === "lie" || strategy === "equivocate") {
         this.network.broadcast(to, "pbft.commit", {
           view: msg.view,
           seq: msg.seq,
-          blockId: sha256Hex("lie-commit", to, msg.seq),
+          blockId: sha256Hex(`${strategy}-commit`, to, msg.seq),
         } satisfies VoteMsg);
         return;
       }
@@ -936,7 +942,7 @@ export class PbftEngine {
         return;
       }
       const strategy = this.network.strategyOf(nodeId) ?? "honest";
-      if (strategy === "crash" || strategy === "silent") return;
+      if (strategy === "crash" || strategy === "silent" || strategy === "lie" || strategy === "equivocate") return;
       if (r.seq !== expectedSeq) return; // progress already made
       this.startViewChange(nodeId);
     });
@@ -967,7 +973,9 @@ export class PbftEngine {
   private onViewChange(from: number, to: number, msg: ViewChangeMsg): void {
     const r = this.replicas.get(to)!;
     const strategy = this.network.strategyOf(to) ?? "honest";
-    if (strategy === "crash" || strategy === "silent") return;
+    if (strategy === "crash" || strategy === "silent" || strategy === "lie" || strategy === "equivocate") return;
+    const senderStrategy = this.network.strategyOf(from) ?? "honest";
+    if (senderStrategy === "crash" || senderStrategy === "silent" || senderStrategy === "lie" || senderStrategy === "equivocate") return;
     if (msg.newView <= r.view) return;
 
     let voters = r.viewChangeVotes.get(msg.newView);
@@ -999,7 +1007,10 @@ export class PbftEngine {
     ) {
       r.newViewSent.add(msg.newView);
       this.validViews.add(msg.newView);
-      if (msg.lastSeq + 1 > r.seq) this.catchUpTo(r, msg.lastSeq + 1);
+      // Carry forward the highest committed sequence across the quorum (models Castro-Liskov P-set).
+      let maxCommitted = msg.lastSeq;
+      for (const s of this.committedBySeq.keys()) if (s > maxCommitted) maxCommitted = s;
+      if (maxCommitted + 1 > r.seq) this.catchUpTo(r, maxCommitted + 1);
       const nv: NewViewMsg = { newView: msg.newView, seq: r.seq };
       this.metrics.inc("pbft.view-changes");
       this.log.event("pbft.new-view", {

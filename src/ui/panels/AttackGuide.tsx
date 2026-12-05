@@ -2,7 +2,7 @@
  * Guided 51% double-spend: three steps, each explaining what to watch.
  * Driven entirely by engine.attackStatus(), so it can't get out of sync.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AttackStatus } from "../../engine/protocols/pow";
 import { NumberPopIn } from "../components/NumberPopIn";
 import { TermButton } from "../components/Term";
@@ -23,6 +23,9 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function AttackGuide({ sim, attackerId, victim, amount, txOn, onTurnOffTx, refresh }: Props) {
   const [note, setNote] = useState("");
   const st = sim.engine.attackStatus();
+  useEffect(() => {
+    setNote("");
+  }, [st.stage, sim.generation]);
   const attacker = `Miner ${attackerId}`;
   const victimLabel = titleCase(victim);
   const stepNo = stepOf(st);

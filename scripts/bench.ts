@@ -75,7 +75,7 @@ function printPbftTable(rows: PbftBenchRow[]): void {
         `finality=${avg(g, (r) => r.avgFinalityMs).toFixed(0).padStart(3)}ms ` +
         `msgs/blk=${avg(g, (r) => r.msgsPerBlock).toFixed(1).padStart(5)} ` +
         `vc=${avg(g, (r) => r.viewChanges).toFixed(1)} ` +
-        `safetyErr=${avg(g, (r) => r.safetyViolation).toFixed(0)}`,
+        `safetyErr=${g.reduce((s, r) => s + r.safetyViolation, 0)}`,
     );
   }
 }

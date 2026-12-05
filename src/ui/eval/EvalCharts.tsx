@@ -71,9 +71,13 @@ export function CompareBarCard({
   lowerIsBetter?: boolean;
 }) {
   const maxVal = Math.max(1, ...items.map((d) => d.value));
-  const bestVal = lowerIsBetter
-    ? Math.min(...items.map((d) => d.value))
-    : Math.max(...items.map((d) => d.value));
+  const ranked = items.filter((d) => d.label !== "N/A");
+  const bestVal =
+    ranked.length === 0
+      ? NaN
+      : lowerIsBetter
+        ? Math.min(...ranked.map((d) => d.value))
+        : Math.max(...ranked.map((d) => d.value));
 
   return (
     <div className="eval-chart-card">
@@ -84,7 +88,7 @@ export function CompareBarCard({
       <div className="eval-bars">
         {items.map((d) => {
           const pct = d.value <= 0 ? 0 : Math.max(3, (d.value / maxVal) * 100);
-          const isBest = d.value === bestVal && items.some((x) => x.value !== bestVal);
+          const isBest = d.label !== "N/A" && d.value === bestVal && ranked.some((x) => x.value !== bestVal);
           return (
             <div key={d.protocol} className={`eval-bar-item ${isBest ? "is-best" : ""}`}>
               <span className="eval-bar-proto mono">{d.protocol}</span>
@@ -651,7 +655,9 @@ export function PbftFaultMatrix({ rows }: { rows: readonly PbftBenchRow[] }) {
           </Tip>{" "}
           Fault &amp; Safety Matrix · N = 4, f = 1
         </h3>
-        <span className="eval-chart-unit mono">0 safety errors</span>
+        <span className={`eval-chart-unit mono ${entries.some((e) => e.safetyErr > 0) ? "red-text" : ""}`}>
+          {entries.some((e) => e.safetyErr > 0) ? "Safety violations detected" : "0 safety errors"}
+        </span>
       </div>
 
       <table className="eval-matrix mono">
@@ -684,7 +690,9 @@ export function PbftFaultMatrix({ rows }: { rows: readonly PbftBenchRow[] }) {
               <td className="eval-matrix-name">{e.label}</td>
               <td>{e.blocks.toFixed(1)}</td>
               <td>{e.viewChanges.toFixed(1)}</td>
-              <td className="green-text">{e.safetyErr.toFixed(0)}</td>
+              <td className={e.safetyErr > 0 ? "red-text" : "green-text"}>
+                {e.safetyErr > 0 && e.safetyErr < 1 ? e.safetyErr.toFixed(2) : e.safetyErr.toFixed(0)}
+              </td>
               <td>
                 {e.stall ? (
                   <span className="eval-pill is-red">

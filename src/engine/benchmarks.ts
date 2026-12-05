@@ -415,7 +415,7 @@ function pbftRow(
     tps: round((txs / durationMs) * 1000),
     avgFinalityMs: finals ? Math.round(finals.avg) : 0,
     messages,
-    msgsPerBlock: round(messages / Math.max(1, blocks), 1),
+    msgsPerBlock: blocks > 0 ? round(messages / blocks, 1) : 0,
     viewChanges: m.get("pbft.view-changes"),
     safetyViolation: engine.hasSafetyViolation() ? 1 : 0,
   };
@@ -525,7 +525,7 @@ export function runCrossProtocolSeed(seed: number, opts?: CompareOptions): Compa
       epochSlots: 4,
     }),
   );
-  pos.run(durationMs + 100);
+  pos.run(durationMs);
   const posFin = pos.metrics.statsOf("pos.finality-ms");
 
   // PBFT (N replicas)
@@ -654,7 +654,7 @@ export function summarizeCompareSamples(
       avgForks: round(a.forks / nSeeds, 1),
       avgReorgs: round(a.reorgs / nSeeds, 1),
       avgMessages: Math.round(avgMessages),
-      avgMsgsPerBlock: round(avgMessages / Math.max(1, avgBlocks), 1),
+      avgMsgsPerBlock: avgBlocks > 0 ? round(avgMessages / avgBlocks, 1) : 0,
       avgHashes: Math.round(a.hashes / nSeeds),
     };
   };

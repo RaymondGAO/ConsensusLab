@@ -45,6 +45,7 @@ export function buildZipBlob(entries: readonly ZipEntry[]): Blob {
     lv.setUint16(4, 20, true); // Version needed (2.0)
     lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
     lv.setUint16(8, 0, true); // Compression: store
+    lv.setUint16(12, 0x0021, true); // Valid MS-DOS date: 1980-01-01
     lv.setUint32(14, crc, true);
     lv.setUint32(18, dataBytes.length, true);
     lv.setUint32(22, dataBytes.length, true);
@@ -58,6 +59,7 @@ export function buildZipBlob(entries: readonly ZipEntry[]): Blob {
     cv.setUint16(6, 20, true);
     cv.setUint16(8, 0x0800, true);
     cv.setUint16(10, 0, true);
+    cv.setUint16(14, 0x0021, true); // Valid MS-DOS date: 1980-01-01
     cv.setUint32(16, crc, true);
     cv.setUint32(20, dataBytes.length, true);
     cv.setUint32(24, dataBytes.length, true);

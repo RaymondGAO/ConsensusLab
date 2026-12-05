@@ -65,6 +65,7 @@ export function PbftReplicas({ sim, refresh }: { sim: PbftSimController; refresh
                   : (e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
+                        e.stopPropagation();
                         watchReplica(s.id);
                       }
                     }

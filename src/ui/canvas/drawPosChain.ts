@@ -227,7 +227,7 @@ export function drawPosChain(
     const ordered = [...visible].sort((a, b) => a.slot - b.slot || a.lane - b.lane);
     ordered.forEach((b, i) => anim.bornAt.set(b.block.id, now + 120 + i * 55));
   }
-  for (const b of frame.blocks) {
+  for (const b of visible) {
     if (!anim.bornAt.has(b.block.id)) anim.bornAt.set(b.block.id, now);
     const ty = LANE_Y[b.lane];
     const curY = anim.blockY.get(b.block.id);
