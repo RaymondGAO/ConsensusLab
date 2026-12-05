@@ -397,7 +397,6 @@
 }
 .tselect legend {
   float: left;
-  align-self: flex-start;
   width: fit-content;
   padding: 0;
   margin: 0;

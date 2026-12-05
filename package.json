@@ -2,7 +2,7 @@
   "name": "consensuslab",
   "private": true,
   "version": "0.1.0",
-  "description": "Interactive blockchain consensus simulator: PoW, PoS, and PBFT with an attack playground and comparison metrics (CSCI2730 project).",
+  "description": "Interactive Proof of Work (PoW), Proof of Stake (PoS), and Practical Byzantine Fault Tolerance (PBFT) simulator with an attack playground and cross-protocol evaluation.",
   "type": "module",
   "engines": {
     "node": ">=20"

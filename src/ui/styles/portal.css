@@ -492,11 +492,6 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.portal-course {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-  padding-right: 6px;
-}
 
 .portal-body {
   max-width: 100%;

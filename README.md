@@ -1,98 +1,56 @@
 # ConsensusLab
 
-An interactive blockchain consensus simulator for CSCI2730. PoW, Casper-lite PoS,
-and PBFT share a deterministic event clock, network model, and benchmark suite.
+An interactive blockchain consensus simulator for **Proof of Work (PoW)**, **Proof of Stake (PoS)**, and **Practical Byzantine Fault Tolerance (PBFT)**, with an attack playground and cross-protocol evaluation.
 
-**Current status:** all four labs (PoW, PoS, PBFT, and cross-protocol Evaluation)
-are complete and interactive. The automated test suite contains **108 tests**
-across 29 suites.
+All three protocols run on one deterministic TypeScript engine — shared event clock, network delay/partition model, seeded RNG, and real SHA-256 hashing — so every experiment and benchmark replays identically.
 
-## Explore
+## Features
 
-- **PoW lab:** real SHA-256 mining, competing forks, probabilistic confirmation,
-  wallet balances, and a guided 51% double-spend attack. Swipe or drag
-  horizontally to browse earlier blocks; hover or click any block to inspect its
-  details (or press `Escape` to close). Each miner displays its latest engine
-  `Hash:`, alongside Miner 0's rolling hash indicator.
-- **PoS lab:** a slot-by-slot timeline grouped into epochs. Watch stake-weighted
-  proposers, checkpoints turn **Justified** at 2/3 of stake and **Finalized**
-  one epoch later, and validator stake bars with a live 2/3 vote meter. Includes
-  two guided scenarios: *A · Slashing* (Validator 3 double-votes and loses half
-  its stake while finality continues) and *B · No penalty* (slashing off, a
-  60/40 network split freezes finality, and validators back both branches for
-  free after reconnecting). A plain-language talk track is in
-  [`docs/pos-presentation-script.md`](docs/pos-presentation-script.md).
-- **PBFT lab:** a ring of 4 or 7 replicas with every message drawn as a flying
-  square (`PRE-PREPARE`, `PREPARE`, `COMMIT`, view change), a phase ladder that
-  counts votes against the `2f+1` line, and a committed chain where every block
-  is final at once. Includes two guided scenarios: *A · Bad leader* (the leader
-  crashes, goes silent, lies, or is two-faced, and a view change replaces it)
-  and *B · Traitors* (a faulty-replicas meter from `0` to `f+1` showing the
-  `N ≥ 3f+1` boundary for `N = 4` and `N = 7`). A plain-language talk track is
-  in [`docs/pbft-presentation-script.md`](docs/pbft-presentation-script.md).
-- **Evaluation:** run the shared side-by-side comparison and 20 deterministic
-  scenario presets off-thread in a Web Worker. Tune comparison latency,
-  committee size, and transaction rate; export CSVs or a ZIP archive containing
-  the completed runs' parameters and reproduction commands.
-- **Session continuity & onboarding:** switching labs retains completed results
-  and PoW/PoS/PBFT state while pausing off-page simulations. All three protocol
-  labs share unified `0.5–1.5` playback speeds, compact one-screen layouts, and
-  interactive onboarding tours that open on first visit and can be replayed.
-- **Appearance:** warm paper (light) and graphite (dark) themes, square controls,
-  and matching PoW/PoS/PBFT/Evaluation entrances. Gate and Portal retain their
-  entry visuals; the four labs use clean, distraction-free backgrounds.
+- **PoW Lab (`#pow`):** Live SHA-256 mining, propagation forks, longest-chain resolution, 6-block probabilistic finality, and a guided **51% double-spend attack** with balance reversal.
+- **PoS Lab (`#pos`):** Slot/epoch timeline (`V0's view`) with smooth lane transitions, stake-weighted proposer lotteries, and Casper FFG checkpoints (**Justified** → **Finalized** at ≥ 2/3 stake). Includes **Slashing** (equivocation burn & ejection) and **No penalty** (manual 60%/40% split, Safe Stall, repeatable Nothing-at-Stake rounds).
+- **PBFT Lab (`#pbft`):** `N = 4` or `7` replica ring (`N ≥ 3f + 1`), flying message squares (`PRE-PREPARE`, `PREPARE`, `COMMIT`, `VIEW-CHANGE`), watched-replica phase ladder, and immediate zero-fork finality. Includes **Bad leader** (cumulative faults & view changes) and **Traitors** (`0` to `f + 1` quorum stall).
+- **Evaluation Lab (`#eval`):** Side-by-side comparison (`Finality`, `Msgs / Blk`, `Mining Hashes`, `Forks`, `TPS`) plus **20 deterministic scenario sweeps** run off-thread in a Web Worker, with CSV/ZIP export and copyable CLI reproduction commands.
+- **Interface:** Gate → Portal flow preserving live lab state across tabs, system-synced light/dark themes, click-to-pin block hash verification (`Esc` to close), hover tooltips, and replayable onboarding tours.
 
-## Run locally
+## Quick Start
 
-Requires Node.js 20+ and pnpm.
+Requires **Node.js 20+** and **pnpm**.
 
 ```bash
-pnpm install
-pnpm dev
-pnpm typecheck
-pnpm test
-pnpm build
+pnpm install      # Install dependencies
+pnpm dev          # Start local web app (Vite)
+pnpm typecheck    # Strict TypeScript check
+pnpm test         # Run 110 automated tests (29 suites)
+pnpm build        # Build production bundle to dist/
 ```
 
-Tests use Node's built-in test runner. The equivalent direct invocation is
-`node --import tsx --test tests/*.test.ts`. Production output is in `dist/`.
+## Headless Benchmarks
 
-## Reproduce an evaluation
+Browser charts and CLI runs share `src/engine/benchmarks.ts` and emit bit-identical CSVs to `out/`:
 
 ```bash
 pnpm bench -- --seeds 3
 pnpm bench -- --protocol compare --seeds 3 --latency 60 --nodes 7 --tx-rate 25 --duration 8000 --seed-offset 4000
 ```
 
-The data drawer generates the exact command for each completed dataset.
-Comparison controls affect the shared comparison; protocol sweeps retain fixed
-scenario presets. Cancelling a run retains previous completed results and
-discards unfinished work. CLI CSVs are written to `out/`.
+> *Note: Mining hash counts measure PoW puzzle attempts only, not total system energy. PoW finality is probabilistic; PBFT finality is deterministic on commit under `N ≥ 3f + 1`.*
 
-Mining hash counts measure PoW puzzle attempts, **not total energy use**.
-PoS and PBFT still incur validation and network costs. PoW confirmations are
-probabilistic; PBFT finality applies after commit under the model's fault
-assumptions.
-
-## Structure
+## Project Structure
 
 ```text
-src/engine/             pure TypeScript simulation and benchmark functions
-  kernel/               clock, network, seeded RNG, metrics, logging, and hashes
-  protocols/            PoW, Casper-lite PoS, and PBFT
-src/ui/
-  canvas/               block/ring layout, rendering, and inspection
-  components/           shared controls, header, tours, and animation primitives
-  eval/                 charts, Web Worker, completed-result exports, and ZIP writer
-  panels/               side panels, scenario controls, and attack guides
-  sim/                  shared playback loop and PoW, PoS, and PBFT controllers
-  styles/               ordered theme, control, page, and responsive styles
-  three/                Gate and Portal visual scenes
-scripts/bench.ts        headless benchmark runner
-tests/                  engine, layout, and UI regression tests
+src/engine/          Pure TypeScript engine (zero UI dependencies)
+  kernel/            Discrete-event clock, network, seeded RNG, SHA-256/Merkle, metrics
+  protocols/         PoW, Casper-lite PoS, and PBFT
+  benchmarks.ts      Shared cross-protocol comparison & 20 scenario sweeps
+src/ui/              React UI, 2D/Three.js canvas stack, SVG charts, Web Worker, tours
+scripts/bench.ts     Headless CLI benchmark runner
+tests/               110 automated unit, benchmark, layout & UI regression tests
+docs/
+  DESIGN.md          Design system tokens, canvas vocabulary & motion spec
+  REFERENCES.md      Related work & academic bibliography
 ```
 
-[`docs/newdesign.md`](docs/newdesign.md) is the active design specification;
-[`docs/PLAN.md`](docs/PLAN.md) records project milestones. The older
-[`docs/DESIGN.md`](docs/DESIGN.md) is historical. See [`RESEARCH.md`](RESEARCH.md)
-for project rationale and teaching context.
+## Documentation
+
+- [Design System & UI Specification](docs/DESIGN.md)
+- [Related Work & Academic References](docs/REFERENCES.md)

@@ -27,6 +27,9 @@
   padding: 0;
   margin-bottom: 6px;
 }
+.pos-app .guide .tselect legend {
+  align-self: flex-start;
+}
 .pos-app .guide .tselect-opts {
   display: grid;
   grid-template-columns: 1fr 1fr;

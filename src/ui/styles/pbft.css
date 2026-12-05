@@ -30,6 +30,9 @@
   padding: 0;
   margin-bottom: 6px;
 }
+.pbft-app .guide .tselect legend {
+  align-self: flex-start;
+}
 .pbft-app .guide .tselect-opts {
   display: grid;
   grid-auto-flow: column;
